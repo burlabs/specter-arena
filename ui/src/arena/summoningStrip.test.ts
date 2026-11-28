@@ -1,0 +1,90 @@
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { SUMMONING_BASE_URL, createSummoningStrip, useSummoningStrip } from './summoningStrip';
+import type { StripImage } from './summoningStrip';
+
+interface FakeImage extends StripImage {
+  settle: (outcome: 'ok' | 'fail') => void;
+}
+
+function harness() {
+  const images: FakeImage[] = [];
+  const strip = createSummoningStrip({
+    baseUrl: '/apps/test/ui/summoning/',
+    makeImage: () => {
+      let resolve: () => void = () => {};
+      let reject: (error: Error) => void = () => {};
+      const pending = new Promise<void>((ok, fail) => {
+        resolve = ok;
+        reject = fail;
+      });
+      pending.catch(() => {});
+      const image: FakeImage = { src: '', decode: () => pending, settle: (outcome) => (outcome === 'ok' ? resolve() : reject(new Error('decode failed'))) };
+      images.push(image);
+      return image;
+    },
+  });
+  const finish = async (outcome: 'ok' | 'fail') => {
+    await act(async () => {
+      images.at(-1)?.settle(outcome);
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  };
+  return { strip, images, finish };
+}
+
+describe('createSummoningStrip', () => {
+  it('starts idle, requests the strip from the injected base and is ready once decoded', async () => {
+    const { strip, images, finish } = harness();
+    expect(strip.getState()).toEqual({ status: 'idle', url: null });
+    strip.load();
+    expect(images).toHaveLength(1);
+    expect(images[0]?.src).toBe('/apps/test/ui/summoning/abyssal-summoning-strip.png');
+    expect(strip.getState().status).toBe('loading');
+    await finish('ok');
+    expect(strip.getState()).toEqual({ status: 'ready', url: '/apps/test/ui/summoning/abyssal-summoning-strip.png' });
+  });
+
+  it('makes one request for many callers, while loading and after it is ready', async () => {
+    const { strip, images, finish } = harness();
+    for (let call = 0; call < 5; call += 1) strip.load();
+    expect(images).toHaveLength(1);
+    await finish('ok');
+    for (let call = 0; call < 5; call += 1) strip.load();
+    expect(images).toHaveLength(1);
+  });
+
+  it('reports a failure without throwing, does not remember it, and tries again on the next load', async () => {
+    const { strip, images, finish } = harness();
+    strip.load();
+    await finish('fail');
+    expect(strip.getState()).toEqual({ status: 'failed', url: null });
+    strip.load();
+    expect(images).toHaveLength(2);
+    expect(strip.getState().status).toBe('loading');
+    await finish('ok');
+    expect(strip.getState().status).toBe('ready');
+  });
+
+  it('notifies subscribers on each change and not after they unsubscribe', async () => {
+    const { strip, finish } = harness();
+    let calls = 0;
+    const unsubscribe = strip.subscribe(() => (calls += 1));
+    strip.load();
+    await finish('ok');
+    expect(calls).toBe(2);
+    unsubscribe();
+    strip.load();
+    expect(calls).toBe(2);
+  });
+});
+
+describe('useSummoningStrip', () => {
+  it('reads the shared strip and starts its request on mount, from a base beside ui/dist', () => {
+    expect(SUMMONING_BASE_URL).toMatch(/\/summoning\/$/);
+    const { result } = renderHook(() => useSummoningStrip());
+    expect(['loading', 'failed', 'ready']).toContain(result.current.status);
+  });
+});

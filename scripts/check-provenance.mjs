@@ -44,11 +44,16 @@ export const ULTIMATE_HEROES = ['vell', 'stitch', 'reeve', 'rattle', 'ember', 's
 export const ULTIMATE_PHASES = ['charge', 'launch', 'flight', 'impact', 'dissipate'];
 /**
  * The 55 Signature Ultimate sprite sheets Crew serves from the app's ui/ folder (`/apps/specter-arena/ui/ultimates/`). A named
- * list, not a folder wildcard: a 56th raster under ui/ultimates/ fails the raster guard. FP-32 adds its one summoning strip here.
+ * list, not a folder wildcard: a 56th raster under ui/ultimates/ fails the raster guard.
  */
 export const ULTIMATE_SHEETS = ULTIMATE_HEROES.flatMap((hero) => ULTIMATE_PHASES.map((phase) => `ui/ultimates/${hero}-${phase}.webp`));
-/** Rasters allowed under ui/ besides the icons: the named, hash-pinned sheets that are never inlined into ui/dist. */
-export const UI_ALLOWED_RASTERS = [...UI_ICON_RASTERS, ...ULTIMATE_SHEETS];
+/**
+ * The Abyssal Summoning strip (FP-32), served from the app's ui/ folder (`/apps/specter-arena/ui/summoning/`). One named path, so a
+ * second raster under ui/summoning/ fails the raster guard.
+ */
+export const SUMMONING_STRIP = 'ui/summoning/abyssal-summoning-strip.png';
+/** Rasters allowed under ui/ besides the icons: the named, hash-pinned sheets and strip that are never inlined into ui/dist. */
+export const UI_ALLOWED_RASTERS = [...UI_ICON_RASTERS, ...ULTIMATE_SHEETS, SUMMONING_STRIP];
 /** The only rasters allowed under store/: the Crew app store hero and screenshots, which Crew serves from the installed app folder. */
 export const STORE_ART = /^store\/(?:hero|screenshot-[a-z0-9-]+)\.png$/;
 const ALLOWED_ENV_FILES = new Set(['.env.example']);
@@ -88,7 +93,7 @@ export function checkArt({ trackedFiles, readFile, readBytes }) {
   const rasters = trackedFiles.filter((path) => RASTER.test(path));
   for (const path of rasters) if (QA_ART.test(path)) problems.push(`${path}: QA art file must not ship`);
   for (const path of rasters) {
-    if (path.startsWith('ui/') && !UI_ALLOWED_RASTERS.includes(path)) problems.push(`${path}: raster under ui/ that is not a named sidebar icon or Ultimate sheet`);
+    if (path.startsWith('ui/') && !UI_ALLOWED_RASTERS.includes(path)) problems.push(`${path}: raster under ui/ that is not a named sidebar icon, Ultimate sheet or summoning strip`);
   }
   for (const path of rasters) {
     if (path.startsWith('store/') && !STORE_ART.test(path)) problems.push(`${path}: raster under store/ that is not the hero or a screenshot`);

@@ -8,18 +8,21 @@ import type { Plugin } from 'vite';
 const fromUi = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 const SHEET_URL = /^\/(?:[^?]*\/)?ultimates\/((?:[a-z]+-(?:charge|launch|flight|impact|dissipate)\.webp)|manifest\.json)(?:\?.*)?$/;
+const STRIP_URL = /^\/(?:[^?]*\/)?summoning\/(abyssal-summoning-strip\.png)(?:\?.*)?$/;
 
 /**
- * Serves the Ultimate sheets from ui/ultimates/ the way Crew serves the app's ui/ folder, in the dev server and in `vite preview`
- * (which the e2e tests run). The sheets are not copied into preview-dist: the per-PR preview upload does not grow, and a deployed
- * preview shows the missing-art state, which is a live check of that path.
+ * Serves the Ultimate sheets from ui/ultimates/ and the Abyssal Summoning strip from ui/summoning/ the way Crew serves the app's ui/
+ * folder, in the dev server and in `vite preview` (which the e2e tests run). They are not copied into preview-dist: the per-PR
+ * preview upload does not grow, and a deployed preview shows the missing-art state, which is a live check of that path.
  */
 function ultimateSheets(): Plugin {
   const serve = (request: IncomingMessage, response: ServerResponse, next: () => void) => {
-    const name = SHEET_URL.exec(request.url ?? '')?.[1];
-    const file = name === undefined ? undefined : fromUi(`./ultimates/${name}`);
+    const url = request.url ?? '';
+    const strip = STRIP_URL.exec(url)?.[1];
+    const sheet = SHEET_URL.exec(url)?.[1];
+    const file = strip !== undefined ? fromUi(`./summoning/${strip}`) : sheet !== undefined ? fromUi(`./ultimates/${sheet}`) : undefined;
     if (file === undefined || !existsSync(file)) return next();
-    response.setHeader('Content-Type', name?.endsWith('.json') ? 'application/json' : 'image/webp');
+    response.setHeader('Content-Type', strip !== undefined ? 'image/png' : sheet?.endsWith('.json') ? 'application/json' : 'image/webp');
     response.setHeader('Cache-Control', 'no-cache');
     createReadStream(file).pipe(response);
   };

@@ -177,6 +177,22 @@ Crew serves the sheets from the app's `ui/` folder (`/apps/specter-arena/ui/ulti
 | `ui/ultimates/bur-dissipate.webp` | `bur-dissipate.png` (4096 x 384 RGBA PNG, 712362 bytes, sha256 `2c307769c49594f98e8b8360d9269d9f270a5de4a9500a8f13b0444852f0f45b`), re-encoded as WebP quality 90 | 4096 x 384 RGBA | 238484 | `aed3f09dc5dce2681fdf5d1632b68eac384d454692fb99f8112c4f3b79c01c0f` | bur Ultimate "Avalanche Shard", dissipate (8 frames) |
 <!-- END ULTIMATE SHEET ROWS -->
 
+### Abyssal Summoning strip
+
+The one file `ui/summoning/abyssal-summoning-strip.png` is the Abyssal Summoning effect that Eric Jeffers supplied on 2026-11-28, with its manifest (`docs/art/abyssal-summoning-manifest.json`, sha256 `e825c8a1f8f3f72465eb12926b03d9bc67b9251c76df439d6442a962a5223fb9`, copied byte for byte). Created by Eric Jeffers using ChatGPT (OpenAI) image generation and code-based processing. Eric's statement of 2026-11-18 (decision B13) covers it. The PNG is committed byte for byte: it is not re-encoded, resized or edited.
+
+The manifest records three source limitations, quoted here verbatim:
+
+1. "Original generated animation was delivered as GIF frames with palette-limited color and binary alpha; PNG strip preserves decoded frame pixels on padded canvases, not new high-resolution art."
+2. "Peak vertical beam reaches the top of its original frame; padding does not restore missing source pixels."
+3. "Reference screenshot could not be loaded; original teleport-inspired visual treatment."
+
+The dark pixels around the effect are keyed out at draw time by a CSS filter (an SVG colour matrix that turns luminance into alpha); the file is not edited. Crew serves the strip from the app's `ui/` folder (`/apps/specter-arena/ui/summoning/`) on the host's unauthenticated static route, so it holds public art only. It is never inlined into `ui/dist`. The raster guard in `scripts/check-provenance.mjs` allows exactly this one named path under `ui/summoning/`.
+
+| File in this repository | Source | Pixels | Bytes | sha256 | Use |
+|---|---|---|---|---|---|
+| `ui/summoning/abyssal-summoning-strip.png` | `abyssal-summoning-strip.png`, byte for byte | 6144 x 384 RGBA (16 frames of 384 x 384) | 474750 | `3846229c257aa93f2c68c5317eef0db60268b6bf18cf2e71b27f788cded8959d` | Abyssal Summoning strip |
+
 ### Brand art: sidebar logo and README banner
 
 These files are not from the Figma Make export. Eric supplied them on 2026-11-21.

@@ -3678,6 +3678,73 @@
   }
 }
 
+/* FP-32: the Abyssal Summoning entrance. The effect sits at the hero's ground anchor, inside .sa-hero, so it follows placement, zoom and pan. */
+.specter-arena-root .sa-summon-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-hero__summon {
+  --sa-summon-size: calc(var(--sa-hero-size, 44px) * 2.7);
+  position: absolute;
+  z-index: 4;
+  left: calc(var(--sa-ax) * 100% - var(--sa-summon-size) * 0.4987);
+  top: calc(90% - var(--sa-summon-size) * 0.612);
+  width: var(--sa-summon-size);
+  height: var(--sa-summon-size);
+  background-image: var(--sa-summon-strip);
+  background-repeat: no-repeat;
+  background-size: 1600% 100%;
+  filter: url(#sa-summon-key);
+  opacity: 0;
+  pointer-events: none;
+  animation:
+    sa-arena-summon-frames 1280ms steps(16, jump-none) var(--sa-summon-delay, 0ms) 1 forwards,
+    sa-arena-summon-window 1280ms linear var(--sa-summon-delay, 0ms) 1 forwards;
+}
+
+.specter-arena-root .sa-hero.sa-is-summoning.sa-is-animated .sa-hero__img,
+.specter-arena-root .sa-token.sa-is-summoning .sa-token__label,
+.specter-arena-root .sa-token.sa-is-summoning .sa-token__badge,
+.specter-arena-root .sa-token.sa-is-summoning .sa-token__marker {
+  animation: sa-arena-summon-reveal 1280ms linear var(--sa-summon-delay, 0ms) 1 both;
+}
+
+@keyframes sa-arena-summon-frames {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 100%;
+  }
+}
+
+@keyframes sa-arena-summon-window {
+  0%,
+  99.9% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes sa-arena-summon-reveal {
+  0%,
+  50% {
+    opacity: 0;
+    scale: 0.92;
+  }
+  62.5%,
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .specter-arena-root .sa-arena-scene *,
   .specter-arena-root .sa-arena-scene *::before,
