@@ -5,7 +5,9 @@ import { setSceneAssetsFailing } from '@kirocrew/app-sdk';
 import { HERO_GAP_PX } from './heroPlacement';
 import { laneSlots } from './laneSlots';
 import { BattlefieldScene } from './BattlefieldScene';
+import { EMPTY_SNAPSHOT } from './exchangePlanner';
 import type { ExchangeSnapshot } from './exchangePlanner';
+import { heroSizePx } from './minionSize';
 import type { PresentationCue } from './PresentationCueLayer';
 import { clearSceneArtCache } from './sceneAssetCache';
 import { buildSceneModel } from './sceneModel';
@@ -446,7 +448,8 @@ describe('celebration', () => {
 describe('exchanges and the paused collector', () => {
   const attacking = (kind: 'attack' | 'cast', recoilFrom: string | null = atlas.bindingId): ExchangeSnapshot => ({
     heroes: new Map([[atlas.bindingId, { exchangeId: 7, kind, workId: model.enemies[0]!.workId }]]),
-    enemies: new Map([[model.enemies[0]!.workId, { exchangeId: 7, strong: kind === 'cast', bindingId: recoilFrom }]]),
+    ultimates: new Map(),
+    enemies: new Map([[model.enemies[0]!.workId, { exchangeId: 7, strong: kind === 'cast', power: kind, impactMs: Date.now(), bindingId: recoilFrom }]]),
     counters: new Map(),
     flinches: new Map(),
     layers: 1,
@@ -473,10 +476,40 @@ describe('exchanges and the paused collector', () => {
     expect(container.querySelector<HTMLElement>('.sa-minion.sa-is-hit')?.style.getPropertyValue('--sa-recoil')).toBe('1');
   });
 
+  it('draws an Ultimate from the snapshot: the layer after the strike layer, the hero gesture, and a harder minion hit', async () => {
+    const work = model.enemies[0]!.workId;
+    const props = { model, selection: null, onSelect: vi.fn(), motion, cues: [], celebrating: new Set<string>(), onCueComplete: vi.fn() };
+    const { container, rerender } = show();
+    await waitFor(() => expect(container.querySelector('.sa-hero')).not.toBeNull());
+    expect(container.querySelectorAll('.sa-ult')).toHaveLength(0);
+    const ultimate: ExchangeSnapshot = {
+      ...attacking('attack'),
+      heroes: new Map([[atlas.bindingId, { exchangeId: 8, kind: 'ultimate', workId: work }]]),
+      ultimates: new Map([[atlas.bindingId, { exchangeId: 8, workId: work, startMs: 0, elapsedMs: 0 }]]),
+      enemies: new Map([[work, { exchangeId: 8, strong: true, power: 'ultimate', impactMs: Date.now(), bindingId: atlas.bindingId }]]),
+    };
+    rerender(<BattlefieldScene {...props} exchanges={ultimate} />);
+    await waitFor(() => expect(container.querySelector('.sa-hero.sa-is-ultimate')).not.toBeNull());
+    const stage = container.querySelector('.sa-arena-stage') as HTMLElement;
+    const layers = [...stage.children].map((child) => child.className);
+    expect(layers.indexOf('sa-ult-layer')).toBe(layers.indexOf('sa-strike-layer') + 1);
+    expect(stage.querySelectorAll('.sa-ult')).toHaveLength(1);
+    expect(stage.querySelector('.sa-ult')?.getAttribute('data-ultimate')).toBe('vell');
+    expect(stage.querySelectorAll('.sa-strike')).toHaveLength(0);
+    expect(container.querySelector('.sa-hero__fx')).toBeNull();
+    expect(Number.parseFloat((stage.querySelector('.sa-ult') as HTMLElement).style.getPropertyValue('--sa-ult-w'))).toBeCloseTo(3 * heroSizePx(Number.parseFloat(stage.style.width), Number.parseFloat(stage.style.height)), 1);
+    const hit = container.querySelector<HTMLElement>('.sa-minion.sa-is-hit');
+    expect(hit?.style.getPropertyValue('--sa-recoil-mag')).toBe('2.6');
+    expect(hit?.style.getPropertyValue('--sa-hit-late')).toMatch(/^-?\d+ms$/);
+    expect(hit?.querySelector('.sa-minion-impact--ultimate')).not.toBeNull();
+    rerender(<BattlefieldScene {...props} exchanges={EMPTY_SNAPSHOT} />);
+    expect(container.querySelectorAll('.sa-ult')).toHaveLength(0);
+  });
+
   it('draws the minion strike toward its hero, then the hero flinch, and no damage anywhere', async () => {
     const work = model.enemies[0]!.workId;
     const props = { model, selection: null, onSelect: vi.fn(), motion, cues: [], celebrating: new Set<string>(), onCueComplete: vi.fn() };
-    const empty = { heroes: new Map(), enemies: new Map(), layers: 0 };
+    const empty = { heroes: new Map(), ultimates: new Map(), enemies: new Map(), layers: 0 };
     const { container, rerender } = show();
     await waitFor(() => expect(container.querySelector('.sa-hero')).not.toBeNull());
     rerender(<BattlefieldScene {...props} exchanges={{ ...empty, counters: new Map([[work, { exchangeId: 9, bindingId: atlas.bindingId }]]), flinches: new Map() }} />);
@@ -517,5 +550,49 @@ describe('the waiting marker and XP words', () => {
   it('leaves the level out of the name while the ledger has not been read', () => {
     draw(scene(botOf(1, { displayName: 'Atlas' }), 'loading'));
     expect(screen.getByRole('button', { name: /^Atlas, No turn running$/ })).toBeTruthy();
+  });
+});
+
+describe('summons', () => {
+  const slotsOf = () => {
+    const entering = Date.now() + 400;
+    return new Map(model.specters.map((specter) => [specter.bindingId, { bindingId: specter.bindingId, startMs: entering, endMs: entering + 1280 }]));
+  };
+  const draw = (summons?: { stripUrl: string | null; slots: ReadonlyMap<string, { bindingId: string; startMs: number; endMs: number }>; onEnd: (id: string) => void }) =>
+    render(<BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} summons={summons} />);
+  const stageHtml = (container: HTMLElement) => container.querySelector('.sa-arena-stage')?.innerHTML ?? '';
+
+  it('leaves the markup exactly as it is without the prop, and with a prop that has no slots', async () => {
+    const plain = draw();
+    await waitFor(() => expect(plain.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+    const plainHtml = stageHtml(plain.container);
+    expect(plain.container.querySelector('.sa-hero__summon, .sa-summon-defs, .sa-is-summoning')).toBeNull();
+    cleanup();
+    const idle = draw({ stripUrl: '/strip.png', slots: new Map(), onEnd: vi.fn() });
+    await waitFor(() => expect(idle.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+    expect(stageHtml(idle.container)).toBe(plainHtml);
+  });
+
+  it('draws one effect per slot, marks the tokens, and puts the filter definition in the stage once', async () => {
+    const { container } = draw({ stripUrl: '/apps/specter-arena/ui/summoning/abyssal-summoning-strip.png', slots: slotsOf(), onEnd: vi.fn() });
+    await waitFor(() => expect(container.querySelectorAll('.sa-hero__summon')).toHaveLength(3));
+    expect(container.querySelectorAll('.sa-token--specter.sa-is-summoning')).toHaveLength(3);
+    expect(container.querySelectorAll('.sa-hero.sa-is-summoning')).toHaveLength(3);
+    expect(container.querySelectorAll('.sa-arena-stage svg.sa-summon-defs filter#sa-summon-key')).toHaveLength(1);
+    expect(container.querySelector<HTMLElement>('.sa-arena-scene')?.style.getPropertyValue('--sa-summon-strip')).toBe('url("/apps/specter-arena/ui/summoning/abyssal-summoning-strip.png")');
+    expect(container.querySelector<HTMLElement>('.sa-token--specter')?.style.getPropertyValue('--sa-summon-delay')).toMatch(/^\d{1,3}ms$/);
+    expect(container.querySelectorAll('.sa-token--enemy .sa-hero__summon')).toHaveLength(0);
+  });
+
+  it('draws nothing while the strip is not decoded, and nothing when motion is off', async () => {
+    const waiting = draw({ stripUrl: null, slots: slotsOf(), onEnd: vi.fn() });
+    await waitFor(() => expect(waiting.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+    expect(waiting.container.querySelector('.sa-hero__summon, .sa-summon-defs, .sa-is-summoning')).toBeNull();
+    cleanup();
+    const still = render(
+      <BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={{ animate: false, paused: true, togglePause: vi.fn() }} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} summons={{ stripUrl: '/s.png', slots: slotsOf(), onEnd: vi.fn() }} />,
+    );
+    await waitFor(() => expect(still.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+    expect(still.container.querySelector('.sa-hero__summon, .sa-is-summoning')).toBeNull();
   });
 });

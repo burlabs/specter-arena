@@ -8,14 +8,19 @@ import type { HeroAnimation } from './AnimatedSpecter';
 import { ArenaMinimap } from './ArenaMinimap';
 import { PresentationCueLayer } from './PresentationCueLayer';
 import { StrikeLayer, strikeShotsOf } from './StrikeLayer';
+import { SummonKeyDefs } from './SummonKeyDefs';
+import { useSummonDelay } from './useSummonDelay';
+import type { SummonSlot } from './summoning';
 import type { PresentationCue } from './PresentationCueLayer';
+import { UltimateLayer, ultimateShotsOf } from './UltimateLayer';
 import { MarkerAssistanceSvg, MarkerAwaitingApprovalSvg, MarkerBlockedSvg, MarkerCoverageUnknownSvg, MarkerEvidenceSvg, MarkerOutcomeAcceptedSvg } from './SceneSvgs';
 import { ARENA, HUD } from './copy';
 import { CONDITION_LABEL, collectorWords } from '../observatory/copy';
 import { enemyEffect, specterStance } from './effectMap';
 import { EMPTY_SNAPSHOT } from './exchangePlanner';
-import type { ExchangeSnapshot } from './exchangePlanner';
+import type { ExchangeSnapshot, Power } from './exchangePlanner';
 import { effectAngle } from './heroCombat';
+import { ULTIMATE_FRAME_SCALE } from './ultimateTiming';
 import type { MarkerKind } from './effectMap';
 import { MAX_ZOOM, MIN_ZOOM, clamp, createSceneTransform, visibleNormalizedRect } from './geometry';
 import { ARENA_INTRINSIC } from './mapLayout';
@@ -32,6 +37,7 @@ import { useSceneAsset } from './useSceneAsset';
 import { Button } from '../observatory/ui';
 
 const ZOOM_STEP = 0.25;
+const noSummonEnd = (): void => undefined;
 
 interface Props {
   model: SceneModel;
@@ -47,6 +53,17 @@ interface Props {
   exchanges?: ExchangeSnapshot;
   /** The collector is paused: nothing plays and the plate says so, so the field never looks live. */
   collectorPaused?: boolean;
+  /** The entrance to draw, from `useSummoning`. Absent in a recap and when nothing is summoning. */
+  summons?: SceneSummons;
+}
+
+export interface SceneSummons {
+  /** The strip's same-origin URL, or null while it is not decoded: then nothing is drawn. */
+  stripUrl: string | null;
+  slots: ReadonlyMap<string, SummonSlot>;
+  onEnd: (bindingId: string) => void;
+  /** The entrance is waiting for the strip: the Specters are held back, still focusable and clickable, until it plays or is given up. */
+  pending?: boolean;
 }
 
 function MarkerIcon({ kind }: { kind: MarkerKind }) {
@@ -61,7 +78,7 @@ function MarkerIcon({ kind }: { kind: MarkerKind }) {
 
 /** A bot with a hero. A bot with no Specter yet is not drawn: the rail lists it instead. */
 type DrawnSpecter = SceneSpecter & { heroId: HeroId; specterName: string };
-const isDrawn = (specter: SceneSpecter): specter is DrawnSpecter => specter.heroId !== null && specter.specterName !== null;
+export const isDrawn = (specter: SceneSpecter): specter is DrawnSpecter => specter.heroId !== null && specter.specterName !== null;
 
 function botTokenName(specter: DrawnSpecter): string {
   // The printed bot name and the "×N attempts" badge come first and in the printed order, so the accessible name contains the visible text.
@@ -91,20 +108,25 @@ interface SpecterTokenProps {
   animation: HeroAnimation;
   angle: number;
   flip: 1 | -1;
+  summon: SummonSlot | null;
+  onSummonEnd: (bindingId: string) => void;
   onSelect: () => void;
   register: (element: HTMLButtonElement | null) => void;
 }
 
-function SpecterToken({ specter, position, selected, roving, animate, animation, angle, flip, onSelect, register }: SpecterTokenProps) {
+function SpecterToken({ specter, position, selected, roving, animate, animation, angle, flip, summon, onSummonEnd, onSelect, register }: SpecterTokenProps) {
   const stance = specterStance(specter);
   const conditionLabel =
     specter.condition === 'waiting' ? CONDITION_LABEL.waiting : stance === 'coverage-unknown' ? ARENA.unknownCondition : stance === 'engaging' ? ARENA.engaging : ARENA.atRest;
-  const style: CSSProperties = { left: `${position.x * 100}%`, top: `${position.y * 100}%` };
+  const summoning = animate && summon !== null;
+  const summonDelay = useSummonDelay(summoning ? summon : null);
+  const style = { left: `${position.x * 100}%`, top: `${position.y * 100}%` } as CSSProperties;
+  if (summonDelay !== null) Object.assign(style, { '--sa-summon-delay': `${summonDelay}ms` });
   return (
     <button
       type="button"
       ref={register}
-      className={`sa-token sa-token--specter sa-is-${stance}${selected ? ' sa-is-selected' : ''}`}
+      className={`sa-token sa-token--specter sa-is-${stance}${selected ? ' sa-is-selected' : ''}${summoning ? ' sa-is-summoning' : ''}`}
       style={style}
       data-sprite="specter"
       data-scene-node="specter"
@@ -114,7 +136,7 @@ function SpecterToken({ specter, position, selected, roving, animate, animation,
       tabIndex={roving ? 0 : -1}
       onClick={onSelect}
     >
-      <AnimatedSpecter heroId={specter.heroId} animate={animate} animation={animation} angle={angle} flip={flip} initials={tokenInitials(specter.displayName)} />
+      <AnimatedSpecter heroId={specter.heroId} animate={animate} animation={animation} angle={angle} flip={flip} summon={summon} onSummonEnd={onSummonEnd} initials={tokenInitials(specter.displayName)} />
       <span className="sa-token__label" aria-hidden="true">
         {specter.displayName}
       </span>
@@ -142,7 +164,7 @@ interface EnemyTokenProps {
   spriteReady: boolean;
   facing: 'left' | 'right';
   /** Set while the enemy recoils from a hero's hit or a milestone. */
-  hit: { exchangeId: number; strong: boolean; recoil: -1 | 1 } | null;
+  hit: { exchangeId: number; strong: boolean; power: Power; impactMs: number; recoil: -1 | 1 } | null;
   /** Set while the enemy strikes back at its hero; `lunge` is the screen direction toward the hero. */
   counter: { exchangeId: number; lunge: -1 | 1 } | null;
   onSelect: () => void;
@@ -178,6 +200,8 @@ function EnemyToken({ enemy, position, selected, roving, animate, celebrating, s
         recoil={hit?.recoil ?? 1}
         lunge={counter?.lunge ?? 1}
         strong={hit?.strong ?? false}
+        power={hit?.power ?? 'attack'}
+        hitStartMs={hit?.impactMs}
       />
       <span className="sa-token__label" aria-hidden="true">
         {enemy.title}
@@ -215,7 +239,7 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * The map, the tokens and the camera. Everything here is presentation: camera, pause and animation live in
  * React state and CSS only, and nothing in this file calls the backend except the three read-only art fetches.
  */
-export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, exchanges = EMPTY_SNAPSHOT, collectorPaused = false }: Props) {
+export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons }: Props) {
   const model = useMemo(() => ({ ...fullModel, specters: fullModel.specters.filter(isDrawn) }), [fullModel]);
   const mapArt = useSceneAsset('arena-map');
   const patchling = useSceneAsset('minion-patchling-sprite');
@@ -336,7 +360,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
     if (view === undefined) return null;
     const here = placement.enemies.get(enemy.workId);
     const there = view.bindingId === null ? undefined : placement.specters.get(view.bindingId);
-    return { exchangeId: view.exchangeId, strong: view.strong, recoil: here !== undefined && there !== undefined && here.x < there.x ? -1 : 1 };
+    return { exchangeId: view.exchangeId, strong: view.strong, power: view.power, impactMs: view.impactMs, recoil: here !== undefined && there !== undefined && here.x < there.x ? -1 : 1 };
   };
 
   const enemyCounter = (enemy: SceneEnemy): EnemyTokenProps['counter'] => {
@@ -349,6 +373,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
 
   const heroIds = new Map(model.specters.map((specter) => [specter.bindingId, specter.heroId]));
   const strikes = strikeShotsOf(exchanges, (id) => heroIds.get(id) ?? null, (id) => placement.specters.get(id), (id) => placement.enemies.get(id), transform.displayed);
+  const ultimates = ultimateShotsOf(exchanges, (id) => heroIds.get(id) ?? null, (id) => placement.specters.get(id), (id) => placement.enemies.get(id), transform.displayed, ULTIMATE_FRAME_SCALE * heroSizePx(transform.displayed.width, transform.displayed.height));
 
   const sceneStyle: CSSProperties & Record<string, string> = {};
   const mapUrl = mapArt.status === 'ready' ? cssUrl(mapArt.art.url) : null;
@@ -357,6 +382,10 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
   if (mapUrl !== null) sceneStyle['--sa-map'] = mapUrl;
   if (patchlingUrl !== null) sceneStyle['--sa-sprite-patchling'] = patchlingUrl;
   if (patchbruteUrl !== null) sceneStyle['--sa-sprite-patchbrute'] = patchbruteUrl;
+  const stripUrl = summons?.stripUrl ?? null;
+  const summonStripCss = stripUrl === null ? null : cssUrl(stripUrl);
+  if (summonStripCss !== null) sceneStyle['--sa-summon-strip'] = summonStripCss;
+  const summonSlots = summonStripCss === null ? null : (summons?.slots ?? null);
   const stageStyle = {
     left: transform.offset.x + transform.pan.x,
     top: transform.offset.y + transform.pan.y,
@@ -397,7 +426,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
           onPointerCancel={endDrag}
           onPointerLeave={endDrag}
         >
-          <div className="sa-arena-stage" style={stageStyle}>
+          <div className={`sa-arena-stage${summons?.pending === true ? ' sa-is-summon-pending' : ''}`} style={stageStyle}>
             <span className={`sa-arena-map${mapUrl !== null ? ' sa-has-art' : ''}`} data-map={mapArt.status} aria-hidden="true" />
             <svg className="sa-arena-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               {lines.map((line) => (
@@ -422,6 +451,8 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
                 roving={activeId === specter.bindingId}
                 animate={motion.animate}
                 {...heroFx(specter.bindingId)}
+                summon={summonSlots?.get(specter.bindingId) ?? null}
+                onSummonEnd={summons?.onEnd ?? noSummonEnd}
                 onSelect={() => onSelect({ kind: 'specter', bindingId: specter.bindingId })}
                 register={register(specter.bindingId)}
               />
@@ -443,7 +474,9 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
                 register={register(enemy.workId)}
               />
             ))}
+            {summonSlots !== null && summonSlots.size > 0 && <SummonKeyDefs />}
             <StrikeLayer shots={strikes} />
+            <UltimateLayer shots={ultimates} />
           </div>
           {(mapArt.status === 'failed' || (mapArt.status === 'ready' && mapUrl === null)) && <p className="sa-arena-plate">{ARENA.mapPlate}</p>}
           {collectorPaused && (

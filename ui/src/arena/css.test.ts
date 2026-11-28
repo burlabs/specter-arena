@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { HERO_IDS } from '../contracts/types';
+import { PENDING_MAX_MS } from './useSummoning';
 
 const css = readFileSync(fileURLToPath(new URL('./arena.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -115,5 +116,64 @@ describe('arena.css', () => {
     const provided = ['#141020', '#211a33', '#2c2340', '#45375f', '#f7f3ff', '#c5bdd6', '#b49aff', '#ffd080', '#88dde6', '#92dfb8', '#ff9bae'];
     expect(provided.filter((hex) => css.toLowerCase().includes(hex))).toEqual([]);
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+  });
+
+  it('defines the Ultimate layer, the hero gesture and the larger hit flash, all scoped and all before the reduced-motion block', () => {
+    const wanted = ['.sa-ult-layer', '.sa-ult', '.sa-ult__mover', '.sa-ult__target', '.sa-ult__sheet', '.sa-ult__sheet--flight', '.sa-hero.sa-is-ultimate.sa-is-animated .sa-hero__img', '.sa-minion-impact.sa-minion-impact--ultimate i.sa-minion-impact__flash'];
+    for (const selector of wanted) expect(selectors, selector).toContain(`.specter-arena-root ${selector}`);
+    expect(keyframes).toEqual(expect.arrayContaining(['sa-arena-ult-frames', 'sa-arena-ult-window', 'sa-arena-ult-window-fade', 'sa-arena-ult-travel', 'sa-arena-ult-lean', 'sa-arena-ult-release']));
+    const block = css.slice(css.indexOf('.specter-arena-root .sa-ult-layer'), css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(block).toContain('z-index: 5');
+    expect(block).toContain('pointer-events: none');
+    expect(block).not.toMatch(/!important|requestAnimationFrame|position:\s*fixed/);
+  });
+
+  it('starts a late hit part-way in through --sa-hit-late on the recoil, the flash and the chips', () => {
+    const rule = css.match(/\.sa-minion--patchling\.sa-is-animated\.sa-is-hit,[^{]*\{[^}]*animation-delay: var\(--sa-hit-late, 0ms\);[^}]*\}/);
+    expect(rule?.[0]).toContain('.sa-minion--patchbrute.sa-is-animated.sa-is-hit');
+    expect(rule?.[0]).toContain('sa-minion-impact__flash');
+    expect(rule?.[0]).toContain('sa-minion-impact__chip');
+    expect(css.indexOf(rule?.[0] ?? '')).toBeGreaterThan(css.indexOf('animation: sa-arena-minion-spark 380ms'));
+  });
+
+  it('picks sheet frames with steps() and the flight loop, and carries no text in the layer', () => {
+    expect(css).toMatch(/steps\(var\(--sa-ult-n\), jump-none\)/);
+    expect(css).toMatch(/sa-arena-ult-frames var\(--sa-ult-frame-ms\)[^;]*var\(--sa-ult-loops\) both/);
+    expect(css.slice(css.indexOf('.sa-ult-layer'), css.lastIndexOf('@media (prefers-reduced-motion: reduce)'))).not.toMatch(/content:|font-/);
+  });
+
+  it('steps the sheet canvas through its frames inside a one-frame window that clips the rest', () => {
+    expect(selectors).toContain('.specter-arena-root .sa-ult__sheet > canvas');
+    expect(css).toMatch(/\.sa-ult__sheet \{[^}]*overflow: hidden;[^}]*animation: sa-arena-ult-window /);
+    expect(css).toMatch(/\.sa-ult__sheet > canvas \{[^}]*width: calc\(var\(--sa-ult-n\) \* 100%\);[^}]*animation: sa-arena-ult-frames /);
+    expect(css).toMatch(/@keyframes sa-arena-ult-frames \{\s*from \{\s*translate: 0 0;\s*\}\s*to \{\s*translate: calc\(\(var\(--sa-ult-n\) - 1\) \/ var\(--sa-ult-n\) \* -100%\) 0;/);
+    expect(css).not.toContain('--sa-ult-url');
+  });
+
+  it('stacks the Ultimate layer above the strike layer and a playing Ultimate hero above its neighbours', () => {
+    expect(css).toMatch(/\.sa-strike-layer \{[^}]*z-index: 4/);
+    expect(css).toMatch(/\.sa-ult-layer \{[^}]*z-index: 5/);
+    expect(css).toMatch(/\.sa-token--specter:has\(\.sa-hero\.sa-is-ultimate\) \{[^}]*z-index: 4/);
+  });
+
+  it('defines the summoning effect: scoped, pointer-events-free, stepped, keyed by the filter, and behind the Ultimate layer', () => {
+    for (const selector of ['.sa-summon-defs', '.sa-hero__summon', '.sa-arena-stage.sa-is-summon-pending .sa-token--specter', '.sa-hero.sa-is-summoning.sa-is-animated .sa-hero__img', '.sa-token.sa-is-summoning .sa-token__label']) expect(selectors, selector).toContain(`.specter-arena-root ${selector}`);
+    expect(keyframes).toEqual(expect.arrayContaining(['sa-arena-summon-frames', 'sa-arena-summon-window', 'sa-arena-summon-reveal']));
+    const rule = css.slice(css.indexOf('.specter-arena-root .sa-hero__summon {'), css.indexOf('}', css.indexOf('.specter-arena-root .sa-hero__summon {')));
+    expect(rule).toContain('pointer-events: none');
+    expect(rule).toContain('z-index: 4');
+    expect(rule).toContain('filter: url(#sa-summon-key)');
+    expect(rule).toContain('background-size: 1600% 100%');
+    expect(rule).toMatch(/steps\(16, jump-none\)/);
+    expect(rule).toContain('opacity: 0');
+  });
+
+  it('holds the Specters back for the entrance only on the CSS clock, so they show again with no script and no re-render', () => {
+    const start = css.indexOf('.specter-arena-root .sa-arena-stage.sa-is-summon-pending .sa-token--specter {');
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain(`animation: sa-arena-summon-hold ${PENDING_MAX_MS}ms linear 1;`);
+    expect(rule).not.toMatch(/(^|[\s;{])opacity:/);
+    const keyframes = css.slice(css.indexOf('@keyframes sa-arena-summon-hold'), css.indexOf('@keyframes sa-arena-summon-reveal'));
+    expect(keyframes.replace(/\s+/g, ' ')).toContain('from, to { opacity: 0; }');
   });
 });

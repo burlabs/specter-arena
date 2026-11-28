@@ -24,7 +24,11 @@ const FORBIDDEN: ReadonlyArray<[string, RegExp]> = [
 ];
 
 /** The recap clock is the one place an animation-frame loop is allowed: it needs the browser's own frame timing, and `useRecapPlayer.test.tsx` holds it to one loop. */
-const ALLOWED_IN: Readonly<Record<string, readonly string[]>> = { requestAnimationFrame: ['useRecapPlayer.ts'] };
+const ALLOWED_IN: Readonly<Record<string, readonly string[]>> = {
+  requestAnimationFrame: ['useRecapPlayer.ts'],
+  /** The Ultimate loader reads its static sprite sheets with GET so that it can free their pixels; it writes nothing, and `ultimateAssets.test.tsx` holds it to GET of `ui/ultimates/` files. */
+  'fetch(': ['ultimateAssets.ts'],
+};
 
 describe('arena source guards', () => {
   it('reads the arena folder', () => {
@@ -44,7 +48,7 @@ describe('arena source guards', () => {
   });
 
   it('imports nothing from the fixtures and nothing that writes', () => {
-    const hits = sources.filter(({ text }) => /from '\.\.\/\.\.\/fixtures|useSummoning|specterPortraitPath/.test(text)).map(({ file }) => file);
+    const hits = sources.filter(({ text }) => /from '\.\.\/\.\.\/fixtures|specterPortraitPath/.test(text)).map(({ file }) => file);
     expect(hits).toEqual([]);
   });
 

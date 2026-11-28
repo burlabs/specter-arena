@@ -2,6 +2,7 @@ import { setSpecterScenario, useAppApi } from '@kirocrew/app-sdk';
 import type { SpecterScenarioName } from '@kirocrew/app-sdk';
 import { rosterBody } from '@kirocrew/app-sdk';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RosterItemV1 } from '../contracts/types';
 import { clearSceneArtCache } from '../arena/sceneAssetCache';
@@ -9,6 +10,35 @@ import { clearAssetCache } from './assetCache';
 import { SpectersView } from './SpectersView';
 import { useHeroes } from './useHeroes';
 import { useSpecters } from './useSpecters';
+
+/** How the faked sheet decoder behaves: every sheet decodes, every sheet fails, or none ever settles. */
+const decoder = vi.hoisted(() => ({ mode: 'ok' as 'ok' | 'fail' | 'pending', fresh: () => {} }));
+
+vi.mock('../arena/ultimateAssets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../arena/ultimateAssets')>();
+  const make = () =>
+    actual.createUltimateAssets({
+      baseUrl: '/ultimates/',
+      now: () => Date.now(),
+      makeSheet: () => {
+        const loaded = decoder.mode === 'ok' ? Promise.resolve() : decoder.mode === 'fail' ? Promise.reject(new Error('no sheet')) : new Promise<void>(() => {});
+        loaded.catch(() => {});
+        return { loaded, bitmap: () => new Promise<ImageBitmap>(() => {}), dispose: () => {} };
+      },
+    });
+  let instance = make();
+  decoder.fresh = () => {
+    instance = make();
+  };
+  return {
+    ...actual,
+    warmUltimate: (heroId: string) => instance.warm(heroId),
+    touchUltimate: (heroId: string) => instance.touch(heroId),
+    ultimateBitmapOf: (heroId: string, phase: Parameters<typeof instance.bitmapOf>[1]) => instance.bitmapOf(heroId, phase),
+    ultimateStatusOf: (heroId: string) => instance.statusOf(heroId),
+    useUltimateAssets: () => useSyncExternalStore(instance.subscribe, instance.getState),
+  };
+});
 
 const bots = rosterBody('default').items;
 const onAssign = vi.fn();
@@ -25,6 +55,8 @@ function setReducedMotion(reduced: boolean) {
 }
 
 beforeEach(() => {
+  decoder.mode = 'ok';
+  decoder.fresh();
   vi.useFakeTimers();
   clearAssetCache();
   clearSceneArtCache();
@@ -183,13 +215,13 @@ describe('the hero strip and the stage', () => {
     expect(animation()).toBe('idle');
   });
 
-  it('turns Attack and Cast off with a note when reduced motion is requested, and animates nothing', async () => {
+  it('turns Attack, Cast and Ultimate off with a note when reduced motion is requested, and animates nothing', async () => {
     setReducedMotion(true);
     await open('specters');
-    for (const name of ['Attack', 'Cast']) {
+    for (const name of ['Attack', 'Cast', 'Ultimate']) {
       const button = screen.getByRole('button', { name }) as HTMLButtonElement;
       expect(button.disabled).toBe(true);
-      expect(button.getAttribute('aria-describedby')).toBe(screen.getByText('Attack and Cast are off because reduced motion is requested.').id);
+      expect(button.getAttribute('aria-describedby')).toBe(screen.getByText('Attack, Cast and Ultimate are off because reduced motion is requested.').id);
       fireEvent.click(button);
     }
     expect(animation()).toBe('idle');
@@ -199,6 +231,96 @@ describe('the hero strip and the stage', () => {
   it('says the stage is a preview and shows no bot’s work', async () => {
     await open('specters');
     expect(screen.getByText(/These are previews/)).toBeTruthy();
+  });
+});
+
+describe('the Ultimate button', () => {
+  const sheets = () => [...stage().querySelectorAll<HTMLElement>('.sa-ult__sheet')];
+  const minion = () => stage().querySelector('.sa-minion') as HTMLElement;
+  const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  it('names the Ultimate under the epithet and offers a third button beside Attack and Cast', async () => {
+    await open('specters');
+    expect(screen.getByText('Ultimate: Veil Lance')).toBeTruthy();
+    expect(screen.getAllByRole('button').map((button) => button.textContent).filter((text) => ['Attack', 'Cast', 'Ultimate'].includes(text ?? ''))).toEqual(['Attack', 'Cast', 'Ultimate']);
+    fireEvent.click(screen.getByRole('radio', { name: /^Stitch/ }));
+    await flush();
+    expect(screen.getByText('Ultimate: Rewire Bolt')).toBeTruthy();
+  });
+
+  it('is disabled with a status line until the five sheets are decoded, then plays', async () => {
+    decoder.mode = 'pending';
+    await open('specters');
+    const button = screen.getByRole('button', { name: 'Ultimate' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-describedby')).toBe(screen.getByText('The Ultimate art is loading.').id);
+    fireEvent.click(button);
+    expect(animation()).toBe('idle');
+    expect(sheets()).toHaveLength(0);
+  });
+
+  it('stays disabled and says so when a sheet fails, and tries again after a minute', async () => {
+    decoder.mode = 'fail';
+    await open('specters');
+    const button = screen.getByRole('button', { name: 'Ultimate' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText(/The Ultimate art could not be loaded/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cast' }));
+    expect(animation()).toBe('cast');
+    decoder.mode = 'ok';
+    await advance(2_100);
+    await advance(60_000);
+    await flush();
+    expect((screen.getByRole('button', { name: 'Ultimate' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+  });
+
+  it('plays all five phases at the practice target, hits it hard at the impact time, and returns to idle', async () => {
+    await open('specters');
+    const button = screen.getByRole('button', { name: 'Ultimate' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    expect(animation()).toBe('ultimate');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(stage().querySelectorAll('.sa-ult')).toHaveLength(1);
+    expect(stage().querySelector('.sa-ult-layer')?.getAttribute('aria-hidden')).toBe('true');
+    expect(sheets().map((sheet) => sheet.getAttribute('data-phase'))).toEqual(['charge', 'launch', 'flight', 'impact', 'dissipate']);
+    expect(stage().querySelector('.sa-ult')?.textContent).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Ultimate' }));
+    expect(stage().querySelectorAll('.sa-ult')).toHaveLength(1);
+    // Vell: charge 300 + launch 150 + 160 gesture tail ends the hero's gesture at 610 ms; the projectile lands at 950 ms.
+    await advance(609);
+    expect(animation()).toBe('ultimate');
+    await advance(1);
+    expect(animation()).toBe('idle');
+    expect(stage().querySelectorAll('.sa-ult')).toHaveLength(1);
+    await advance(339);
+    expect(minion().className).not.toContain('sa-is-hit');
+    await advance(1);
+    expect(minion().className).toContain('sa-is-hit');
+    expect(minion().className).toContain('sa-is-strong');
+    expect(minion().style.getPropertyValue('--sa-recoil-mag')).toBe('2.6');
+    expect(stage().querySelector('.sa-minion-impact--ultimate')).not.toBeNull();
+    await advance(650);
+    expect(stage().querySelectorAll('.sa-ult')).toHaveLength(0);
+    await advance(50);
+    expect(animation()).toBe('flinch');
+    await advance(360);
+    expect(animation()).toBe('idle');
+    expect(minion().className).toContain('sa-is-idle');
+    await advance(1);
+    expect(screen.getByRole('button', { name: 'Ultimate' }).getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('puts the caster and the target at the sprite centres, so the projectile flies along the line between them', async () => {
+    await open('specters');
+    fireEvent.click(screen.getByRole('button', { name: 'Ultimate' }));
+    const ult = stage().querySelector<HTMLElement>('.sa-ult');
+    const dx = Number.parseFloat(ult?.style.getPropertyValue('--sa-ult-dx') ?? '');
+    const dy = Number.parseFloat(ult?.style.getPropertyValue('--sa-ult-dy') ?? '');
+    expect(dx).toBeGreaterThan(0);
+    expect(Math.abs(dy)).toBeLessThan(Math.abs(dx));
+    expect(Number.parseFloat(ult?.style.getPropertyValue('--sa-ult-w') ?? '')).toBeGreaterThan(0);
   });
 });
 

@@ -1,9 +1,10 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HERO_IDS } from '../contracts/types';
+import { EMPTY_SNAPSHOT } from './exchangePlanner';
 import type { ExchangeSnapshot } from './exchangePlanner';
 import { HERO_COMBAT, STRIKE_RGB, strikeColorOf } from './heroCombat';
-import { STRIKE_FROM_LIFT_PX, STRIKE_TO_LIFT_PX, StrikeLayer, strikeShotsOf } from './StrikeLayer';
+import { STRIKE_FROM_LIFT_PX, STRIKE_TO_LIFT_PX, StrikeLayer, engagementVector, strikeShotsOf } from './StrikeLayer';
 
 const geometry = { from: { x: 0.1, y: 0.9 }, to: { x: 0.5, y: 0.1 }, stageWidth: 1000, stageHeight: 500 };
 
@@ -44,6 +45,7 @@ describe('strikeShotsOf', () => {
       ['c', { exchangeId: 3, kind: 'attack', workId: 'w1' }],
       ['d', { exchangeId: 4, kind: 'attack', workId: 'w9' }],
     ]),
+    ultimates: new Map(),
     enemies: new Map(),
     counters: new Map(),
     flinches: new Map(),
@@ -60,5 +62,35 @@ describe('strikeShotsOf', () => {
     );
     expect(shots.map((shot) => shot.key)).toEqual(['a:1']);
     expect(shots[0]?.geometry).toEqual({ from: { x: 0.1, y: 0.9 }, to: { x: 0.5, y: 0.1 }, stageWidth: 1000, stageHeight: 500 });
+  });
+});
+
+describe('engagementVector', () => {
+  it('equals the arithmetic the strike layer used inline, over seeded random geometry', () => {
+    let seed = 20_261_128;
+    const next = () => {
+      seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0;
+      return seed / 4_294_967_296;
+    };
+    for (let index = 0; index < 500; index += 1) {
+      const g = { from: { x: next(), y: next() }, to: { x: next(), y: next() }, stageWidth: 300 + next() * 1_700, stageHeight: 200 + next() * 900 };
+      const expected = { dx: (g.to.x - g.from.x) * g.stageWidth, dy: (g.to.y - g.from.y) * g.stageHeight - (STRIKE_TO_LIFT_PX - STRIKE_FROM_LIFT_PX) };
+      expect(engagementVector(g)).toEqual(expected);
+    }
+  });
+
+  it('is what the strike bolt is offset by', () => {
+    const { container } = render(<StrikeLayer shots={[{ key: 'a:1', heroId: 'vell', kind: 'attack', geometry }]} />);
+    const { dx, dy } = engagementVector(geometry);
+    expect(container.querySelector<HTMLElement>('.sa-strike')?.style.getPropertyValue('--sa-sx')).toBe(`${dx.toFixed(1)}px`);
+    expect(container.querySelector<HTMLElement>('.sa-strike')?.style.getPropertyValue('--sa-sy')).toBe(`${dy.toFixed(1)}px`);
+  });
+});
+
+describe('strikeShotsOf with an Ultimate', () => {
+  it('draws no generic bolt under an Ultimate', () => {
+    const snapshot: ExchangeSnapshot = { ...EMPTY_SNAPSHOT, heroes: new Map([['a', { exchangeId: 1, kind: 'ultimate', workId: 'w1' }], ['b', { exchangeId: 2, kind: 'attack', workId: 'w1' }]]) };
+    const shots = strikeShotsOf(snapshot, () => 'vell', () => ({ x: 0, y: 0 }), () => ({ x: 1, y: 1 }), { width: 100, height: 100 });
+    expect(shots.map((shot) => shot.key)).toEqual(['b:2']);
   });
 });

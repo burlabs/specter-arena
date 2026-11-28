@@ -1,15 +1,53 @@
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
 
 const fromUi = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+const SHEET_URL = /^\/(?:[^?]*\/)?ultimates\/((?:[a-z]+-(?:charge|launch|flight|impact|dissipate)\.webp)|manifest\.json)(?:\?.*)?$/;
+const STRIP_URL = /^\/(?:[^?]*\/)?summoning\/(abyssal-summoning-strip\.png)(?:\?.*)?$/;
+
+/**
+ * Serves the Ultimate sheets from ui/ultimates/ and the Abyssal Summoning strip from ui/summoning/ the way Crew serves the app's ui/
+ * folder, in the dev server and in `vite preview` (which the e2e tests run). They are not copied into preview-dist: the per-PR
+ * preview upload does not grow, and a deployed preview shows the missing-art state, which is a live check of that path.
+ */
+function ultimateSheets(): Plugin {
+  const serve = (request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    const url = request.url ?? '';
+    const strip = STRIP_URL.exec(url)?.[1];
+    const sheet = SHEET_URL.exec(url)?.[1];
+    const file = strip !== undefined ? fromUi(`./summoning/${strip}`) : sheet !== undefined ? fromUi(`./ultimates/${sheet}`) : undefined;
+    if (file === undefined || !existsSync(file)) return next();
+    // Like the Crew host's UI route: the browser may keep the file but revalidates it, and an unchanged file answers 304.
+    const { size, mtimeMs } = statSync(file);
+    const etag = `"${size.toString(16)}-${Math.round(mtimeMs).toString(16)}"`;
+    response.setHeader('Content-Type', strip !== undefined ? 'image/png' : sheet?.endsWith('.json') ? 'application/json' : 'image/webp');
+    response.setHeader('Cache-Control', 'no-cache');
+    response.setHeader('ETag', etag);
+    if (request.headers['if-none-match'] === etag) {
+      response.statusCode = 304;
+      response.end();
+      return;
+    }
+    createReadStream(file).pipe(response);
+  };
+  return {
+    name: 'specter-arena-ultimate-sheets',
+    configureServer: (server) => void server.middlewares.use(serve),
+    configurePreviewServer: (server) => void server.middlewares.use(serve),
+  };
+}
 
 // The FIXTURE harness is a normal app build with React bundled in, kept apart from the
 // ui/dist library bundle. A relative base lets the same output serve from /pr-<n>/.
 export default defineConfig({
   root: fromUi('./preview'),
   base: './',
-  plugins: [react()],
+  plugins: [react(), ultimateSheets()],
   resolve: { alias: { '@kirocrew/app-sdk': fromUi('./fixtures/app-sdk.ts') } },
   build: {
     outDir: fromUi('./preview-dist'),

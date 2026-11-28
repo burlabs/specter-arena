@@ -4,6 +4,9 @@ import type { RosterItemV1 } from '../contracts/types';
 import { AnimatedMinion } from '../arena/AnimatedMinion';
 import { AnimatedSpecter } from '../arena/AnimatedSpecter';
 import type { HeroAnimation } from '../arena/AnimatedSpecter';
+import { UltimateLayer } from '../arena/UltimateLayer';
+import { RETRY_AFTER_MS, useUltimateAssets, warmUltimate } from '../arena/ultimateAssets';
+import { ultimateNameOf } from '../arena/ultimateManifest';
 import { PRACTICE_HERO, PRACTICE_TARGET, usePracticeExchange } from '../arena/usePracticeExchange';
 import { useSceneAsset } from '../arena/useSceneAsset';
 import { nameOf } from '../observatory/model';
@@ -12,7 +15,7 @@ import { avatarPackUrl } from './avatarPack';
 import { HeroChoice } from './HeroChoice';
 import { LOADING_SPECTERS, SHOWCASE, UNSUPPORTED_BACKEND, errorWords } from './copy';
 import { tokenInitials } from './model';
-import { STAGE_DEFAULT_WIDTH, stageLayout } from './showcaseStage';
+import { STAGE_DEFAULT_WIDTH, showcaseUltimateShot, stageLayout } from './showcaseStage';
 import type { HeroesState } from './useHeroes';
 import { useMotionAllowed } from './useMotionAllowed';
 import type { SpectersState } from './useSpecters';
@@ -32,6 +35,7 @@ interface Props {
 export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, onShowInRoster }: Props) {
   const motion = useMotionAllowed();
   const noteId = useId();
+  const ultimateNoteId = useId();
   const holdersId = useId();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [holdersOpen, setHoldersOpen] = useState(false);
@@ -66,6 +70,16 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
     setHoldersOpen(false);
   }, [heroId]);
 
+  const ultimateAssets = useUltimateAssets();
+  const heroFailed = heroId !== undefined && ultimateAssets.failed.has(heroId);
+  useEffect(() => {
+    if (heroId === undefined) return;
+    warmUltimate(heroId);
+    if (!heroFailed) return;
+    const retry = window.setTimeout(() => warmUltimate(heroId), RETRY_AFTER_MS);
+    return () => window.clearTimeout(retry);
+  }, [heroId, heroFailed]);
+
   if (specters.status === 'loading') {
     return (
       <Panel label={SHOWCASE.label}>
@@ -94,6 +108,10 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
   const heroAnimation: HeroAnimation = strike !== undefined ? strike.kind : practice.snapshot.flinches.has(PRACTICE_HERO) ? 'flinch' : 'idle';
   const hit = practice.snapshot.enemies.get(PRACTICE_TARGET);
   const counter = practice.snapshot.counters.get(PRACTICE_TARGET);
+  const ultimateName = heroId === undefined ? null : ultimateNameOf(heroId);
+  const ultimateReady = heroId !== undefined && ultimateAssets.ready.has(heroId);
+  const playingUltimate = practice.snapshot.ultimates.get(PRACTICE_HERO);
+  const ultimateShot = playingUltimate === undefined || heroId === undefined ? null : { ...showcaseUltimateShot(layout, stageWidth), key: `${PRACTICE_HERO}:${playingUltimate.exchangeId}`, heroId, startMs: playingUltimate.startMs, elapsedMs: playingUltimate.elapsedMs };
   const stageStyle = { height: `${layout.heightPx.toFixed(1)}px`, '--sa-sprite-patchling': patchling.status === 'ready' ? `url("${patchling.art.url}")` : undefined } as CSSProperties;
 
   return (
@@ -145,16 +163,20 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
                     requestId={hit?.exchangeId ?? counter?.exchangeId ?? 0}
                     recoil={1}
                     strong={hit?.strong ?? false}
+                    power={hit?.power ?? 'attack'}
+                    hitStartMs={hit?.impactMs}
                     lunge={-1}
                   />
                 </span>
                 <span className="sa-showcase__caption">{SHOWCASE.practiceTarget}</span>
               </span>
+              {ultimateShot !== null && <UltimateLayer shots={[ultimateShot]} />}
             </div>
             <div className="sa-showcase__copy">
               <h3>{hero.name}</h3>
               <p className="sa-showcase__epithet">{hero.epithet}</p>
               <p>{hero.personality}</p>
+              {ultimateName !== null && <p className="sa-help">{SHOWCASE.ultimateName(ultimateName)}</p>}
               <div className="sa-actions">
                 <Button aria-disabled={playing} disabled={!motion} aria-describedby={motion ? undefined : noteId} onClick={() => practice.play('attack')}>
                   {SHOWCASE.attack}
@@ -162,7 +184,15 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
                 <Button aria-disabled={playing} disabled={!motion} aria-describedby={motion ? undefined : noteId} onClick={() => practice.play('cast')}>
                   {SHOWCASE.cast}
                 </Button>
+                <Button aria-disabled={playing} disabled={!motion || !ultimateReady} aria-describedby={!motion ? noteId : ultimateReady ? undefined : ultimateNoteId} onClick={() => practice.play('ultimate')}>
+                  {SHOWCASE.ultimate}
+                </Button>
               </div>
+              {motion && !ultimateReady && (
+                <p id={ultimateNoteId} className="sa-help" role="status">
+                  {heroFailed ? SHOWCASE.ultimateUnavailable : SHOWCASE.ultimateLoading}
+                </p>
+              )}
               {!motion && (
                 <p id={noteId} className="sa-help">
                   {SHOWCASE.motionOff}

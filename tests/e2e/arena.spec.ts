@@ -471,8 +471,8 @@ test('A-21 FP-21 with reduced motion no attack, cast or effect layer is ever dra
   const page = await context.newPage();
   await openArena(page, 'arena');
   await page.waitForTimeout(6000);
-  expect(await page.locator('.sa-hero__fx, .sa-strike').count()).toBe(0);
-  expect(await page.locator('.sa-hero.sa-is-attack, .sa-hero.sa-is-cast, .sa-hero.sa-is-flinch, .sa-minion.sa-is-hit, .sa-minion.sa-is-attack').count()).toBe(0);
+  expect(await page.locator('.sa-hero__fx, .sa-strike, .sa-ult').count()).toBe(0);
+  expect(await page.locator('.sa-hero.sa-is-attack, .sa-hero.sa-is-cast, .sa-hero.sa-is-ultimate, .sa-hero.sa-is-flinch, .sa-minion.sa-is-hit, .sa-minion.sa-is-attack').count()).toBe(0);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   await context.close();
 });
@@ -482,16 +482,16 @@ test('A-22 FP-21 a paused collector shows the plate and plays nothing', async ({
   await sectionTab(page, 'Arena').click();
   await expect(arena(page).locator('.sa-arena-plate--paused')).toHaveText('Collection paused. Nothing new is being recorded.');
   await page.waitForTimeout(6000);
-  expect(await page.locator('.sa-hero__fx, .sa-strike').count()).toBe(0);
+  expect(await page.locator('.sa-hero__fx, .sa-strike, .sa-ult').count()).toBe(0);
 });
 
 test('A-23 FP-21 the user pause button stops attacks and resuming starts a fresh cadence', async ({ page }) => {
   await openArena(page, 'arena');
   await page.getByRole('button', { name: 'Pause animation' }).click();
   await page.waitForTimeout(6000);
-  expect(await page.locator('.sa-hero__fx, .sa-strike').count()).toBe(0);
+  expect(await page.locator('.sa-hero__fx, .sa-strike, .sa-ult').count()).toBe(0);
   await page.getByRole('button', { name: 'Resume animation' }).click();
-  expect(await page.locator('.sa-hero__fx, .sa-strike').count()).toBe(0);
+  expect(await page.locator('.sa-hero__fx, .sa-strike, .sa-ult').count()).toBe(0);
   await expect(page.locator('.sa-hero__fx')).toHaveCount(1, { timeout: 8000 });
 });
 
@@ -510,6 +510,193 @@ test('A-24 FP-21 a bot waiting on a Crew approval flag says so in the rail and t
   await expect(page.locator('.sa-hero.sa-is-attack')).toHaveCount(0);
   await expect(rail).not.toContainText('Blocked');
   await expect(page.getByRole('complementary', { name: 'Encounter inspector' })).not.toContainText('Blocked');
+});
+
+interface UltimateRecord {
+  /** When the layer was committed, and when its impact is due, on the page clock. */
+  mountedAt: number;
+  expectedAt: number;
+  removedAt: number | null;
+  /** When the impact sheet's animation really began, from the document timeline; null when it could not be read. */
+  visualAt: number | null;
+}
+interface HitRecord {
+  committedAt: number;
+  visualAt: number | null;
+}
+interface RotationWatch {
+  kinds: Record<string, string[]>;
+  maxUltimates: number;
+  maxLayers: number;
+  ultimates: UltimateRecord[];
+  hits: HitRecord[];
+  /** Gaps over 40 ms between two animation frames of the page, as [from, to]. */
+  stalls: Array<[number, number]>;
+}
+
+/** Records, from every DOM change, which moves each Specter token plays, and for each Ultimate layer and each Ultimate minion hit when its animation really started. */
+async function watchRotation(page: Page) {
+  await page.evaluate(() => {
+    const watch: RotationWatch = { kinds: {}, maxUltimates: 0, maxLayers: 0, ultimates: [], hits: [], stalls: [] };
+    (window as unknown as { __rotation: RotationWatch }).__rotation = watch;
+    const layerRecords = new WeakMap<Element, UltimateRecord>();
+    const seenHits = new WeakSet<Element>();
+    const visualStart = (animation: Animation | undefined): number | null => {
+      const start = animation?.startTime;
+      return start === null || start === undefined ? null : Number(start) + Number(animation?.effect?.getTiming().delay ?? 0);
+    };
+    const onceStarted = (animation: Animation | undefined, read: (start: number | null) => void) => {
+      if (animation === undefined) return;
+      animation.ready.then(() => read(visualStart(animation)), () => undefined);
+    };
+    const look = () => {
+      const now = performance.now();
+      for (const token of document.querySelectorAll('.sa-token--specter')) {
+        const hero = token.querySelector('.sa-hero');
+        const kind = hero?.className.match(/sa-is-(attack|cast|ultimate)\b/)?.[1];
+        const id = token.getAttribute('data-token') ?? '';
+        if (kind !== undefined && !(watch.kinds[id] ?? []).includes(kind)) watch.kinds[id] = [...(watch.kinds[id] ?? []), kind];
+      }
+      const layers = [...document.querySelectorAll('.sa-ult')];
+      watch.maxUltimates = Math.max(watch.maxUltimates, layers.length);
+      watch.maxLayers = Math.max(watch.maxLayers, document.querySelectorAll('.sa-hero.sa-is-attack, .sa-hero.sa-is-cast, .sa-hero.sa-is-ultimate').length);
+      for (const layer of layers) {
+        if (layerRecords.has(layer)) continue;
+        const impact = layer.querySelector<HTMLElement>('.sa-ult__sheet--impact');
+        const record: UltimateRecord = { mountedAt: now, expectedAt: now + Number.parseFloat(impact?.style.getPropertyValue('--sa-ult-delay') ?? '0'), removedAt: null, visualAt: null };
+        layerRecords.set(layer, record);
+        watch.ultimates.push(record);
+        onceStarted(impact?.getAnimations().find((animation) => (animation as CSSAnimation).animationName === 'sa-arena-ult-window'), (start) => {
+          record.visualAt = start;
+        });
+      }
+      for (const flash of document.querySelectorAll('.sa-minion-impact--ultimate')) {
+        if (seenHits.has(flash)) continue;
+        seenHits.add(flash);
+        const record: HitRecord = { committedAt: now, visualAt: null };
+        watch.hits.push(record);
+        const minion = flash.closest('.sa-minion');
+        onceStarted(minion?.getAnimations().find((animation) => (animation as CSSAnimation).animationName.includes('hit')), (start) => {
+          record.visualAt = start;
+        });
+      }
+    };
+    new MutationObserver((records) => {
+      const now = performance.now();
+      for (const change of records) {
+        for (const node of change.removedNodes) {
+          if (!(node instanceof Element)) continue;
+          for (const layer of node.matches('.sa-ult') ? [node] : node.querySelectorAll('.sa-ult')) {
+            const record = layerRecords.get(layer);
+            if (record !== undefined && record.removedAt === null) record.removedAt = now;
+          }
+        }
+      }
+      look();
+    }).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class', 'style'] });
+    let lastFrame = performance.now();
+    const frame = (time: number) => {
+      if (time - lastFrame > 40) watch.stalls.push([lastFrame, time]);
+      lastFrame = time;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+const rotationOf = (page: Page) => page.evaluate(() => (window as unknown as { __rotation: RotationWatch }).__rotation);
+
+/** The longest gap between two animation frames that overlaps [from, to], in ms: the page's own measure of how long its main thread was away. */
+const longestFrameGap = (stalls: RotationWatch['stalls'], from: number, to: number) => stalls.filter(([start, end]) => start <= to + 20 && end >= from - 20).reduce((longest, [start, end]) => Math.max(longest, end - start), 0);
+
+test('A-26 FP-31 at least four Specters rotate attack, cast and Ultimate, never more than two Ultimates at once, and each impact starts together with its minion hit', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openArena(page, 'arena-perf-1');
+  // E2E_CPU_THROTTLE=6 reproduces a slow runner: the main thread stalls, frames get long, and hits can be committed late or skipped.
+  const throttle = Number(process.env.E2E_CPU_THROTTLE ?? 1);
+  if (throttle > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: throttle });
+  await watchRotation(page);
+  await page.waitForTimeout(75_000);
+  const watch = await rotationOf(page);
+  const complete = Object.entries(watch.kinds).filter(([, kinds]) => ['attack', 'cast', 'ultimate'].every((kind) => kinds.includes(kind)));
+  expect(complete.length, `Specters that played all three: ${JSON.stringify(watch.kinds)}`).toBeGreaterThanOrEqual(4);
+  expect(watch.maxUltimates).toBeGreaterThanOrEqual(1);
+  expect(watch.maxUltimates).toBeLessThanOrEqual(2);
+  expect(watch.maxLayers).toBeLessThanOrEqual(8);
+  expect(watch.ultimates.length).toBeGreaterThanOrEqual(4);
+
+  // The sprite and the minion hit both start their CSS animations from the planner's start time, so their on-screen starts must agree to within
+  // one frame of the page. A hit that React commits late is started that far in; a hit that React commits after the whole 320 ms hit window (a long
+  // stall) is skipped, as for every exchange kind, and a stall of that length shows in the page's own frame gaps.
+  const offsets: number[] = [];
+  const excess: number[] = [];
+  const unexplained: string[] = [];
+  let skipped = 0;
+  let cancelled = 0;
+  for (const ultimate of watch.ultimates) {
+    const reached = ultimate.removedAt === null || ultimate.removedAt >= ultimate.expectedAt - 20;
+    if (!reached) {
+      cancelled += 1;
+      continue;
+    }
+    const nearest = ultimate.visualAt === null ? undefined : watch.hits.filter((hit) => hit.visualAt !== null).reduce<HitRecord | undefined>((best, hit) => (best === undefined || Math.abs((hit.visualAt ?? 0) - ultimate.visualAt!) < Math.abs((best.visualAt ?? 0) - ultimate.visualAt!) ? hit : best), undefined);
+    if (ultimate.visualAt === null) continue;
+    if (nearest === undefined || Math.abs((nearest.visualAt ?? 0) - ultimate.visualAt) > 250) {
+      if (longestFrameGap(watch.stalls, ultimate.expectedAt, ultimate.expectedAt + 350) >= 150) skipped += 1;
+      else unexplained.push(`impact due at ${ultimate.expectedAt.toFixed(0)} ms has no minion hit and the page saw no long stall`);
+      continue;
+    }
+    const offset = (nearest.visualAt ?? 0) - ultimate.visualAt;
+    const gap = longestFrameGap(watch.stalls, Math.min(nearest.visualAt ?? 0, ultimate.visualAt), Math.max(nearest.visualAt ?? 0, ultimate.visualAt));
+    offsets.push(Math.round(offset));
+    excess.push(Math.abs(offset) - gap);
+    if (Math.abs(offset) > Math.max(50, gap + 20)) unexplained.push(`impact animation at ${ultimate.visualAt.toFixed(0)} ms, hit animation ${offset.toFixed(0)} ms away, longest frame gap around them ${gap.toFixed(0)} ms`);
+  }
+  const medianExcess = [...excess].sort((a, b) => a - b)[Math.floor(excess.length / 2)] ?? 0;
+  test.info().annotations.push({ type: 'impact-to-hit animation start offsets (ms)', description: `${watch.ultimates.length} Ultimates (${cancelled} cancelled, ${skipped} hits skipped by a stall), ${watch.stalls.length} frame gaps over 40 ms: ${offsets.join(', ')}` });
+  console.log(`A-26 ${watch.ultimates.length} Ultimates (${cancelled} cancelled before impact, ${skipped} hits skipped by a stall); impact-to-hit animation start offsets in ms: ${offsets.join(', ')}; frame gaps over 40 ms: ${watch.stalls.length}; Specters with all three moves: ${complete.length}; max simultaneous Ultimates ${watch.maxUltimates}, layers ${watch.maxLayers}`);
+  expect(unexplained, 'every impact starts together with its minion hit, within one frame of the page').toEqual([]);
+  expect(offsets.length, 'impacts whose sprite and hit animations could both be read').toBeGreaterThanOrEqual(8);
+  expect(medianExcess, 'the median start offset beyond the frame gaps around it: a steady bias would show here').toBeLessThanOrEqual(25);
+  expect(errors).toEqual([]);
+  expect(await writes(page)).toEqual([]);
+  expect((await arena(page).textContent()) ?? '').not.toMatch(/\bHP\b|damage|health|\d\s?%/i);
+});
+
+test('A-27 FP-31 with an Ultimate sheet missing for every hero the Arena plays the Cast and never draws an Ultimate layer', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.route('**/ultimates/*-impact.webp', (route) => route.fulfill({ status: 404, body: 'missing' }));
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openArena(page, 'arena-perf-1');
+  await watchRotation(page);
+  await page.waitForTimeout(50_000);
+  const watch = await rotationOf(page);
+  expect(watch.maxUltimates).toBe(0);
+  expect(watch.ultimates).toEqual([]);
+  expect(Object.values(watch.kinds).filter((kinds) => kinds.includes('cast')).length).toBeGreaterThanOrEqual(4);
+  expect(Object.values(watch.kinds).some((kinds) => kinds.includes('ultimate'))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('A-28 FP-31 the Arena requests no Ultimate sheet at load, and only for Specters whose Ultimate is coming', async ({ page }) => {
+  test.setTimeout(60_000);
+  const requested: { at: number; file: string }[] = [];
+  const t0 = Date.now();
+  page.on('request', (request) => {
+    if (request.url().includes('/ultimates/')) requested.push({ at: Date.now() - t0, file: request.url().split('/').pop() ?? '' });
+  });
+  await openArena(page, 'arena-perf-1');
+  await page.waitForTimeout(3_000);
+  expect(requested).toEqual([]);
+  await page.waitForTimeout(25_000);
+  expect(requested.length).toBeGreaterThan(0);
+  expect(requested.length % 5).toBe(0);
+  const perHero = new Map<string, string[]>();
+  for (const entry of requested) perHero.set(entry.file.split('-')[0] ?? '', [...(perHero.get(entry.file.split('-')[0] ?? '') ?? []), entry.file.split('-')[1] ?? '']);
+  for (const [hero, phases] of perHero) expect(new Set(phases), hero).toEqual(new Set(['charge.webp', 'launch.webp', 'flight.webp', 'impact.webp', 'dissipate.webp']));
+  test.info().annotations.push({ type: 'sheet-requests', description: `${requested.length} requests for ${perHero.size} heroes in 28 s` });
 });
 
 const CHROMIUM_CUSTOM_PROPERTY_LIMIT = 2 * 1024 * 1024;
@@ -563,6 +750,7 @@ test('A-16 hero sprites idle-animate, and stop under reduced motion', async ({ b
   const movingPage = await moving.newPage();
   await openArena(movingPage, 'arena');
   await expect(movingPage.locator('.sa-hero__img')).toHaveCount(7);
+  await expect(movingPage.locator('.sa-hero__summon')).toHaveCount(0, { timeout: 8000 });
   const running = await idle(movingPage);
   expect(running.names.every((name) => /^sa-arena-[a-z]+-idle$/.test(name))).toBe(true);
   expect(running.running).toBe(7);
@@ -728,3 +916,222 @@ test('A-19 the arena and the XP read use only the task reads and the v3 XP view,
   expect(gets.filter((path) => /\/api\/work(\/|\?|$)/.test(path))).toEqual([]);
   expect(await writes(page)).toEqual([]);
 });
+
+const STRIP = /\/summoning\/abyssal-summoning-strip\.png/;
+
+/**
+ * In-page sampler: every 25 ms it records which Specters have a summon animation in its active phase (`summons`), how many summon
+ * elements exist at all (`present`, which includes Specters whose turn has not come, hidden by the CSS delay), and each Specter's `data-animation`.
+ */
+async function startSummonSampler(page: Page) {
+  await page.evaluate(() => {
+    interface Sample {
+      t: number;
+      summons: string[];
+      present: number;
+      animations: Record<string, string>;
+    }
+    const samples: Sample[] = [];
+    const t0 = performance.now();
+    const handle = window.setInterval(() => {
+      const animations: Record<string, string> = {};
+      for (const token of document.querySelectorAll('.sa-token--specter')) animations[token.getAttribute('data-token') ?? ''] = token.querySelector('.sa-hero')?.getAttribute('data-animation') ?? 'none';
+      const elements = [...document.querySelectorAll('.sa-hero__summon')];
+      const active = elements.filter((element) =>
+        element.getAnimations().some((animation) => {
+          const time = Number(animation.currentTime ?? 0);
+          const timing = animation.effect?.getTiming();
+          return (animation as CSSAnimation).animationName === 'sa-arena-summon-frames' && timing !== undefined && time >= Number(timing.delay) && time < Number(timing.delay) + Number(timing.duration);
+        }),
+      );
+      samples.push({ t: Math.round(performance.now() - t0), summons: active.map((element) => element.getAttribute('data-summon') ?? ''), present: elements.length, animations });
+    }, 25);
+    Object.assign(window, { __summonSamples: samples, __summonStop: () => window.clearInterval(handle) });
+  });
+}
+const summonSamples = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as { __summonStop: () => void }).__summonStop();
+    return (window as unknown as { __summonSamples: { t: number; summons: string[]; present: number; animations: Record<string, string> }[] }).__summonSamples;
+  });
+const summonCount = (page: Page) => page.locator('.sa-hero__summon').count();
+
+test('A-29 FP-32 the live Arena summons every Specter at its entrance, at most four at once, and nothing is left five seconds after load', async ({ page }) => {
+  test.setTimeout(60_000);
+  const requests: string[] = [];
+  page.on('request', (request) => void (STRIP.test(request.url()) && requests.push(request.url())));
+  await page.addInitScript(() => {
+    const t0 = performance.now();
+    const seen = { first: -1, last: -1 };
+    new MutationObserver(() => {
+      const now = performance.now() - t0;
+      if (document.querySelector('.sa-hero__summon') !== null) {
+        if (seen.first < 0) seen.first = now;
+        seen.last = now;
+      }
+    }).observe(document, { subtree: true, childList: true });
+    Object.assign(window, { __summonSeen: seen });
+  });
+  await page.goto('./?scenario=arena');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await startSummonSampler(page);
+  const drawnCount = await page.locator('.sa-token--specter').count();
+  expect(drawnCount).toBeGreaterThan(0);
+  await page.waitForTimeout(6000);
+  const samples = await summonSamples(page);
+  const everSummoned = new Set(samples.flatMap((sample) => sample.summons));
+  const maxConcurrent = Math.max(...samples.map((sample) => sample.summons.length));
+  const seen = await page.evaluate(() => (window as unknown as { __summonSeen: { first: number; last: number } }).__summonSeen);
+  const maxPresent = Math.max(...samples.map((sample) => sample.present));
+  console.log(`A-29 drawn ${drawnCount}, summoned ${everSummoned.size}, max playing at one sampled instant ${maxConcurrent}, max summon elements in the DOM ${maxPresent}, first summon element ${seen.first.toFixed(0)} ms after navigation, last ${seen.last.toFixed(0)} ms; strip requests ${requests.length}`);
+  expect(everSummoned.size).toBe(drawnCount);
+  expect(maxConcurrent).toBeGreaterThan(0);
+  expect(maxConcurrent).toBeLessThanOrEqual(4);
+  expect(maxPresent).toBeLessThanOrEqual(drawnCount);
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0);
+  expect(await page.locator('.sa-is-summoning').count()).toBe(0);
+  expect(requests.length).toBe(1);
+  expect(await writes(page)).toEqual([]);
+});
+
+test('A-30 FP-32 no replay for a poll, zoom, pan or the inspector, and every Specter is fully drawn after the entrance', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openArena(page, 'arena');
+  await expect.poll(() => summonCount(page), { timeout: 4000 }).toBeGreaterThan(0);
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0, { timeout: 7000 });
+  await startSummonSampler(page);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  const viewport = await page.getByRole('group', { name: 'Arena map' }).boundingBox();
+  if (viewport === null) throw new Error('no viewport');
+  await page.mouse.move(viewport.x + viewport.width - 30, viewport.y + viewport.height - 30);
+  await page.mouse.down();
+  await page.mouse.move(viewport.x + viewport.width - 130, viewport.y + viewport.height - 90, { steps: 6 });
+  await page.mouse.up();
+  await page.locator('.sa-token--specter').first().click();
+  await expect(page.getByRole('complementary', { name: 'Specter inspector' }).or(page.getByRole('complementary', { name: /inspector/i })).first()).toBeVisible();
+  await page.waitForTimeout(9000);
+  const samples = await summonSamples(page);
+  expect(samples.flatMap((sample) => sample.summons)).toEqual([]);
+  await expect(page.locator('.sa-is-summoning')).toHaveCount(0);
+});
+
+test('A-31 FP-32 a Specter is held out of combat until its summon ends, and its first attack, cast or Ultimate comes at least 2.5 s later', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('./?scenario=arena');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await startSummonSampler(page);
+  await page.waitForTimeout(18_000);
+  const samples = await summonSamples(page);
+  const ids = [...new Set(samples.flatMap((sample) => Object.keys(sample.animations)))];
+  const lines: string[] = [];
+  let fought = 0;
+  for (const id of ids) {
+    const summoning = samples.filter((sample) => sample.summons.includes(id));
+    expect(summoning.length, `${id} was summoned`).toBeGreaterThan(0);
+    const start = summoning[0]?.t ?? 0;
+    const end = (summoning.at(-1)?.t ?? 0) + 25;
+    const combat = samples.find((sample) => ['attack', 'cast', 'ultimate'].includes(sample.animations[id] ?? ''));
+    expect(samples.filter((sample) => sample.summons.includes(id) && sample.animations[id] !== 'idle'), `${id} never fights while summoning`).toEqual([]);
+    if (combat !== undefined) {
+      fought += 1;
+      expect(combat.t - end, `${id}: first combat after summon end`).toBeGreaterThanOrEqual(2500 - 50);
+    }
+    lines.push(`${id.slice(-6)} idle through summon ${start}-${end} ms; first combat ${combat === undefined ? 'none in the window' : `${combat.t} ms (${combat.animations[id]}), ${combat.t - end} ms after the summon ended`}`);
+  }
+  console.log(`A-31 timeline (ms since sampling began):\n${lines.join('\n')}`);
+  expect(fought).toBeGreaterThan(0);
+});
+
+test('A-32 FP-32 leaving the Arena tab and coming back plays the entrance again, once', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openArena(page, 'arena');
+  await expect.poll(() => summonCount(page), { timeout: 4000 }).toBeGreaterThan(0);
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0, { timeout: 7000 });
+  await sectionTab(page, 'Roster').click();
+  await expect(page.getByRole('tab', { name: 'Roster', selected: true })).toBeVisible();
+  await sectionTab(page, 'Arena').click();
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await startSummonSampler(page);
+  await page.waitForTimeout(6000);
+  const samples = await summonSamples(page);
+  const drawn = await page.locator('.sa-token--specter').count();
+  expect(new Set(samples.flatMap((sample) => sample.summons)).size).toBe(drawn);
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0);
+});
+
+test('A-33 FP-32 a recap plays no summon and requests no strip, and Exit to live plays a fresh entrance', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.clock.setFixedTime(new Date('2026-11-25T15:00:00Z'));
+  await openArena(page, 'arena');
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0, { timeout: 8000 });
+  const requests: string[] = [];
+  page.on('request', (request) => void (STRIP.test(request.url()) && requests.push(request.url())));
+  await page.getByRole('group', { name: 'Arena view' }).getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(page.getByRole('slider', { name: 'Playback position' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(await summonCount(page)).toBe(0);
+  expect(requests).toEqual([]);
+  await page.getByRole('button', { name: 'Exit to live' }).first().click();
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await expect.poll(() => summonCount(page), { timeout: 4000 }).toBeGreaterThan(0);
+});
+
+test('A-34 FP-32 with reduced motion every Specter is drawn at once, no effect exists and the strip is never requested', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US', timezoneId: 'UTC', baseURL: 'http://127.0.0.1:4173/', reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  const requests: string[] = [];
+  page.on('request', (request) => void (STRIP.test(request.url()) && requests.push(request.url())));
+  await openArena(page, 'arena');
+  await startSummonSampler(page);
+  await page.waitForTimeout(2500);
+  const samples = await summonSamples(page);
+  expect(samples.flatMap((sample) => sample.summons)).toEqual([]);
+  await expect(page.locator('.sa-token--specter img.sa-hero__img').first()).toBeVisible();
+  expect(await page.locator('.sa-is-summoning, .sa-is-summon-pending').count()).toBe(0);
+  expect(requests).toEqual([]);
+  await context.close();
+});
+
+test('A-35 FP-32 a paused collector shows every Specter at once, and the user pause mid-entrance ends it with no replay on resume', async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.goto('./?scenario=paused');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(await summonCount(page)).toBe(0);
+  expect(await page.locator('.sa-is-summoning, .sa-is-summon-pending').count()).toBe(0);
+  await openArena(page, 'arena');
+  await expect.poll(() => summonCount(page), { timeout: 4000 }).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Pause animation' }).click();
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0);
+  expect(await page.locator('.sa-is-summoning').count()).toBe(0);
+  await page.getByRole('button', { name: 'Resume animation' }).click();
+  await page.waitForTimeout(1500);
+  expect(await summonCount(page)).toBe(0);
+});
+
+/** The tokens' opacity as drawn now: Playwright's own visibility check treats opacity 0 as visible. A token with unknown coverage rests at 0.85. */
+const tokenOpacities = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.sa-token--specter')].map((token) => Number(getComputedStyle(token).opacity)));
+const RESTING_OPACITY = 0.85;
+
+for (const [name, handler] of [
+  ['blocked', (route: import('@playwright/test').Route) => route.abort('failed')],
+  ['stalled', () => new Promise<void>(() => undefined)],
+] as const) {
+  test(`A-36 FP-32 a ${name} strip never hides a Specter: every token is drawn at its resting opacity within 2 s and no effect plays`, async ({ page }) => {
+    test.setTimeout(30_000);
+    await page.route(STRIP, handler);
+    await page.goto('./?scenario=arena');
+    await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+    const mapShownAt = Date.now();
+    const sawHidden = await page.evaluate(() => [...document.querySelectorAll('.sa-token--specter')].some((token) => getComputedStyle(token).opacity === '0'));
+    await expect.poll(async () => (await tokenOpacities(page)).every((opacity) => opacity >= RESTING_OPACITY), { timeout: 2000, intervals: [50] }).toBe(true);
+    const tokens = await tokenOpacities(page);
+    console.log(`A-36 ${name}: ${tokens.length} tokens, hidden at first look: ${sawHidden}, all at their resting opacity ${Date.now() - mapShownAt} ms after the map was shown`);
+    expect(tokens.length).toBeGreaterThan(0);
+    await page.waitForTimeout(800);
+    expect((await tokenOpacities(page)).every((opacity) => opacity >= RESTING_OPACITY)).toBe(true);
+    expect(await summonCount(page)).toBe(0);
+    expect(await writes(page)).toEqual([]);
+  });
+}

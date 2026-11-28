@@ -1,6 +1,6 @@
 import { setSceneAssetsFailing } from '@kirocrew/app-sdk';
 import { act, render, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnimatedSpecter } from './AnimatedSpecter';
 import { clearSceneArtCache } from './sceneAssetCache';
 
@@ -95,5 +95,67 @@ describe('AnimatedSpecter', () => {
     const { container } = render(<AnimatedSpecter heroId="newcomer" animate animation="attack" initials="N" />);
     await act(async () => undefined);
     expect(container.querySelector('.sa-hero__fx')).toBeNull();
+  });
+});
+
+describe('AnimatedSpecter ultimate', () => {
+  it('plays the gesture with its charge and launch times and the direction away from the target, and draws no in-sprite layer', async () => {
+    const { container } = render(<AnimatedSpecter heroId="vell" animate initials="V" animation="ultimate" flip={-1} />);
+    await waitFor(() => expect(sprite(container)).not.toBeNull());
+    const hero = sprite(container);
+    expect(hero?.className).toContain('sa-is-ultimate');
+    expect(hero?.getAttribute('data-animation')).toBe('ultimate');
+    expect(hero?.style.getPropertyValue('--sa-ult-charge')).toBe('300ms');
+    expect(hero?.style.getPropertyValue('--sa-ult-launch')).toBe('150ms');
+    expect(hero?.style.getPropertyValue('--sa-ult-dir')).toBe('-1');
+    expect(container.querySelector('.sa-hero__fx')).toBeNull();
+  });
+
+  it('stays idle when animation is off or the hero has no timing, and sets no gesture variables for other moves', async () => {
+    const off = render(<AnimatedSpecter heroId="vell" animate={false} initials="V" animation="ultimate" />);
+    await waitFor(() => expect(sprite(off.container)).not.toBeNull());
+    expect(sprite(off.container)?.getAttribute('data-animation')).toBe('idle');
+    const attack = render(<AnimatedSpecter heroId="vell" animate initials="V" animation="attack" />);
+    await waitFor(() => expect(sprite(attack.container)).not.toBeNull());
+    expect(sprite(attack.container)?.style.getPropertyValue('--sa-ult-charge')).toBe('');
+  });
+});
+
+describe('AnimatedSpecter summoning', () => {
+  const slot = { bindingId: 'bnd_a', startMs: Date.now() + 500, endMs: Date.now() + 1780 };
+
+  it('draws the summon and no combat layer while one is playing, even when an attack is asked for', async () => {
+    const { container } = render(<AnimatedSpecter heroId="vell" animate initials="V" animation="attack" summon={slot} />);
+    await waitFor(() => expect(sprite(container)).not.toBeNull());
+    const hero = sprite(container);
+    expect(hero?.className).toContain('sa-is-summoning');
+    expect(hero?.getAttribute('data-animation')).toBe('idle');
+    expect(container.querySelector('.sa-hero__fx')).toBeNull();
+    expect(container.querySelectorAll('.sa-hero__summon')).toHaveLength(1);
+    expect(container.querySelector('.sa-hero__summon')?.getAttribute('data-summon')).toBe('bnd_a');
+  });
+
+  it('calls onSummonEnd with the Specter id when the effect ends', async () => {
+    const onSummonEnd = vi.fn();
+    const { container } = render(<AnimatedSpecter heroId="vell" animate initials="V" summon={slot} onSummonEnd={onSummonEnd} />);
+    await waitFor(() => expect(container.querySelector('.sa-hero__summon')).not.toBeNull());
+    for (const type of ['animationend', 'webkitAnimationEnd']) {
+      const event = new Event(type, { bubbles: true });
+      Object.defineProperty(event, 'animationName', { value: 'sa-arena-summon-frames' });
+      container.querySelector('.sa-hero__summon')?.dispatchEvent(event);
+    }
+    expect(onSummonEnd).toHaveBeenCalledExactlyOnceWith('bnd_a');
+  });
+
+  it('draws nothing of it when animation is off or no summon is given, and plays an attack as before', async () => {
+    const off = render(<AnimatedSpecter heroId="vell" animate={false} initials="V" summon={slot} />);
+    await waitFor(() => expect(sprite(off.container)).not.toBeNull());
+    expect(off.container.querySelector('.sa-hero__summon')).toBeNull();
+    expect(sprite(off.container)?.className).not.toContain('sa-is-summoning');
+    const none = render(<AnimatedSpecter heroId="vell" animate initials="V" animation="attack" />);
+    await waitFor(() => expect(sprite(none.container)).not.toBeNull());
+    expect(none.container.querySelector('.sa-hero__summon')).toBeNull();
+    expect(sprite(none.container)?.getAttribute('data-animation')).toBe('attack');
+    expect(none.container.querySelector('.sa-hero__fx')).not.toBeNull();
   });
 });

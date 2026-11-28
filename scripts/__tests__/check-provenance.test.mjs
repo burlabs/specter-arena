@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
-import { ART_STATEMENT, DENYLIST, STORE_ART, UI_ICON_RASTERS, checkArt, checkPortedRows, checkRepository, findDenylisted, gitRepo, run } from '../check-provenance.mjs';
+import { ART_STATEMENT, DENYLIST, STORE_ART, UI_ICON_RASTERS, SUMMONING_STRIP, ULTIMATE_SHEETS, checkArt, checkPortedRows, checkRepository, findDenylisted, gitRepo, run } from '../check-provenance.mjs';
 
 // Markers are assembled at runtime so this file never contains them literally.
 const scopedImport = `import x from '@${'dragonboat'}-cms/app';`;
@@ -156,9 +156,44 @@ describe('checkArt (B13)', () => {
     const stray = 'ui/src/arena/leak.png';
     const doc2 = doc(`${row(PNG, PNG_SHA)}\n${row(icon, PNG_SHA)}\n${row(stray, PNG_SHA)}`);
     const problems = checkArt(artRepo({ 'docs/provenance.md': doc2 }, { [PNG]: PNG_BYTES, [icon]: PNG_BYTES, [stray]: PNG_BYTES }));
-    assert.deepEqual(problems, [`${stray}: raster under ui/ that is not a named sidebar icon`]);
+    assert.deepEqual(problems, [`${stray}: raster under ui/ that is not a named sidebar icon, Ultimate sheet or summoning strip`]);
     assert.equal(UI_ICON_RASTERS.length, 4);
     for (const path of UI_ICON_RASTERS) assert.match(path, /^ui\/icons\/logo-(?:active|inactive)@[23]x\.png$/);
+  });
+
+  it('names 55 Ultimate sheets, accepts each with a row, and rejects a 56th raster under ui/ultimates/ or ui/dist/', () => {
+    assert.equal(ULTIMATE_SHEETS.length, 55);
+    assert.equal(new Set(ULTIMATE_SHEETS).size, 55);
+    for (const path of ULTIMATE_SHEETS) assert.match(path, /^ui\/ultimates\/[a-z]+-(?:charge|launch|flight|impact|dissipate)\.webp$/);
+    const rows = ULTIMATE_SHEETS.map((path) => row(path, PNG_SHA)).join('\n');
+    const bytes = Object.fromEntries(ULTIMATE_SHEETS.map((path) => [path, PNG_BYTES]));
+    assert.deepEqual(checkArt(artRepo({ 'docs/provenance.md': doc(`${row(PNG, PNG_SHA)}\n${rows}`) }, { [PNG]: PNG_BYTES, ...bytes })), []);
+    for (const extra of ['ui/ultimates/vell-extra.webp', 'ui/ultimates/vell-charge.png', 'ui/dist/leak.webp']) {
+      const problems = checkArt(artRepo({ 'docs/provenance.md': doc(`${row(PNG, PNG_SHA)}\n${rows}\n${row(extra, PNG_SHA)}`) }, { [PNG]: PNG_BYTES, ...bytes, [extra]: PNG_BYTES }));
+      assert.deepEqual(problems, [`${extra}: raster under ui/ that is not a named sidebar icon, Ultimate sheet or summoning strip`]);
+    }
+  });
+
+  it('fails an Ultimate sheet that has no row with its path and sha256', () => {
+    const [first = ''] = ULTIMATE_SHEETS;
+    const problems = checkArt(artRepo({ 'docs/provenance.md': doc(row(PNG, PNG_SHA)) }, { [PNG]: PNG_BYTES, [first]: PNG_BYTES }));
+    assert.deepEqual(problems, [`${first}: no row in docs/provenance.md with this path and sha256 ${PNG_SHA}`]);
+  });
+
+  it('names one summoning strip, accepts it with its row, and rejects a second raster under ui/summoning/ or ui/dist/', () => {
+    assert.equal(SUMMONING_STRIP, 'ui/summoning/abyssal-summoning-strip.png');
+    const rows = `${row(PNG, PNG_SHA)}\n${row(SUMMONING_STRIP, PNG_SHA)}`;
+    const bytes = { [PNG]: PNG_BYTES, [SUMMONING_STRIP]: PNG_BYTES };
+    assert.deepEqual(checkArt(artRepo({ 'docs/provenance.md': doc(rows) }, bytes)), []);
+    for (const extra of ['ui/summoning/second.png', 'ui/summoning/abyssal-summoning-strip.webp', 'ui/summoning/sub/abyssal-summoning-strip.png', 'ui/dist/abyssal-summoning-strip.png']) {
+      const problems = checkArt(artRepo({ 'docs/provenance.md': doc(`${rows}\n${row(extra, PNG_SHA)}`) }, { ...bytes, [extra]: PNG_BYTES }));
+      assert.deepEqual(problems, [`${extra}: raster under ui/ that is not a named sidebar icon, Ultimate sheet or summoning strip`]);
+    }
+  });
+
+  it('fails the summoning strip when it has no row with its path and sha256', () => {
+    const problems = checkArt(artRepo({ 'docs/provenance.md': doc(row(PNG, PNG_SHA)) }, { [PNG]: PNG_BYTES, [SUMMONING_STRIP]: PNG_BYTES }));
+    assert.deepEqual(problems, [`${SUMMONING_STRIP}: no row in docs/provenance.md with this path and sha256 ${PNG_SHA}`]);
   });
 
   it('allows only the hero and screenshots as rasters under store/', () => {

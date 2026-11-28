@@ -1,0 +1,958 @@
+{
+  "schemaVersion": 1,
+  "collection": "Specters of the Abyss \u2014 Spell Animation Kit v2",
+  "frameSize": [
+    512,
+    384
+  ],
+  "encoding": {
+    "format": "webp",
+    "quality": 90,
+    "alphaQuality": 100,
+    "method": 4,
+    "pillow": "13.0.0",
+    "libwebp": "1.6.0"
+  },
+  "source": {
+    "file": "approved-spell-showcase.png",
+    "sha256": "ef4a98db01c2bd7622416c09c52d3b2b31adffac6003d1315368bfae00c85141",
+    "method": "Cropped from approved five-stage RGB concept artwork; estimated background removal, upscaled with high-resolution procedural accents and internal animation. Not native 512px generative frame art."
+  },
+  "heroes": {
+    "vell": {
+      "spellName": "Veil Lance",
+      "phases": {
+        "charge": {
+          "file": "vell-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "vell-charge.png",
+          "sourceSha256": "ea0d23bf1b77b0347f384b0fd86233566fba496433c28ca97f2c35187f7ca486",
+          "sourceBytes": 405184,
+          "sha256": "250b7979fecd4f98032eebd170dc9511181ce381b37252311f73b4577e205b52",
+          "bytes": 170974
+        },
+        "launch": {
+          "file": "vell-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "vell-launch.png",
+          "sourceSha256": "d61126793fa22992f1e80aba6ff6b16f24a1907c4c46c5c907313de014a8e198",
+          "sourceBytes": 417460,
+          "sha256": "108f7398a6e923f9019a3c6b96ebfa75863c3ba6ec68d491985fc933b0761803",
+          "bytes": 169412
+        },
+        "flight": {
+          "file": "vell-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "vell-flight.png",
+          "sourceSha256": "6e3d6a8aaea14467eb326c5b3ac112a2ab15dd7cac0ca2b1ccd2d3de2d233ccf",
+          "sourceBytes": 621493,
+          "sha256": "e1209259c4fda28863eaee2b458343b4db19fedabcae885bdbe4dafa1d3284cb",
+          "bytes": 283666
+        },
+        "impact": {
+          "file": "vell-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "vell-impact.png",
+          "sourceSha256": "d34202b91b186467e22219974fe274dfcc448b3826bab0d83bcb8ed4392a5d74",
+          "sourceBytes": 471603,
+          "sha256": "5c7003d3086f825fd285744deddc3a3149eae1cc2f2d1aa4d8b6280d09a8c7fd",
+          "bytes": 196852
+        },
+        "dissipate": {
+          "file": "vell-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "vell-dissipate.png",
+          "sourceSha256": "f6288fae13d748d66a040015176d517e54b252c527fec0d9f25721f8d338a62c",
+          "sourceBytes": 477781,
+          "sha256": "9f4c579f9a9e90592abdc76f10c7086c702e26ef9c34d6eca0357577022d8bf6",
+          "bytes": 161598
+        }
+      }
+    },
+    "stitch": {
+      "spellName": "Rewire Bolt",
+      "phases": {
+        "charge": {
+          "file": "stitch-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "stitch-charge.png",
+          "sourceSha256": "5a243ed867f33826d4f4ba1981ceb1f962eec69cca6dde285152a8bc58a108aa",
+          "sourceBytes": 529185,
+          "sha256": "a7abb4473f3d34d62425e06db76e6c4f536d5de4c03657dc2c14d1bc60561d56",
+          "bytes": 210964
+        },
+        "launch": {
+          "file": "stitch-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "stitch-launch.png",
+          "sourceSha256": "baeff36d0b85816a6354c51f1ac4617ac6cdbe7e337c45bdae2b674ded29f72d",
+          "sourceBytes": 309601,
+          "sha256": "687a9bd04d0c1409f7441efacdba349c2ee1f5215717f3299660221ca1d2eceb",
+          "bytes": 134118
+        },
+        "flight": {
+          "file": "stitch-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "stitch-flight.png",
+          "sourceSha256": "b6d4affc2ea32ec31d78cc9a34171bea27cf4d4946868eaa5089774ee2802d7b",
+          "sourceBytes": 787945,
+          "sha256": "c8062ce8d277073542c1c350ebee0a9e1c5c3597cdeecee5f2c705c546a6bd6b",
+          "bytes": 339684
+        },
+        "impact": {
+          "file": "stitch-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "stitch-impact.png",
+          "sourceSha256": "b639c69f496b19db0540eaf7429a38195e6b06638e226179112e8a9e00572273",
+          "sourceBytes": 611045,
+          "sha256": "c9e83692f3d8dfec7f3e999a8697e0f1ac90e08dd0d82856aa3db212ea8f221d",
+          "bytes": 277776
+        },
+        "dissipate": {
+          "file": "stitch-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "stitch-dissipate.png",
+          "sourceSha256": "5499c47ab34661c2afea441b9e953ee3b832f5e3878f438502133bff0d05e1dd",
+          "sourceBytes": 407821,
+          "sha256": "7760575a90f0529a43acb486417818e8311d39e205acfcb4bbb9e76e06dda5fa",
+          "bytes": 154754
+        }
+      }
+    },
+    "reeve": {
+      "spellName": "Soul Crescent",
+      "phases": {
+        "charge": {
+          "file": "reeve-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "reeve-charge.png",
+          "sourceSha256": "04dd3b4460c56b2ce324fcea66bf23466b91ff52aa261b0bacde3d3b6e967798",
+          "sourceBytes": 363114,
+          "sha256": "dcd3fb151a5052469918a42377c8104272117979837d32c4578b7465ba974081",
+          "bytes": 141618
+        },
+        "launch": {
+          "file": "reeve-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "reeve-launch.png",
+          "sourceSha256": "7526ce1477119228ad503ef00c39e778ec37504b3ae859ba7a682afeed21a12a",
+          "sourceBytes": 217020,
+          "sha256": "272ceb7b3713e60ac74b5123922c9f665c412e19a9d6c61d80a047f60d6622fb",
+          "bytes": 96062
+        },
+        "flight": {
+          "file": "reeve-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "reeve-flight.png",
+          "sourceSha256": "2fb549880f293d42ebfa4639d269c82ba5ae91952e872078b48be5dcdcaef614",
+          "sourceBytes": 790140,
+          "sha256": "8b6de5d1ab8523c87efb0e4e91dd1b3da5efe8634dd84a8c2e407bedd38e672a",
+          "bytes": 338382
+        },
+        "impact": {
+          "file": "reeve-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "reeve-impact.png",
+          "sourceSha256": "622609b22fc48bedb0d654e98913d92fbce7c7d33d958928cfdc0b34f2c0d184",
+          "sourceBytes": 561068,
+          "sha256": "9b4c6dd6fe89d496cca80c396d9783d81f75da1465b3dd056df07cfa326267d4",
+          "bytes": 240640
+        },
+        "dissipate": {
+          "file": "reeve-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "reeve-dissipate.png",
+          "sourceSha256": "1497a0589c7df633e6f33578396a7a50f6d35e6e2d6a26e2b99dc6cd899397a5",
+          "sourceBytes": 402222,
+          "sha256": "433d10e3a5a5374d5d9bab5ad5cc3cd56e3f639e5d3644bda1691edc470e8105",
+          "bytes": 138498
+        }
+      }
+    },
+    "rattle": {
+      "spellName": "Gravebone Bolt",
+      "phases": {
+        "charge": {
+          "file": "rattle-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "rattle-charge.png",
+          "sourceSha256": "fa8d00dffc59d402c985fe7be8d15b4daabfa4e3b847b102e6dfc04bfbaad789",
+          "sourceBytes": 481456,
+          "sha256": "85c4af30abf0b4d54d726c17f79c04a36c1bab5b802db562e7e4543b63fd58c2",
+          "bytes": 195392
+        },
+        "launch": {
+          "file": "rattle-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "rattle-launch.png",
+          "sourceSha256": "e988320c09200cbaab57443bfb176cadced025d0a234e646076bbf16d3ffc277",
+          "sourceBytes": 287246,
+          "sha256": "261c384c88b0ba96afe117c1bd65548b3ba374c775e79b53cd4f46193e0c23a5",
+          "bytes": 126276
+        },
+        "flight": {
+          "file": "rattle-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "rattle-flight.png",
+          "sourceSha256": "3730a9c69fba76171232d1bf80354d648a71c9cbe820d59e3a16119d5486035f",
+          "sourceBytes": 629365,
+          "sha256": "44d03738143825e0db3f11202814ab28962a6d353f94a200f886edf2677563eb",
+          "bytes": 289248
+        },
+        "impact": {
+          "file": "rattle-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "rattle-impact.png",
+          "sourceSha256": "a9b6ac03bca61a581b257b469a5be59ed1612f2083d5eb8e2512d4a2625ef32f",
+          "sourceBytes": 665189,
+          "sha256": "5dee5785e3767badd0a047e4e84140ecb50bbe677dd43683026afb147d06c406",
+          "bytes": 301496
+        },
+        "dissipate": {
+          "file": "rattle-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "rattle-dissipate.png",
+          "sourceSha256": "f7603760be13416c367b9fe025e1f25bc2a9671117b02e75368f640f3ab45ae2",
+          "sourceBytes": 371013,
+          "sha256": "1d1c6f1d40a27f9fe5091a1ab85045816107892749f10c8cbca72601b2db0fb8",
+          "bytes": 127682
+        }
+      }
+    },
+    "ember": {
+      "spellName": "Cinder Comet",
+      "phases": {
+        "charge": {
+          "file": "ember-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "ember-charge.png",
+          "sourceSha256": "bdb3af48b2739db01c6d7b62586aff9a07071f8c2b429d741a26dae09dcc46b9",
+          "sourceBytes": 362532,
+          "sha256": "7e3250574720624eac5e0878a9c5dd6c50ac2e3bc5650aef60f5379636afa165",
+          "bytes": 147244
+        },
+        "launch": {
+          "file": "ember-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "ember-launch.png",
+          "sourceSha256": "34a5c549605e514a090eaebb9a518b4528ee0777b3a343198686c1722d3ad734",
+          "sourceBytes": 285565,
+          "sha256": "808c5e101bee0f731403fb2c69456b5565958895b0655294e1dcb0ec77b85f73",
+          "bytes": 115822
+        },
+        "flight": {
+          "file": "ember-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "ember-flight.png",
+          "sourceSha256": "b3c128491810262149d2ab82aa10935875b76fa0e2ef407f3beaa41a91c8dba8",
+          "sourceBytes": 853702,
+          "sha256": "b1058af0e9063ad5460008a069bbef03a543f57dedb89cdd6c4ad5b88a0971bc",
+          "bytes": 355368
+        },
+        "impact": {
+          "file": "ember-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "ember-impact.png",
+          "sourceSha256": "801841e1cc3f1b81187a89e6898f32cae5c5cfe0c6c5dc0b2a0b578838c31346",
+          "sourceBytes": 743809,
+          "sha256": "add0bf2993754b26b1dff8e15f05b212d5242f301b8923ba33d2a19f0e739a8f",
+          "bytes": 303480
+        },
+        "dissipate": {
+          "file": "ember-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "ember-dissipate.png",
+          "sourceSha256": "5d0f6ab474235c21ff94d6a3f209cad15c1175fc90d3471b39005480c65ab952",
+          "sourceBytes": 420185,
+          "sha256": "9abfe04bf07a51f4738aff3b6b525478aed7e47e263ef5598c7399a6509e0742",
+          "bytes": 145600
+        }
+      }
+    },
+    "shard": {
+      "spellName": "Prism Spear",
+      "phases": {
+        "charge": {
+          "file": "shard-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "shard-charge.png",
+          "sourceSha256": "5843821603ff103318af7a4f43a3f46283360de54fe27cd5ed5b4fdfb29a92c1",
+          "sourceBytes": 518785,
+          "sha256": "b18b6f47e70c765f2a42e7328ef92cfe2effb442426fe3fb6fafbece2c5b0da5",
+          "bytes": 196040
+        },
+        "launch": {
+          "file": "shard-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "shard-launch.png",
+          "sourceSha256": "2f5a49c4619c60811d656bdfac1847e874aab928ed55ce9ea9529df329ad5031",
+          "sourceBytes": 281727,
+          "sha256": "cf4fde4e7593b8ca92e9d4ee769aefe14f9f1ff06ac4e3cfbfb58fbca3fd04a3",
+          "bytes": 115378
+        },
+        "flight": {
+          "file": "shard-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "shard-flight.png",
+          "sourceSha256": "587c133257da0d9051b0665377953ee40911a28ef2b6f1c0edf74f47dbed5699",
+          "sourceBytes": 791933,
+          "sha256": "4c6b997ad314dea188c75f0a47502b292f995faf319a506099aa046253c9d03e",
+          "bytes": 324822
+        },
+        "impact": {
+          "file": "shard-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "shard-impact.png",
+          "sourceSha256": "0a3c0cba551252175b467791248e8bdf61821ebeb86b755a89a5c09faa164763",
+          "sourceBytes": 736459,
+          "sha256": "b50be69a5670ba5c5b99c382bdfde50d728310498c2a6a404151b1a929a59911",
+          "bytes": 303944
+        },
+        "dissipate": {
+          "file": "shard-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "shard-dissipate.png",
+          "sourceSha256": "48c80815129fbdc70ebb0a749e10c71fbee651474d6fff902786b15a2fd5a83a",
+          "sourceBytes": 511200,
+          "sha256": "6a3f3628f2176f1bf1b95f30cd3d8b9ee9e278d350d4479666fc6c39b63bb226",
+          "bytes": 165356
+        }
+      }
+    },
+    "poly": {
+      "spellName": "Mind Pulse",
+      "phases": {
+        "charge": {
+          "file": "poly-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "poly-charge.png",
+          "sourceSha256": "d71e5712b07e9ce480403a77839ab9ac13558f0f501faa36558c9b884528e9ed",
+          "sourceBytes": 400083,
+          "sha256": "8f89f77b07127d51cdc110224c1b9119e2dd30e7e6148e4e039300b7c364d86b",
+          "bytes": 157170
+        },
+        "launch": {
+          "file": "poly-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "poly-launch.png",
+          "sourceSha256": "afede306c6a42dec268deea25a62eb255b9fe403b1c33510686fa424bf9fc31c",
+          "sourceBytes": 308074,
+          "sha256": "7678d77bf14049dd94887e190632f5a4f134b8ced44c9c07befd535d8d0472be",
+          "bytes": 123850
+        },
+        "flight": {
+          "file": "poly-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "poly-flight.png",
+          "sourceSha256": "9a46393d78896627e4a5ee4105be43cc080570dbc2b8fd2b148183587b026d97",
+          "sourceBytes": 923122,
+          "sha256": "00034539f81857afb4282c58e8e04a7f60a0b55a451b4097dfd6e948d69859cf",
+          "bytes": 398358
+        },
+        "impact": {
+          "file": "poly-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "poly-impact.png",
+          "sourceSha256": "d92ff1e16fbdd60e4b98051d08b80bc31acd8b60d6d7f0015a97530b00bac52e",
+          "sourceBytes": 732622,
+          "sha256": "c5555c0472d4aecfc777d011dee8bd335dd4963111738fa8154c6db923e2cd18",
+          "bytes": 310028
+        },
+        "dissipate": {
+          "file": "poly-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "poly-dissipate.png",
+          "sourceSha256": "4fdc3e4a74c5da4888ddaed6ef66a8be38439ce413b83be0278cfc320673758d",
+          "sourceBytes": 404078,
+          "sha256": "e56668636c7664901c38e4bb75345882e0d971f1b1f93c63c5201ce1fd9ba08b",
+          "bytes": 145094
+        }
+      }
+    },
+    "tide": {
+      "spellName": "Undertow Orb",
+      "phases": {
+        "charge": {
+          "file": "tide-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "tide-charge.png",
+          "sourceSha256": "f0621085914b8c90081f606edbd6c13a0824d1d416115312e5a0092f5ef1f12b",
+          "sourceBytes": 530976,
+          "sha256": "33b6b56652d95eaf643dbedbe242137b0e28e092c504c546a7b482f67608c767",
+          "bytes": 215190
+        },
+        "launch": {
+          "file": "tide-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "tide-launch.png",
+          "sourceSha256": "778788305cc6f064ef117a44186322d221d662babefb4e8c128bfbac94e4ce02",
+          "sourceBytes": 264893,
+          "sha256": "ff9a973be9ae99ef3e10603533e0957dc19080fff0d25a52009d86bb7b78378e",
+          "bytes": 119498
+        },
+        "flight": {
+          "file": "tide-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "tide-flight.png",
+          "sourceSha256": "50efbe9d1deeb972265eb53e6e32dcdedbdee5aaa34b6a964d9abe5246fb4dff",
+          "sourceBytes": 957392,
+          "sha256": "680768a53fa6b7899ea971a7079b883e1784027b8fe506c2b7651e1cf4f74529",
+          "bytes": 428164
+        },
+        "impact": {
+          "file": "tide-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "tide-impact.png",
+          "sourceSha256": "53e27561aaa40ff9f7f372ee2aed996582ac12ecfb82cdf73416be17f04d1f6f",
+          "sourceBytes": 791764,
+          "sha256": "0dd91ce25ad59dea07fe447bfe12a3b079c14addde7cb90bfa3af1cb2c6def27",
+          "bytes": 349854
+        },
+        "dissipate": {
+          "file": "tide-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "tide-dissipate.png",
+          "sourceSha256": "fac1609935b2b4623701c973a893f87bb2a2bb2fd55913abcf568b0bc2736b2a",
+          "sourceBytes": 451313,
+          "sha256": "3bf647fac011997db358d378a228d85abd185bd965036b784c6111421aa6a9c8",
+          "bytes": 161454
+        }
+      }
+    },
+    "lume": {
+      "spellName": "Beacon Comet",
+      "phases": {
+        "charge": {
+          "file": "lume-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "lume-charge.png",
+          "sourceSha256": "d7319919dfdf92e7a9f8c35bb73e503e5dfb0aeb032fc62ed0233ecc2ad75c21",
+          "sourceBytes": 546746,
+          "sha256": "5cf91759dcd48afc129ba3c70e0d83380d1a45561221ace9b991ac182924b865",
+          "bytes": 209778
+        },
+        "launch": {
+          "file": "lume-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "lume-launch.png",
+          "sourceSha256": "faf8f5f04a929a39953f1f6bed4474b117fa8fac04f1148cb624552b85debfbe",
+          "sourceBytes": 273389,
+          "sha256": "321e86b5a590dd54844af40f3d7f68f4396e1343c1518d2077c020fa1224c699",
+          "bytes": 114556
+        },
+        "flight": {
+          "file": "lume-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "lume-flight.png",
+          "sourceSha256": "b4387935a54efd4c7b3fc65ef4ab95d943d3bb3534637d7eac6d8f092c11790b",
+          "sourceBytes": 965244,
+          "sha256": "dc4ddaf305017d31fd71c59efe6700a3e031d46ea58616132ee560b9f733b1c6",
+          "bytes": 371648
+        },
+        "impact": {
+          "file": "lume-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "lume-impact.png",
+          "sourceSha256": "c242e5dfb511a24e4d1ac824e923bb04c0661ca27e47140b923ea3614435c313",
+          "sourceBytes": 715826,
+          "sha256": "9d1c8f2e9c987e783688ab40967d9f01adb2fb9c035e4dcac7d04fe7ee83772f",
+          "bytes": 287300
+        },
+        "dissipate": {
+          "file": "lume-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "lume-dissipate.png",
+          "sourceSha256": "10c1fb0e40b81e03b78f712eea405dcb44c0c12a8b274c3c6e3dd3aaf4aff4f2",
+          "sourceBytes": 401591,
+          "sha256": "538bafa3b52cc5082b7c0bfe68084a647e00623cea4879300fbbf5b1f312fb57",
+          "bytes": 147528
+        }
+      }
+    },
+    "moss": {
+      "spellName": "Spore Swarm",
+      "phases": {
+        "charge": {
+          "file": "moss-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "moss-charge.png",
+          "sourceSha256": "c652a609f669e3b05c34cc4a2fbbae7595741bc2b1f38eb633582932d8fd572c",
+          "sourceBytes": 571590,
+          "sha256": "91f60aa6cd5b7dd2ae1e1ec07035f58d18cc049264a685c593291dae19202b0c",
+          "bytes": 222696
+        },
+        "launch": {
+          "file": "moss-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "moss-launch.png",
+          "sourceSha256": "a6a600cbe129e8cc2ffde5e028ce9f8ab78af1e3f8bf9820dcd677befcb2325d",
+          "sourceBytes": 239669,
+          "sha256": "503e6ab1e32d87dbd24fd2d97fbf9ec2d4998f7b8b7fce6662109fc6773a9bb5",
+          "bytes": 107678
+        },
+        "flight": {
+          "file": "moss-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "moss-flight.png",
+          "sourceSha256": "9539ba82fec8eb801b685f21a10f9df4c79406dcd0267f16e46a5b17d0b33467",
+          "sourceBytes": 946228,
+          "sha256": "998bab0bfc81873c130db483432ed8c3c5262a220941d7bcdd772cad8dccfdfc",
+          "bytes": 419978
+        },
+        "impact": {
+          "file": "moss-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "moss-impact.png",
+          "sourceSha256": "a88918685c777476a1894098ff0fcc2a61bb6d6caea067660a3e002b222be67d",
+          "sourceBytes": 752642,
+          "sha256": "5e418aafd1f9ed4c4626b3535f278edc0385cbb6b4882f9fc735f9a54fd9d71a",
+          "bytes": 298792
+        },
+        "dissipate": {
+          "file": "moss-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "moss-dissipate.png",
+          "sourceSha256": "d8dba2dbe5c583aa93d10059842709f8609f912b59c152ea342fcbc91c226408",
+          "sourceBytes": 477286,
+          "sha256": "df47c130f6d9e04a58843b9258f86f120dd8e667ce608a1d5eff5f11abeac2c4",
+          "bytes": 148696
+        }
+      }
+    },
+    "bur": {
+      "spellName": "Avalanche Shard",
+      "phases": {
+        "charge": {
+          "file": "bur-charge.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.5
+          ],
+          "sourceFile": "bur-charge.png",
+          "sourceSha256": "8df6f2fabab397e4cd6a43f8419bb6fc65b1c7682e27a9737b99a0c944a72eac",
+          "sourceBytes": 587918,
+          "sha256": "bbf1b252d55d85264fade660398859c430fa4bc7a6839d487d0fb9c4384cf80b",
+          "bytes": 232980
+        },
+        "launch": {
+          "file": "bur-launch.webp",
+          "frames": 6,
+          "width": 3072,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "bur-launch.png",
+          "sourceSha256": "cdba3e17a9023b6d051c746cf5682f7b821a768e88df30dc3dc1a07f9c268bbc",
+          "sourceBytes": 359823,
+          "sha256": "fe0e67f7612014ec0fb2d96cb702949b048d29937865eb1a021f8ecea83478a0",
+          "bytes": 151892
+        },
+        "flight": {
+          "file": "bur-flight.webp",
+          "frames": 12,
+          "width": 6144,
+          "height": 384,
+          "loop": true,
+          "anchor": [
+            0.79,
+            0.5
+          ],
+          "sourceFile": "bur-flight.png",
+          "sourceSha256": "790ab1f3c0df61704d0001f8ed7004f1f9199a1aa75c953f70bf92fa568ff9a4",
+          "sourceBytes": 1149084,
+          "sha256": "e1c781d6d40af409bb98baf18cd41972b16ad291d89cd82904f55c69fef9e622",
+          "bytes": 482644
+        },
+        "impact": {
+          "file": "bur-impact.webp",
+          "frames": 10,
+          "width": 5120,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "bur-impact.png",
+          "sourceSha256": "bf5b4f1c35178a9a897692b10b0d998816fe1511a3e5a6bf171d87f2c38fb886",
+          "sourceBytes": 932397,
+          "sha256": "4a7538ee7eaeb9dc9cd443677c976023fa08311a1c5a20986892928635072bf9",
+          "bytes": 394398
+        },
+        "dissipate": {
+          "file": "bur-dissipate.webp",
+          "frames": 8,
+          "width": 4096,
+          "height": 384,
+          "loop": false,
+          "anchor": [
+            0.5,
+            0.63
+          ],
+          "sourceFile": "bur-dissipate.png",
+          "sourceSha256": "2c307769c49594f98e8b8360d9269d9f270a5de4a9500a8f13b0444852f0f45b",
+          "sourceBytes": 712362,
+          "sha256": "aed3f09dc5dce2681fdf5d1632b68eac384d454692fb99f8112c4f3b79c01c0f",
+          "bytes": 238484
+        }
+      }
+    }
+  }
+}

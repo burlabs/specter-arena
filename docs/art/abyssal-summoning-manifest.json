@@ -1,0 +1,34 @@
+{
+  "id": "abyssal-summoning",
+  "format": "png-horizontal-strip",
+  "asset": "abyssal-summoning-strip.png",
+  "frameWidth": 384,
+  "frameHeight": 384,
+  "frameCount": 16,
+  "columns": 16,
+  "rows": 1,
+  "frameDurationMs": 80,
+  "durationMs": 1280,
+  "loop": false,
+  "groundAnchor": {
+    "x": 0.4986979166666667,
+    "y": 0.6119791666666666
+  },
+  "anchorNote": "Ground sigil center estimated from generated art; fine-tune against actual sprite ground anchor.",
+  "materializeAtMs": 640,
+  "revealDurationMs": 160,
+  "triggers": [
+    "arena-entry",
+    "arena-tab-return",
+    "newly-visible-specter"
+  ],
+  "suggestedEntryStaggerMs": 90,
+  "suggestedMaxConcurrentEffects": 4,
+  "reducedMotion": "show Specter immediately; skip effect",
+  "sourceLimitations": [
+    "Original generated animation was delivered as GIF frames with palette-limited color and binary alpha; PNG strip preserves decoded frame pixels on padded canvases, not new high-resolution art.",
+    "Peak vertical beam reaches the top of its original frame; padding does not restore missing source pixels.",
+    "Reference screenshot could not be loaded; original teleport-inspired visual treatment."
+  ],
+  "sha256": "3846229c257aa93f2c68c5317eef0db60268b6bf18cf2e71b27f788cded8959d"
+}
