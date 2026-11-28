@@ -7,13 +7,13 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { run as checkFixtures } from './check-fixtures.mjs';
-import { QA_ART, UI_ICON_RASTERS, ULTIMATE_SHEETS } from './check-provenance.mjs';
+import { QA_ART, SUMMONING_STRIP, UI_ICON_RASTERS, ULTIMATE_SHEETS } from './check-provenance.mjs';
 
 export const DEFAULT_OUT_DIR = '.release';
 export const APP_NAME = 'specter-arena';
 export const MANIFEST_NAME = 'RELEASE-MANIFEST.txt';
 export const BUILT_ENTRY = 'ui/dist/index.mjs';
-export const REQUIRED_FILES = ['LICENSE', 'requirements.txt', 'package-lock.json', 'docs/provenance.md', 'DEPENDENCIES.md', 'docs/release/install.md', 'docs/release/blockers.md', ...UI_ICON_RASTERS, ...ULTIMATE_SHEETS, 'ui/ultimates/manifest.json'];
+export const REQUIRED_FILES = ['LICENSE', 'requirements.txt', 'package-lock.json', 'docs/provenance.md', 'DEPENDENCIES.md', 'docs/release/install.md', 'docs/release/blockers.md', ...UI_ICON_RASTERS, ...ULTIMATE_SHEETS, 'ui/ultimates/manifest.json', SUMMONING_STRIP];
 /** Tracked paths left out of the artifact: repository-only art such as the README banner and the Kiro Crew avatar packs, which add install weight and no runtime use, and the registry index, which only a registry install reads. */
 export const RELEASE_EXCLUDED = /^(?:(?:docs\/images|avatar-packs)\/|app-registry\.json$)/;
 const BLOCK = 512;

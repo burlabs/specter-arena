@@ -138,4 +138,16 @@ describe('arena.css', () => {
     expect(css).toMatch(/\.sa-ult-layer \{[^}]*z-index: 5/);
     expect(css).toMatch(/\.sa-token--specter:has\(\.sa-hero\.sa-is-ultimate\) \{[^}]*z-index: 4/);
   });
+
+  it('defines the summoning effect: scoped, pointer-events-free, stepped, keyed by the filter, and behind the Ultimate layer', () => {
+    for (const selector of ['.sa-summon-defs', '.sa-hero__summon', '.sa-hero.sa-is-summoning.sa-is-animated .sa-hero__img', '.sa-token.sa-is-summoning .sa-token__label']) expect(selectors, selector).toContain(`.specter-arena-root ${selector}`);
+    expect(keyframes).toEqual(expect.arrayContaining(['sa-arena-summon-frames', 'sa-arena-summon-window', 'sa-arena-summon-reveal']));
+    const rule = css.slice(css.indexOf('.specter-arena-root .sa-hero__summon {'), css.indexOf('}', css.indexOf('.specter-arena-root .sa-hero__summon {')));
+    expect(rule).toContain('pointer-events: none');
+    expect(rule).toContain('z-index: 4');
+    expect(rule).toContain('filter: url(#sa-summon-key)');
+    expect(rule).toContain('background-size: 1600% 100%');
+    expect(rule).toMatch(/steps\(16, jump-none\)/);
+    expect(rule).toContain('opacity: 0');
+  });
 });

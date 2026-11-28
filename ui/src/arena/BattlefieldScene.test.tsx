@@ -551,3 +551,47 @@ describe('the waiting marker and XP words', () => {
     expect(screen.getByRole('button', { name: /^Atlas, No turn running$/ })).toBeTruthy();
   });
 });
+
+describe('summons', () => {
+  const slotsOf = () => {
+    const entering = Date.now() + 400;
+    return new Map(model.specters.map((specter) => [specter.bindingId, { bindingId: specter.bindingId, startMs: entering, endMs: entering + 1280 }]));
+  };
+  const draw = (summons?: { stripUrl: string | null; slots: ReadonlyMap<string, { bindingId: string; startMs: number; endMs: number }>; onEnd: (id: string) => void }) =>
+    render(<BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} summons={summons} />);
+  const stageHtml = (container: HTMLElement) => container.querySelector('.sa-arena-stage')?.innerHTML ?? '';
+
+  it('leaves the markup exactly as it is without the prop, and with a prop that has no slots', async () => {
+    const plain = draw();
+    await waitFor(() => expect(plain.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+    const plainHtml = stageHtml(plain.container);
+    expect(plain.container.querySelector('.sa-hero__summon, .sa-summon-defs, .sa-is-summoning')).toBeNull();
+    cleanup();
+    const idle = draw({ stripUrl: '/strip.png', slots: new Map(), onEnd: vi.fn() });
+    await waitFor(() => expect(idle.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+    expect(stageHtml(idle.container)).toBe(plainHtml);
+  });
+
+  it('draws one effect per slot, marks the tokens, and puts the filter definition in the stage once', async () => {
+    const { container } = draw({ stripUrl: '/apps/specter-arena/ui/summoning/abyssal-summoning-strip.png', slots: slotsOf(), onEnd: vi.fn() });
+    await waitFor(() => expect(container.querySelectorAll('.sa-hero__summon')).toHaveLength(3));
+    expect(container.querySelectorAll('.sa-token--specter.sa-is-summoning')).toHaveLength(3);
+    expect(container.querySelectorAll('.sa-hero.sa-is-summoning')).toHaveLength(3);
+    expect(container.querySelectorAll('.sa-arena-stage svg.sa-summon-defs filter#sa-summon-key')).toHaveLength(1);
+    expect(container.querySelector<HTMLElement>('.sa-arena-scene')?.style.getPropertyValue('--sa-summon-strip')).toBe('url("/apps/specter-arena/ui/summoning/abyssal-summoning-strip.png")');
+    expect(container.querySelector<HTMLElement>('.sa-token--specter')?.style.getPropertyValue('--sa-summon-delay')).toMatch(/^\d{1,3}ms$/);
+    expect(container.querySelectorAll('.sa-token--enemy .sa-hero__summon')).toHaveLength(0);
+  });
+
+  it('draws nothing while the strip is not decoded, and nothing when motion is off', async () => {
+    const waiting = draw({ stripUrl: null, slots: slotsOf(), onEnd: vi.fn() });
+    await waitFor(() => expect(waiting.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+    expect(waiting.container.querySelector('.sa-hero__summon, .sa-summon-defs, .sa-is-summoning')).toBeNull();
+    cleanup();
+    const still = render(
+      <BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={{ animate: false, paused: true, togglePause: vi.fn() }} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} summons={{ stripUrl: '/s.png', slots: slotsOf(), onEnd: vi.fn() }} />,
+    );
+    await waitFor(() => expect(still.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+    expect(still.container.querySelector('.sa-hero__summon, .sa-is-summoning')).toBeNull();
+  });
+});
