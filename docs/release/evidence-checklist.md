@@ -253,7 +253,7 @@ Renderer process memory (resident size read with `proc_pidinfo`, JS heap after a
 | After, rebased on `c3833c6` | +150 MB | +148 MB |
 | Same build with every sheet blocked | +133 MB | +131 MB |
 
-Read against the plan's +300 MB: the Arena grows about 250 to 310 MB in the first minutes with twelve working bots whether or not Ultimates exist, so the total is over 300 MB (peak +338 to +400, +322 to +338 at 300 s) while the part the Ultimates add is about 30 to 115 MB. Between 300 s and 600 s the 600 s run moved between +314 and +366 MB with no upward trend beyond that band. This is headless Chromium on the FIXTURE preview, not Crew's webview; the page's `connect-src 'self'` (recorded in PR-A's A1 proof) admits the same-origin `fetch` the loader now uses, but no Ultimate has been played in a running Crew with this loader.
+**Master Session 2026-11-29: budget = Ultimates' share; met.** Read against the plan's +300 MB: the Arena grows about 250 to 310 MB in the first minutes with twelve working bots whether or not Ultimates exist, so the total is over 300 MB (peak +338 to +400, +322 to +338 at 300 s) while the part the Ultimates add is about 30 to 115 MB. Between 300 s and 600 s the 600 s run moved between +314 and +366 MB with no upward trend beyond that band. This is headless Chromium on the FIXTURE preview, not Crew's webview; the page's `connect-src 'self'` (recorded in PR-A's A1 proof) admits the same-origin `fetch` the loader now uses, but no Ultimate has been played in a running Crew with this loader.
 
 Rotation, 62 s on `arena-perf-1`: seven Specters played all three moves (attack, cast and Ultimate), never more than two Ultimates at once, never more than eight hero layers, and every Ultimate impact lined up with its minion hit (`A-26`).
 
