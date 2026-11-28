@@ -519,6 +519,8 @@ interface RotationWatch {
   ultimateStarts: number[];
   ultimateExpectedHits: number[];
   ultimateHits: number[];
+  /** Gaps over 40 ms between two animation frames of the page, as [from, to]. */
+  stalls: Array<[number, number]>;
   casts: number;
   stages: number;
 }
@@ -526,7 +528,7 @@ interface RotationWatch {
 /** Records, from every DOM change, which moves each Specter token plays and when each Ultimate layer and its minion hit appear. */
 async function watchRotation(page: Page) {
   await page.evaluate(() => {
-    const watch: RotationWatch = { kinds: {}, maxUltimates: 0, maxLayers: 0, ultimateStarts: [], ultimateExpectedHits: [], ultimateHits: [], casts: 0, stages: 0 };
+    const watch: RotationWatch = { kinds: {}, maxUltimates: 0, maxLayers: 0, ultimateStarts: [], ultimateExpectedHits: [], ultimateHits: [], stalls: [], casts: 0, stages: 0 };
     (window as unknown as { __rotation: RotationWatch }).__rotation = watch;
     const seenLayers = new WeakSet<Element>();
     const seenHits = new WeakSet<Element>();
@@ -555,6 +557,13 @@ async function watchRotation(page: Page) {
       }
     };
     new MutationObserver(look).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class', 'style'] });
+    let lastFrame = performance.now();
+    const frame = (time: number) => {
+      if (time - lastFrame > 40) watch.stalls.push([lastFrame, time]);
+      lastFrame = time;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   });
 }
 const rotationOf = (page: Page) => page.evaluate(() => (window as unknown as { __rotation: RotationWatch }).__rotation);
@@ -564,6 +573,9 @@ test('A-26 FP-31 at least four Specters rotate attack, cast and Ultimate, never 
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openArena(page, 'arena-perf-1');
+  // E2E_CPU_THROTTLE=6 reproduces a slow runner: the main thread stalls, and the hit trails its impact by the stall.
+  const throttle = Number(process.env.E2E_CPU_THROTTLE ?? 1);
+  if (throttle > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: throttle });
   await watchRotation(page);
   await page.waitForTimeout(75_000);
   const watch = await rotationOf(page);
@@ -573,14 +585,24 @@ test('A-26 FP-31 at least four Specters rotate attack, cast and Ultimate, never 
   expect(watch.maxUltimates).toBeLessThanOrEqual(2);
   expect(watch.maxLayers).toBeLessThanOrEqual(8);
   expect(watch.ultimateStarts.length).toBeGreaterThanOrEqual(4);
+  // The sprite keeps the wall clock (its CSS animations are measured from the planner's start time), but the minion hit can only be committed when
+  // the main thread runs. So a hit may trail its impact by one frame (50 ms) plus any stall the page's own frame clock saw around that moment.
   const offsets: number[] = [];
+  const unexplained: string[] = [];
+  const excess: number[] = [];
   for (const expected of watch.ultimateExpectedHits.slice(0, watch.ultimateHits.length)) {
-    const nearest = Math.min(...watch.ultimateHits.map((hit) => Math.abs(hit - expected)));
-    offsets.push(Math.round(nearest));
-    expect(nearest, `an Ultimate impact at ${expected.toFixed(0)} ms has a minion hit within one frame or so`).toBeLessThanOrEqual(50);
+    const hit = watch.ultimateHits.reduce((best, candidate) => (Math.abs(candidate - expected) < Math.abs(best - expected) ? candidate : best));
+    const offset = hit - expected;
+    const stall = watch.stalls.filter(([from, to]) => from <= hit + 20 && to >= expected - 20).reduce((longest, [from, to]) => Math.max(longest, to - from), 0);
+    offsets.push(Math.round(offset));
+    excess.push(Math.abs(offset) - stall);
+    if (Math.abs(offset) > 50 + stall) unexplained.push(`impact at ${expected.toFixed(0)} ms, hit ${offset.toFixed(0)} ms away, longest frame gap around it ${stall.toFixed(0)} ms`);
   }
-  test.info().annotations.push({ type: 'impact-to-hit offsets (ms)', description: `${watch.ultimateStarts.length} Ultimates: ${offsets.join(', ')}` });
-  console.log(`A-26 ${watch.ultimateStarts.length} Ultimates, impact-to-hit offsets in ms: ${offsets.join(', ')}; Specters with all three moves: ${complete.length}; max simultaneous Ultimates ${watch.maxUltimates}, layers ${watch.maxLayers}`);
+  const medianExcess = [...excess].sort((a, b) => a - b)[Math.floor(excess.length / 2)] ?? 0;
+  test.info().annotations.push({ type: 'impact-to-hit offsets (ms)', description: `${watch.ultimateStarts.length} Ultimates, ${watch.stalls.length} frame gaps over 40 ms: ${offsets.join(', ')}` });
+  console.log(`A-26 ${watch.ultimateStarts.length} Ultimates, impact-to-hit offsets in ms: ${offsets.join(', ')}; frame gaps over 40 ms: ${watch.stalls.length}; Specters with all three moves: ${complete.length}; max simultaneous Ultimates ${watch.maxUltimates}, layers ${watch.maxLayers}`);
+  expect(unexplained, 'every impact lines up with its minion hit within one frame, or within the stall the page itself saw').toEqual([]);
+  expect(medianExcess, 'the median impact-to-hit offset beyond the stalls around it: a steady bias would show here').toBeLessThanOrEqual(25);
   expect(watch.ultimateHits.length).toBeGreaterThanOrEqual(watch.ultimateStarts.length - 2);
   expect(errors).toEqual([]);
   expect(await writes(page)).toEqual([]);
