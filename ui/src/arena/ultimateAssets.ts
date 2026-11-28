@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { ULTIMATE_PHASES, ultimateSheetUrl } from './ultimateManifest';
+import type { UltimatePhase } from './ultimateManifest';
 import { ultimateTimingOf } from './ultimateTiming';
 
-/** A hero's five sheets are held decoded, about 35 MB. This many heroes at most: two playing and two warmed ahead. */
-export const MAX_HELD_HEROES = 4;
+/** A hero's five sheets are held as encoded files, about 1.1 MB, so this many heroes are held at once and a busy Arena does not fetch them again and again. */
+export const MAX_HELD_HEROES = 8;
 /** Sheets of at most this many heroes are requested at once; the host serves 8 files at a time and each hero is 5. */
 export const MAX_LOADING_HEROES = 2;
 /** A hero whose sheets failed is tried again once after this long. */
@@ -13,10 +14,20 @@ export const TOUCH_GRACE_MS = 5_000;
 
 export type UltimateAssetStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
-/** The part of an `Image` the loader uses, so a test can stand in for it. */
+/** The part of an `Image` an image loader uses, so a test can stand in for it. The summoning strip loads its one image this way. */
 export interface SheetImage {
   src: string;
   decode: () => Promise<void>;
+}
+
+/** One sheet file the loader holds, so a test can stand in for it. */
+export interface SheetSource {
+  /** Resolves once the file is here and decodes; rejects when it is missing or cannot be decoded. */
+  loaded: Promise<void>;
+  /** A fresh decoded copy of the sheet. Whoever takes it closes it. */
+  bitmap: () => Promise<ImageBitmap>;
+  /** Stops a load in flight and lets go of the file. */
+  dispose: () => void;
 }
 
 export interface UltimateAssetState {
@@ -31,6 +42,8 @@ export interface UltimateAssets {
   warm: (heroId: string) => void;
   /** Marks a hero as playing, so it is not the one evicted. */
   touch: (heroId: string) => void;
+  /** Decodes one sheet of a ready hero for a playing Ultimate, or `null` when the hero is not ready. */
+  bitmapOf: (heroId: string, phase: UltimatePhase) => Promise<ImageBitmap> | null;
   statusOf: (heroId: string) => UltimateAssetStatus;
   subscribe: (listener: () => void) => () => void;
   /** The same object until a status changes. */
@@ -40,23 +53,24 @@ export interface UltimateAssets {
 interface Options {
   /** Ends in a slash. */
   baseUrl: string;
-  makeImage: () => SheetImage;
+  makeSheet: (url: string) => SheetSource;
   now: () => number;
 }
 
 interface Held {
   status: 'loading' | 'ready';
-  images: SheetImage[];
+  sheets: SheetSource[];
   usedAtMs: number;
   touchedAtMs: number;
 }
 
 /**
- * Loads each hero's five sheets as `Image` objects, never with `fetch` and never into a blob URL, so the browser's own cache
- * and decoder do the work and dropping the references frees the memory. At most `MAX_HELD_HEROES` heroes are held; the least
- * recently used one that is not playing is dropped to make room. A failure is state, never an exception.
+ * Holds each hero's five sheets as encoded files and decodes a sheet only for an Ultimate that plays it. Decoded pixels then
+ * live exactly as long as the playing Ultimate, instead of in the browser's image cache, which keeps every decoded `Image`
+ * and gives none of it back. At most `MAX_HELD_HEROES` heroes are held; the least recently used one that is not playing is
+ * dropped to make room. A failure is state, never an exception.
  */
-export function createUltimateAssets({ baseUrl, makeImage, now }: Options): UltimateAssets {
+export function createUltimateAssets({ baseUrl, makeSheet, now }: Options): UltimateAssets {
   const held = new Map<string, Held>();
   const failedAt = new Map<string, number>();
   const queue: string[] = [];
@@ -81,12 +95,17 @@ export function createUltimateAssets({ baseUrl, makeImage, now }: Options): Ulti
       .sort((a, b) => a[1].usedAtMs - b[1].usedAtMs)[0]?.[0];
   };
 
+  const drop = (heroId: string) => {
+    for (const sheet of held.get(heroId)?.sheets ?? []) sheet.dispose();
+    held.delete(heroId);
+  };
+
   const settle = (heroId: string, entry: Held, outcome: 'ready' | 'failed') => {
     if (held.get(heroId) !== entry) return;
     if (outcome === 'ready') {
       entry.status = 'ready';
     } else {
-      held.delete(heroId);
+      drop(heroId);
       failedAt.set(heroId, now());
     }
     pump();
@@ -94,16 +113,15 @@ export function createUltimateAssets({ baseUrl, makeImage, now }: Options): Ulti
   };
 
   const start = (heroId: string) => {
-    const entry: Held = { status: 'loading', images: [], usedAtMs: now(), touchedAtMs: 0 };
+    const entry: Held = { status: 'loading', sheets: [], usedAtMs: now(), touchedAtMs: 0 };
     held.set(heroId, entry);
     const loads = ULTIMATE_PHASES.map((phase) => {
-      const image = makeImage();
-      entry.images.push(image);
-      image.src = ultimateSheetUrl(baseUrl, heroId, phase);
-      return Promise.resolve()
-        .then(() => image.decode())
-        .then(() => true)
-        .catch(() => false);
+      const sheet = makeSheet(ultimateSheetUrl(baseUrl, heroId, phase));
+      entry.sheets.push(sheet);
+      return sheet.loaded.then(
+        () => true,
+        () => false,
+      );
     });
     void Promise.all(loads).then((results) => settle(heroId, entry, results.every(Boolean) ? 'ready' : 'failed'));
   };
@@ -114,7 +132,7 @@ export function createUltimateAssets({ baseUrl, makeImage, now }: Options): Ulti
       if (held.size >= MAX_HELD_HEROES) {
         const victim = evictable();
         if (victim === undefined) return;
-        held.delete(victim);
+        drop(victim);
       }
       queue.shift();
       start(heroId);
@@ -144,6 +162,12 @@ export function createUltimateAssets({ baseUrl, makeImage, now }: Options): Ulti
       entry.usedAtMs = now();
       entry.touchedAtMs = now();
     },
+    bitmapOf(heroId, phase) {
+      const entry = held.get(heroId);
+      if (entry?.status !== 'ready') return null;
+      entry.usedAtMs = now();
+      return (entry.sheets[ULTIMATE_PHASES.indexOf(phase)] as SheetSource).bitmap();
+    },
     statusOf(heroId) {
       const entry = held.get(heroId);
       if (entry !== undefined) return entry.status;
@@ -163,10 +187,35 @@ export function createUltimateAssets({ baseUrl, makeImage, now }: Options): Ulti
  */
 export const ULTIMATE_BASE_URL = new URL(['..', 'ultimates', ''].join('/'), import.meta.url).href;
 
-const defaultAssets = createUltimateAssets({ baseUrl: ULTIMATE_BASE_URL, makeImage: () => new Image(), now: () => Date.now() });
+/** Fetches a sheet file and checks once that it decodes. The check's pixels are closed at once; only the encoded file is kept. */
+export function fetchSheet(url: string): SheetSource {
+  const abort = new AbortController();
+  let file: Blob | null = null;
+  const loaded = Promise.resolve()
+    .then(() => fetch(url, { signal: abort.signal }))
+    .then((response) => {
+      if (!response.ok) throw new Error(`sheet ${response.status}`);
+      return response.blob();
+    })
+    .then(async (blob) => {
+      (await createImageBitmap(blob)).close();
+      file = blob;
+    });
+  return {
+    loaded,
+    bitmap: () => (file === null ? Promise.reject(new Error('sheet not loaded')) : createImageBitmap(file)),
+    dispose: () => {
+      abort.abort();
+      file = null;
+    },
+  };
+}
+
+const defaultAssets = createUltimateAssets({ baseUrl: ULTIMATE_BASE_URL, makeSheet: fetchSheet, now: () => Date.now() });
 
 export const warmUltimate = (heroId: string): void => defaultAssets.warm(heroId);
 export const touchUltimate = (heroId: string): void => defaultAssets.touch(heroId);
+export const ultimateBitmapOf = (heroId: string, phase: UltimatePhase): Promise<ImageBitmap> | null => defaultAssets.bitmapOf(heroId, phase);
 export const ultimateStatusOf = (heroId: string): UltimateAssetStatus => defaultAssets.statusOf(heroId);
 
 /** The ready and failed hero sets of the shared loader. Their identity changes only when a status does. */
