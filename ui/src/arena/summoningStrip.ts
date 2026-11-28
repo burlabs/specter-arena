@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { SUMMON } from './summoning';
+import type { SheetImage } from './ultimateAssets';
 
 export type SummoningStripStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
@@ -7,12 +8,6 @@ export interface SummoningStripState {
   status: SummoningStripStatus;
   /** The strip's same-origin URL once it is decoded, else null. */
   url: string | null;
-}
-
-/** The part of an `Image` the loader uses, so a test can stand in for it. */
-export interface StripImage {
-  src: string;
-  decode: () => Promise<void>;
 }
 
 export interface SummoningStrip {
@@ -26,7 +21,7 @@ export interface SummoningStrip {
 interface Options {
   /** Ends in a slash. */
   baseUrl: string;
-  makeImage: () => StripImage;
+  makeImage: () => SheetImage;
 }
 
 /**
@@ -36,7 +31,7 @@ interface Options {
 export function createSummoningStrip({ baseUrl, makeImage }: Options): SummoningStrip {
   const listeners = new Set<() => void>();
   let state: SummoningStripState = { status: 'idle', url: null };
-  let held: StripImage | null = null;
+  let held: SheetImage | null = null;
 
   const publish = (next: SummoningStripState) => {
     state = next;
@@ -46,7 +41,7 @@ export function createSummoningStrip({ baseUrl, makeImage }: Options): Summoning
   return {
     load() {
       if (state.status === 'loading' || state.status === 'ready') return;
-      const url = `${baseUrl}${SUMMON.file}`;
+      const url = `${baseUrl}${SUMMON.key}.png`;
       const image = makeImage();
       held = image;
       publish({ status: 'loading', url: null });
@@ -78,10 +73,10 @@ export const SUMMONING_BASE_URL = new URL(['..', 'summoning', ''].join('/'), imp
 
 const defaultStrip = createSummoningStrip({ baseUrl: SUMMONING_BASE_URL, makeImage: () => new Image() });
 
-/** The shared strip's state. Calling this on a mount starts the one request, so it doubles as the prefetch. */
-export function useSummoningStrip(): SummoningStripState {
+/** The shared strip's state. While `enabled`, mounting starts the one request, so it doubles as the prefetch; with motion off nothing is requested. */
+export function useSummoningStrip(enabled = true): SummoningStripState {
   useEffect(() => {
-    defaultStrip.load();
-  }, []);
+    if (enabled) defaultStrip.load();
+  }, [enabled]);
   return useSyncExternalStore(defaultStrip.subscribe, defaultStrip.getState, defaultStrip.getState);
 }

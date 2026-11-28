@@ -3714,6 +3714,10 @@
     sa-arena-summon-window 1280ms linear var(--sa-summon-delay, 0ms) 1 forwards;
 }
 
+.specter-arena-root .sa-arena-stage.sa-is-summon-pending .sa-token--specter {
+  opacity: 0;
+}
+
 .specter-arena-root .sa-hero.sa-is-summoning.sa-is-animated .sa-hero__img,
 .specter-arena-root .sa-token.sa-is-summoning .sa-token__label,
 .specter-arena-root .sa-token.sa-is-summoning .sa-token__badge,

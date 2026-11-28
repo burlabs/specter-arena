@@ -6,7 +6,6 @@ import { seedOf } from './exchangePlanner';
  */
 export const SUMMON = {
   key: 'abyssal-summoning-strip',
-  file: 'abyssal-summoning-strip.png',
   frameCount: 16,
   frameMs: 80,
   durationMs: 1280,

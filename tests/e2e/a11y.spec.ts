@@ -153,3 +153,10 @@ test('AX-7 the Specter showcase and its states have no WCAG 2.1 A or AA axe viol
   await expect(page.getByText('Attack, Cast and Ultimate are off because reduced motion is requested.')).toBeVisible();
   expect(await violations(page), 'reduced motion').toEqual([]);
 });
+
+test('AX-8 FP-32 the Arena has no WCAG 2.1 A or AA axe violation while the Specters are being summoned', async ({ page }) => {
+  await page.goto('./?scenario=arena');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await expect(page.locator('.sa-hero__summon').first()).toBeAttached({ timeout: 4000 });
+  expect(await violations(page), 'during the entrance').toEqual([]);
+});

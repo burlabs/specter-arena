@@ -227,3 +227,21 @@ FP-31 gives every Specter a third move, an Ultimate: a five-phase spell (charge,
 | U7 | 3 | **Pause.** Press **Pause animation** during play, wait five seconds, resume | Nothing plays while paused. After resume the cadence starts fresh with no burst of missed moves. Record pass or fail and any burst |
 | U8 | 3 | **Task ends.** Let the bot's task finish while an Ultimate is in flight, or watch one task end | The minion celebrates or collapses as before. No projectile flies at a gone minion. Record pass or fail |
 | U9 | 4 | **Recap and memory.** Press Today, then Play, and watch for a minute. Press Live. In Activity Monitor note the memory of the Crew window process before opening Arena and after five minutes of Arena | The recap plays moves including Ultimates and stops when paused. Live resumes cleanly. Record pass or fail and the two memory numbers. FP-31 measured about +225 MB with two Ultimates on screen in the six-bot fixture and +1.3 GB after 90 s in the twelve-bot fixture (`docs/release/evidence-checklist.md`, section 11); a Crew window process above 1 GB after five minutes is a finding, not a pass |
+
+## FP-32 Abyssal Summoning check (at most 20 minutes, on the release candidate cut after FP-32)
+
+FP-32 gives the live Arena an entrance. When the Arena opens, or you come back to it, each Specter is summoned at its place by a purple circle, a rising beam and a flash, from one 16-frame image that Crew serves from the app's `ui/summoning/` folder. At most four play at once, 90 to 150 ms apart. It plays only when the live Arena opens: a Specter that is assigned or appears later shows at once, and recaps never play it. It is presentation only: no write, no permission, no XP or task change. Use the release candidate that contains FP-32 PR 1 and PR 2. Turn reduced motion off and keep the Crew window visible. Reload the app once first so Crew serves the new build. Reply with pass or fail and anything odd.
+
+| # | Min | Step | Expect and record |
+|---|---:|---|---|
+| S1 | 3 | **Entrance.** Open Specter Arena, Arena tab, with at least 5 bots that have Specters | The map is empty of Specters for a moment, then purple circles with a rising beam appear at each Specter's spot in waves. Each Specter fades in at the bright flash. No more than four circles at once. No black box around any circle. If nothing summons at all, open the browser tools Network tab, find `abyssal-summoning-strip.png` and report its status. Record pass or fail and the most circles you saw at once |
+| S2 | 3 | **Return.** Click Roster, then Arena again. Repeat by switching to Specters and back | The entrance plays again each time. Record pass or fail |
+| S3 | 2 | **Reload.** Reload the app page on the Arena tab | The entrance plays once. Record pass or fail |
+| S4 | 3 | **No replay.** Wait 60 seconds on the Arena (polls run). Click a Specter and a task (the inspector opens), zoom in and out, drag the map | Nothing summons again. Record pass or fail |
+| S5 | 3 | **Combat waits.** Watch the first seconds of an entrance with a bot working on a task | No Specter attacks, casts or uses an Ultimate while it is being summoned. The first move comes no sooner than about 2.5 seconds after its circle fades. Record pass or fail |
+| S7 | 2 | **Recap.** Press Today, then Exit to live | No summon inside the recap. The entrance plays after Exit. Record pass or fail |
+| S8 | 2 | **Reduced motion.** Turn on Reduce motion in macOS System Settings, reload the Arena | Every Specter is there at once and no effect plays. Turn it off again. Record pass or fail |
+| S9 | 2 | **Pause.** Press **Pause animation** during an entrance, then resume | The Specters appear at once and nothing summons again on resume. Record pass or fail |
+| S10 | 2 | **Look.** Zoom to the maximum on one Specter during an entrance | The circle is under its feet, not floating, and its edge shows no dark halo. Record anything that looks off |
+
+A Specter that is newly assigned while you are on the Arena has no step here: it appears at once with no effect, by design.

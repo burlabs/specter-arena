@@ -750,6 +750,7 @@ test('A-16 hero sprites idle-animate, and stop under reduced motion', async ({ b
   const movingPage = await moving.newPage();
   await openArena(movingPage, 'arena');
   await expect(movingPage.locator('.sa-hero__img')).toHaveCount(7);
+  await expect(movingPage.locator('.sa-hero__summon')).toHaveCount(0, { timeout: 8000 });
   const running = await idle(movingPage);
   expect(running.names.every((name) => /^sa-arena-[a-z]+-idle$/.test(name))).toBe(true);
   expect(running.running).toBe(7);
@@ -914,4 +915,197 @@ test('A-19 the arena and the XP read use only the task reads and the v3 XP view,
   for (const path of xpReads) expect(path, path).toMatch(/[?&]view=tasks&limit=200/);
   expect(gets.filter((path) => /\/api\/work(\/|\?|$)/.test(path))).toEqual([]);
   expect(await writes(page)).toEqual([]);
+});
+
+const STRIP = /\/summoning\/abyssal-summoning-strip\.png/;
+
+/**
+ * In-page sampler: every 25 ms it records which Specters have a summon animation in its active phase (`summons`), how many summon
+ * elements exist at all (`present`, which includes Specters whose turn has not come, hidden by the CSS delay), and each Specter's `data-animation`.
+ */
+async function startSummonSampler(page: Page) {
+  await page.evaluate(() => {
+    interface Sample {
+      t: number;
+      summons: string[];
+      present: number;
+      animations: Record<string, string>;
+    }
+    const samples: Sample[] = [];
+    const t0 = performance.now();
+    const handle = window.setInterval(() => {
+      const animations: Record<string, string> = {};
+      for (const token of document.querySelectorAll('.sa-token--specter')) animations[token.getAttribute('data-token') ?? ''] = token.querySelector('.sa-hero')?.getAttribute('data-animation') ?? 'none';
+      const elements = [...document.querySelectorAll('.sa-hero__summon')];
+      const active = elements.filter((element) =>
+        element.getAnimations().some((animation) => {
+          const time = Number(animation.currentTime ?? 0);
+          const timing = animation.effect?.getTiming();
+          return (animation as CSSAnimation).animationName === 'sa-arena-summon-frames' && timing !== undefined && time >= Number(timing.delay) && time < Number(timing.delay) + Number(timing.duration);
+        }),
+      );
+      samples.push({ t: Math.round(performance.now() - t0), summons: active.map((element) => element.getAttribute('data-summon') ?? ''), present: elements.length, animations });
+    }, 25);
+    Object.assign(window, { __summonSamples: samples, __summonStop: () => window.clearInterval(handle) });
+  });
+}
+const summonSamples = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as { __summonStop: () => void }).__summonStop();
+    return (window as unknown as { __summonSamples: { t: number; summons: string[]; present: number; animations: Record<string, string> }[] }).__summonSamples;
+  });
+const summonCount = (page: Page) => page.locator('.sa-hero__summon').count();
+
+test('A-29 FP-32 the live Arena summons every Specter at its entrance, at most four at once, and nothing is left five seconds after load', async ({ page }) => {
+  test.setTimeout(60_000);
+  const requests: string[] = [];
+  page.on('request', (request) => void (STRIP.test(request.url()) && requests.push(request.url())));
+  await page.addInitScript(() => {
+    const t0 = performance.now();
+    const seen = { first: -1, last: -1 };
+    new MutationObserver(() => {
+      const now = performance.now() - t0;
+      if (document.querySelector('.sa-hero__summon') !== null) {
+        if (seen.first < 0) seen.first = now;
+        seen.last = now;
+      }
+    }).observe(document, { subtree: true, childList: true });
+    Object.assign(window, { __summonSeen: seen });
+  });
+  await page.goto('./?scenario=arena');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await startSummonSampler(page);
+  const drawnCount = await page.locator('.sa-token--specter').count();
+  expect(drawnCount).toBeGreaterThan(0);
+  await page.waitForTimeout(6000);
+  const samples = await summonSamples(page);
+  const everSummoned = new Set(samples.flatMap((sample) => sample.summons));
+  const maxConcurrent = Math.max(...samples.map((sample) => sample.summons.length));
+  const seen = await page.evaluate(() => (window as unknown as { __summonSeen: { first: number; last: number } }).__summonSeen);
+  const maxPresent = Math.max(...samples.map((sample) => sample.present));
+  console.log(`A-29 drawn ${drawnCount}, summoned ${everSummoned.size}, max playing at one sampled instant ${maxConcurrent}, max summon elements in the DOM ${maxPresent}, first summon element ${seen.first.toFixed(0)} ms after navigation, last ${seen.last.toFixed(0)} ms; strip requests ${requests.length}`);
+  expect(everSummoned.size).toBe(drawnCount);
+  expect(maxConcurrent).toBeGreaterThan(0);
+  expect(maxConcurrent).toBeLessThanOrEqual(4);
+  expect(maxPresent).toBeLessThanOrEqual(drawnCount);
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0);
+  expect(await page.locator('.sa-is-summoning').count()).toBe(0);
+  expect(requests.length).toBe(1);
+  expect(await writes(page)).toEqual([]);
+});
+
+test('A-30 FP-32 no replay for a poll, zoom, pan or the inspector, and every Specter is fully drawn after the entrance', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openArena(page, 'arena');
+  await expect.poll(() => summonCount(page), { timeout: 4000 }).toBeGreaterThan(0);
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0, { timeout: 7000 });
+  await startSummonSampler(page);
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  const viewport = await page.getByRole('group', { name: 'Arena map' }).boundingBox();
+  if (viewport === null) throw new Error('no viewport');
+  await page.mouse.move(viewport.x + viewport.width - 30, viewport.y + viewport.height - 30);
+  await page.mouse.down();
+  await page.mouse.move(viewport.x + viewport.width - 130, viewport.y + viewport.height - 90, { steps: 6 });
+  await page.mouse.up();
+  await page.locator('.sa-token--specter').first().click();
+  await expect(page.getByRole('complementary', { name: 'Specter inspector' }).or(page.getByRole('complementary', { name: /inspector/i })).first()).toBeVisible();
+  await page.waitForTimeout(9000);
+  const samples = await summonSamples(page);
+  expect(samples.flatMap((sample) => sample.summons)).toEqual([]);
+  await expect(page.locator('.sa-is-summoning')).toHaveCount(0);
+});
+
+test('A-31 FP-32 a Specter is held out of combat until its summon ends, and its first attack, cast or Ultimate comes at least 2.5 s later', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('./?scenario=arena');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await startSummonSampler(page);
+  await page.waitForTimeout(18_000);
+  const samples = await summonSamples(page);
+  const ids = [...new Set(samples.flatMap((sample) => Object.keys(sample.animations)))];
+  const lines: string[] = [];
+  let fought = 0;
+  for (const id of ids) {
+    const summoning = samples.filter((sample) => sample.summons.includes(id));
+    expect(summoning.length, `${id} was summoned`).toBeGreaterThan(0);
+    const start = summoning[0]?.t ?? 0;
+    const end = (summoning.at(-1)?.t ?? 0) + 25;
+    const combat = samples.find((sample) => ['attack', 'cast', 'ultimate'].includes(sample.animations[id] ?? ''));
+    expect(samples.filter((sample) => sample.summons.includes(id) && sample.animations[id] !== 'idle'), `${id} never fights while summoning`).toEqual([]);
+    if (combat !== undefined) {
+      fought += 1;
+      expect(combat.t - end, `${id}: first combat after summon end`).toBeGreaterThanOrEqual(2500 - 50);
+    }
+    lines.push(`${id.slice(-6)} idle through summon ${start}-${end} ms; first combat ${combat === undefined ? 'none in the window' : `${combat.t} ms (${combat.animations[id]}), ${combat.t - end} ms after the summon ended`}`);
+  }
+  console.log(`A-31 timeline (ms since sampling began):\n${lines.join('\n')}`);
+  expect(fought).toBeGreaterThan(0);
+});
+
+test('A-32 FP-32 leaving the Arena tab and coming back plays the entrance again, once', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openArena(page, 'arena');
+  await expect.poll(() => summonCount(page), { timeout: 4000 }).toBeGreaterThan(0);
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0, { timeout: 7000 });
+  await sectionTab(page, 'Roster').click();
+  await expect(page.getByRole('tab', { name: 'Roster', selected: true })).toBeVisible();
+  await sectionTab(page, 'Arena').click();
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await startSummonSampler(page);
+  await page.waitForTimeout(6000);
+  const samples = await summonSamples(page);
+  const drawn = await page.locator('.sa-token--specter').count();
+  expect(new Set(samples.flatMap((sample) => sample.summons)).size).toBe(drawn);
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0);
+});
+
+test('A-33 FP-32 a recap plays no summon and requests no strip, and Exit to live plays a fresh entrance', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.clock.setFixedTime(new Date('2026-11-25T15:00:00Z'));
+  await openArena(page, 'arena');
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0, { timeout: 8000 });
+  const requests: string[] = [];
+  page.on('request', (request) => void (STRIP.test(request.url()) && requests.push(request.url())));
+  await page.getByRole('group', { name: 'Arena view' }).getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(page.getByRole('slider', { name: 'Playback position' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(await summonCount(page)).toBe(0);
+  expect(requests).toEqual([]);
+  await page.getByRole('button', { name: 'Exit to live' }).first().click();
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await expect.poll(() => summonCount(page), { timeout: 4000 }).toBeGreaterThan(0);
+});
+
+test('A-34 FP-32 with reduced motion every Specter is drawn at once, no effect exists and the strip is never requested', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US', timezoneId: 'UTC', baseURL: 'http://127.0.0.1:4173/', reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  const requests: string[] = [];
+  page.on('request', (request) => void (STRIP.test(request.url()) && requests.push(request.url())));
+  await openArena(page, 'arena');
+  await startSummonSampler(page);
+  await page.waitForTimeout(2500);
+  const samples = await summonSamples(page);
+  expect(samples.flatMap((sample) => sample.summons)).toEqual([]);
+  await expect(page.locator('.sa-token--specter img.sa-hero__img').first()).toBeVisible();
+  expect(await page.locator('.sa-is-summoning, .sa-is-summon-pending').count()).toBe(0);
+  expect(requests).toEqual([]);
+  await context.close();
+});
+
+test('A-35 FP-32 a paused collector shows every Specter at once, and the user pause mid-entrance ends it with no replay on resume', async ({ page }) => {
+  test.setTimeout(45_000);
+  await page.goto('./?scenario=paused');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(await summonCount(page)).toBe(0);
+  expect(await page.locator('.sa-is-summoning, .sa-is-summon-pending').count()).toBe(0);
+  await openArena(page, 'arena');
+  await expect.poll(() => summonCount(page), { timeout: 4000 }).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Pause animation' }).click();
+  await expect(page.locator('.sa-hero__summon')).toHaveCount(0);
+  expect(await page.locator('.sa-is-summoning').count()).toBe(0);
+  await page.getByRole('button', { name: 'Resume animation' }).click();
+  await page.waitForTimeout(1500);
+  expect(await summonCount(page)).toBe(0);
 });

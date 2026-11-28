@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SUMMONING_BASE_URL, createSummoningStrip, useSummoningStrip } from './summoningStrip';
-import type { StripImage } from './summoningStrip';
+import type { SheetImage } from './ultimateAssets';
 
-interface FakeImage extends StripImage {
+interface FakeImage extends SheetImage {
   settle: (outcome: 'ok' | 'fail') => void;
 }
 
@@ -82,6 +82,12 @@ describe('createSummoningStrip', () => {
 });
 
 describe('useSummoningStrip', () => {
+  it('requests nothing while motion is off', () => {
+    const before = vi.spyOn(globalThis, 'Image');
+    renderHook(() => useSummoningStrip(false));
+    expect(before).not.toHaveBeenCalled();
+  });
+
   it('reads the shared strip and starts its request on mount, from a base beside ui/dist', () => {
     expect(SUMMONING_BASE_URL).toMatch(/\/summoning\/$/);
     const { result } = renderHook(() => useSummoningStrip());
