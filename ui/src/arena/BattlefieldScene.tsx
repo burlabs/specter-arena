@@ -62,6 +62,8 @@ export interface SceneSummons {
   stripUrl: string | null;
   slots: ReadonlyMap<string, SummonSlot>;
   onEnd: (bindingId: string) => void;
+  /** The entrance is waiting for the strip: the Specters are held back, still focusable and clickable, until it plays or is given up. */
+  pending?: boolean;
 }
 
 function MarkerIcon({ kind }: { kind: MarkerKind }) {
@@ -76,7 +78,7 @@ function MarkerIcon({ kind }: { kind: MarkerKind }) {
 
 /** A bot with a hero. A bot with no Specter yet is not drawn: the rail lists it instead. */
 type DrawnSpecter = SceneSpecter & { heroId: HeroId; specterName: string };
-const isDrawn = (specter: SceneSpecter): specter is DrawnSpecter => specter.heroId !== null && specter.specterName !== null;
+export const isDrawn = (specter: SceneSpecter): specter is DrawnSpecter => specter.heroId !== null && specter.specterName !== null;
 
 function botTokenName(specter: DrawnSpecter): string {
   // The printed bot name and the "×N attempts" badge come first and in the printed order, so the accessible name contains the visible text.
@@ -424,7 +426,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
           onPointerCancel={endDrag}
           onPointerLeave={endDrag}
         >
-          <div className="sa-arena-stage" style={stageStyle}>
+          <div className={`sa-arena-stage${summons?.pending === true ? ' sa-is-summon-pending' : ''}`} style={stageStyle}>
             <span className={`sa-arena-map${mapUrl !== null ? ' sa-has-art' : ''}`} data-map={mapArt.status} aria-hidden="true" />
             <svg className="sa-arena-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               {lines.map((line) => (

@@ -11,7 +11,7 @@ import { ArenaListView } from './ArenaListView';
 import { ArenaRail } from './ArenaRail';
 import type { SpecterReading } from './ArenaRail';
 import { ArenaStats } from './ArenaStats';
-import { BattlefieldScene } from './BattlefieldScene';
+import { BattlefieldScene, isDrawn } from './BattlefieldScene';
 import { BotsOnField } from './BotsOnField';
 import { ModeBadge } from './ModeBadge';
 import { ARENA } from './copy';
@@ -24,6 +24,7 @@ import type { ArenaSpecter } from './specterShape';
 import { useArenaExchanges } from './useArenaExchanges';
 import { useArenaMotion } from './useArenaMotion';
 import { useArenaScene } from './useArenaScene';
+import { useSummoning } from './useSummoning';
 import { useArenaWork } from './useArenaWork';
 import type { ArenaWorkFailure, ArenaWorkSnapshot } from './useArenaWork';
 
@@ -103,7 +104,10 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
   }, [snapshot, mode, bots, specters, xp, xpStatus]);
   const celebrations = useArenaScene(models?.scene ?? null, snapshot?.receivedAtMs ?? null, motion.animate);
   const collectorPaused = collector.state === 'paused';
-  const exchanges = useArenaExchanges(models?.scene ?? null, motion.animate && !collectorPaused, celebrations.rises);
+  const heroKey = (models?.scene.specters ?? []).filter(isDrawn).map((specter) => specter.bindingId).sort().join(',');
+  const heroIds = useMemo(() => (heroKey === '' ? [] : heroKey.split(',')), [heroKey]);
+  const summoning = useSummoning(heroIds, models !== null, motion.animate && !collectorPaused);
+  const exchanges = useArenaExchanges(models?.scene ?? null, motion.animate && !collectorPaused, celebrations.rises, summoning.holdUntil);
   const items = useMemo(() => new Map((snapshot?.items ?? []).map((item) => [item.taskId, item])), [snapshot]);
   const drawn = useMemo(() => new Set(models?.scene.enemies.map((enemy) => enemy.workId) ?? []), [models]);
 
@@ -170,7 +174,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
         <BotsOnField bots={bots} specters={specters} />
         <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${inspectorOpen ? '' : ' sa-is-inspector-collapsed'}`}>
           <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-          <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={celebrations.cues} celebrating={celebrations.celebrating} onCueComplete={celebrations.complete} exchanges={exchanges} collectorPaused={collectorPaused} />
+          <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={celebrations.cues} celebrating={celebrations.celebrating} onCueComplete={celebrations.complete} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} />
           <ArenaInspector
             selection={selection}
             list={models.list}

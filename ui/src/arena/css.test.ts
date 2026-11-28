@@ -148,7 +148,7 @@ describe('arena.css', () => {
   });
 
   it('defines the summoning effect: scoped, pointer-events-free, stepped, keyed by the filter, and behind the Ultimate layer', () => {
-    for (const selector of ['.sa-summon-defs', '.sa-hero__summon', '.sa-hero.sa-is-summoning.sa-is-animated .sa-hero__img', '.sa-token.sa-is-summoning .sa-token__label']) expect(selectors, selector).toContain(`.specter-arena-root ${selector}`);
+    for (const selector of ['.sa-summon-defs', '.sa-hero__summon', '.sa-arena-stage.sa-is-summon-pending .sa-token--specter', '.sa-hero.sa-is-summoning.sa-is-animated .sa-hero__img', '.sa-token.sa-is-summoning .sa-token__label']) expect(selectors, selector).toContain(`.specter-arena-root ${selector}`);
     expect(keyframes).toEqual(expect.arrayContaining(['sa-arena-summon-frames', 'sa-arena-summon-window', 'sa-arena-summon-reveal']));
     const rule = css.slice(css.indexOf('.specter-arena-root .sa-hero__summon {'), css.indexOf('}', css.indexOf('.specter-arena-root .sa-hero__summon {')));
     expect(rule).toContain('pointer-events: none');

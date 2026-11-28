@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CADENCE_MAX_MS } from './exchangePlanner';
+import { CADENCE_MAX_MS, CADENCE_MIN_MS } from './exchangePlanner';
 import type { SceneEnemy, SceneModel, SceneSpecter } from './sceneModel';
 import { useArenaExchanges } from './useArenaExchanges';
 
@@ -77,5 +77,46 @@ describe('useArenaExchanges', () => {
     rerender({ m: model([hero('a', ['w1'])], [{ ...minion('w1'), defeated: true, state: 'credited' }]) });
     expect(result.current.heroes.size).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('useArenaExchanges with a summoning hold', () => {
+  const scene = model([hero('a', ['w1'])], [minion('w1')]);
+  const NOW = 1_000_000;
+  beforeEach(() => vi.setSystemTime(NOW));
+
+  it('starts nothing for a held Specter before its hold ends, wakes at the hold end, and waits the cadence floor after it', () => {
+    const hold = new Map([['a', NOW + 4_000]]);
+    const { result } = renderHook(() => useArenaExchanges(scene, true, [], hold));
+    act(() => void vi.advanceTimersByTime(4_000));
+    expect(result.current.heroes.size).toBe(0);
+    act(() => void vi.advanceTimersByTime(CADENCE_MIN_MS - 1));
+    expect(result.current.heroes.size).toBe(0);
+    act(() => void vi.advanceTimersByTime(CADENCE_MAX_MS - CADENCE_MIN_MS + 1));
+    expect(result.current.heroes.get('a')).toMatchObject({ kind: 'attack', workId: 'w1' });
+  });
+
+  it('keeps a single timer while a hold is running and none after unmount', () => {
+    const hold = new Map([['a', NOW + 4_000]]);
+    const { unmount } = renderHook(() => useArenaExchanges(scene, true, [], hold));
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('ignores a hold for a Specter that is not in the model, and behaves as with no hold', () => {
+    const hold = new Map([['ghost', NOW + 60_000]]);
+    const { result } = renderHook(() => useArenaExchanges(scene, true, [], hold));
+    act(() => void vi.advanceTimersByTime(CADENCE_MAX_MS));
+    expect(result.current.heroes.get('a')).toMatchObject({ kind: 'attack' });
+  });
+
+  it('holds only the held Specter: another one still attacks within the cadence', () => {
+    const two = model([hero('a', ['w1']), hero('b', ['w2'])], [minion('w1'), minion('w2')]);
+    const hold = new Map([['a', NOW + 30_000]]);
+    const { result } = renderHook(() => useArenaExchanges(two, true, [], hold));
+    act(() => void vi.advanceTimersByTime(CADENCE_MAX_MS));
+    expect(result.current.heroes.has('a')).toBe(false);
+    expect(result.current.heroes.has('b')).toBe(true);
   });
 });

@@ -22,7 +22,7 @@ const runningAt = (slots: readonly { startMs: number; endMs: number }[], time: n
 
 describe('SUMMON', () => {
   it('equals the manifest copy field by field', () => {
-    expect(SUMMON.file).toBe(manifest.asset);
+    expect(`${SUMMON.key}.png`).toBe(manifest.asset);
     expect(SUMMON.frameCount).toBe(manifest.frameCount);
     expect(SUMMON.frameMs).toBe(manifest.frameDurationMs);
     expect(SUMMON.durationMs).toBe(manifest.durationMs);
@@ -120,7 +120,7 @@ describe('frameAt and summonDelayMs', () => {
 
 describe('the summoning source', () => {
   it('starts no timer and makes no fetch call', () => {
-    for (const file of ['summoning.ts', 'summoningStrip.ts', 'SummoningEffect.tsx', 'SummonKeyDefs.tsx']) {
+    for (const file of ['summoning.ts', 'summoningStrip.ts', 'SummoningEffect.tsx', 'SummonKeyDefs.tsx', 'useSummonDelay.ts', 'useSummoning.ts']) {
       const text = readFileSync(fileURLToPath(new URL(`./${file}`, import.meta.url)), 'utf8');
       expect(text, file).not.toMatch(/setTimeout|setInterval|requestAnimationFrame|\bfetch\(|addEventListener/);
     }
