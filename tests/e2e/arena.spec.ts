@@ -471,8 +471,8 @@ test('A-21 FP-21 with reduced motion no attack, cast or effect layer is ever dra
   const page = await context.newPage();
   await openArena(page, 'arena');
   await page.waitForTimeout(6000);
-  expect(await page.locator('.sa-hero__fx, .sa-strike').count()).toBe(0);
-  expect(await page.locator('.sa-hero.sa-is-attack, .sa-hero.sa-is-cast, .sa-hero.sa-is-flinch, .sa-minion.sa-is-hit, .sa-minion.sa-is-attack').count()).toBe(0);
+  expect(await page.locator('.sa-hero__fx, .sa-strike, .sa-ult').count()).toBe(0);
+  expect(await page.locator('.sa-hero.sa-is-attack, .sa-hero.sa-is-cast, .sa-hero.sa-is-ultimate, .sa-hero.sa-is-flinch, .sa-minion.sa-is-hit, .sa-minion.sa-is-attack').count()).toBe(0);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   await context.close();
 });
@@ -482,16 +482,16 @@ test('A-22 FP-21 a paused collector shows the plate and plays nothing', async ({
   await sectionTab(page, 'Arena').click();
   await expect(arena(page).locator('.sa-arena-plate--paused')).toHaveText('Collection paused. Nothing new is being recorded.');
   await page.waitForTimeout(6000);
-  expect(await page.locator('.sa-hero__fx, .sa-strike').count()).toBe(0);
+  expect(await page.locator('.sa-hero__fx, .sa-strike, .sa-ult').count()).toBe(0);
 });
 
 test('A-23 FP-21 the user pause button stops attacks and resuming starts a fresh cadence', async ({ page }) => {
   await openArena(page, 'arena');
   await page.getByRole('button', { name: 'Pause animation' }).click();
   await page.waitForTimeout(6000);
-  expect(await page.locator('.sa-hero__fx, .sa-strike').count()).toBe(0);
+  expect(await page.locator('.sa-hero__fx, .sa-strike, .sa-ult').count()).toBe(0);
   await page.getByRole('button', { name: 'Resume animation' }).click();
-  expect(await page.locator('.sa-hero__fx, .sa-strike').count()).toBe(0);
+  expect(await page.locator('.sa-hero__fx, .sa-strike, .sa-ult').count()).toBe(0);
   await expect(page.locator('.sa-hero__fx')).toHaveCount(1, { timeout: 8000 });
 });
 
@@ -510,6 +510,116 @@ test('A-24 FP-21 a bot waiting on a Crew approval flag says so in the rail and t
   await expect(page.locator('.sa-hero.sa-is-attack')).toHaveCount(0);
   await expect(rail).not.toContainText('Blocked');
   await expect(page.getByRole('complementary', { name: 'Encounter inspector' })).not.toContainText('Blocked');
+});
+
+interface RotationWatch {
+  kinds: Record<string, string[]>;
+  maxUltimates: number;
+  maxLayers: number;
+  ultimateStarts: number[];
+  ultimateExpectedHits: number[];
+  ultimateHits: number[];
+  casts: number;
+  stages: number;
+}
+
+/** Records, from every DOM change, which moves each Specter token plays and when each Ultimate layer and its minion hit appear. */
+async function watchRotation(page: Page) {
+  await page.evaluate(() => {
+    const watch: RotationWatch = { kinds: {}, maxUltimates: 0, maxLayers: 0, ultimateStarts: [], ultimateExpectedHits: [], ultimateHits: [], casts: 0, stages: 0 };
+    (window as unknown as { __rotation: RotationWatch }).__rotation = watch;
+    const seenLayers = new WeakSet<Element>();
+    const seenHits = new WeakSet<Element>();
+    const look = () => {
+      const now = performance.now();
+      for (const token of document.querySelectorAll('.sa-token--specter')) {
+        const hero = token.querySelector('.sa-hero');
+        const kind = hero?.className.match(/sa-is-(attack|cast|ultimate)\b/)?.[1];
+        const id = token.getAttribute('data-token') ?? '';
+        if (kind !== undefined && !(watch.kinds[id] ?? []).includes(kind)) watch.kinds[id] = [...(watch.kinds[id] ?? []), kind];
+      }
+      const layers = [...document.querySelectorAll('.sa-ult')];
+      watch.maxUltimates = Math.max(watch.maxUltimates, layers.length);
+      watch.maxLayers = Math.max(watch.maxLayers, document.querySelectorAll('.sa-hero.sa-is-attack, .sa-hero.sa-is-cast, .sa-hero.sa-is-ultimate').length);
+      for (const layer of layers) {
+        if (seenLayers.has(layer)) continue;
+        seenLayers.add(layer);
+        watch.ultimateStarts.push(now);
+        const impact = layer.querySelector<HTMLElement>('.sa-ult__sheet--impact');
+        watch.ultimateExpectedHits.push(now + Number.parseFloat(impact?.style.getPropertyValue('--sa-ult-delay') ?? '0'));
+      }
+      for (const flash of document.querySelectorAll('.sa-minion-impact--ultimate')) {
+        if (seenHits.has(flash)) continue;
+        seenHits.add(flash);
+        watch.ultimateHits.push(now);
+      }
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class', 'style'] });
+  });
+}
+const rotationOf = (page: Page) => page.evaluate(() => (window as unknown as { __rotation: RotationWatch }).__rotation);
+
+test('A-26 FP-31 at least four Specters rotate attack, cast and Ultimate, never more than two Ultimates at once, and each impact lines up with its minion hit', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openArena(page, 'arena-perf-1');
+  await watchRotation(page);
+  await page.waitForTimeout(75_000);
+  const watch = await rotationOf(page);
+  const complete = Object.entries(watch.kinds).filter(([, kinds]) => ['attack', 'cast', 'ultimate'].every((kind) => kinds.includes(kind)));
+  expect(complete.length, `Specters that played all three: ${JSON.stringify(watch.kinds)}`).toBeGreaterThanOrEqual(4);
+  expect(watch.maxUltimates).toBeGreaterThanOrEqual(1);
+  expect(watch.maxUltimates).toBeLessThanOrEqual(2);
+  expect(watch.maxLayers).toBeLessThanOrEqual(8);
+  expect(watch.ultimateStarts.length).toBeGreaterThanOrEqual(4);
+  const offsets: number[] = [];
+  for (const expected of watch.ultimateExpectedHits.slice(0, watch.ultimateHits.length)) {
+    const nearest = Math.min(...watch.ultimateHits.map((hit) => Math.abs(hit - expected)));
+    offsets.push(Math.round(nearest));
+    expect(nearest, `an Ultimate impact at ${expected.toFixed(0)} ms has a minion hit within one frame or so`).toBeLessThanOrEqual(50);
+  }
+  test.info().annotations.push({ type: 'impact-to-hit offsets (ms)', description: `${watch.ultimateStarts.length} Ultimates: ${offsets.join(', ')}` });
+  console.log(`A-26 ${watch.ultimateStarts.length} Ultimates, impact-to-hit offsets in ms: ${offsets.join(', ')}; Specters with all three moves: ${complete.length}; max simultaneous Ultimates ${watch.maxUltimates}, layers ${watch.maxLayers}`);
+  expect(watch.ultimateHits.length).toBeGreaterThanOrEqual(watch.ultimateStarts.length - 2);
+  expect(errors).toEqual([]);
+  expect(await writes(page)).toEqual([]);
+  expect((await arena(page).textContent()) ?? '').not.toMatch(/\bHP\b|damage|health|\d\s?%/i);
+});
+
+test('A-27 FP-31 with an Ultimate sheet missing for every hero the Arena plays the Cast and never draws an Ultimate layer', async ({ page }) => {
+  test.setTimeout(100_000);
+  await page.route('**/ultimates/*-impact.webp', (route) => route.fulfill({ status: 404, body: 'missing' }));
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openArena(page, 'arena-perf-1');
+  await watchRotation(page);
+  await page.waitForTimeout(50_000);
+  const watch = await rotationOf(page);
+  expect(watch.maxUltimates).toBe(0);
+  expect(watch.ultimateStarts).toEqual([]);
+  expect(Object.values(watch.kinds).filter((kinds) => kinds.includes('cast')).length).toBeGreaterThanOrEqual(4);
+  expect(Object.values(watch.kinds).some((kinds) => kinds.includes('ultimate'))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('A-28 FP-31 the Arena requests no Ultimate sheet at load, and only for Specters whose Ultimate is coming', async ({ page }) => {
+  test.setTimeout(60_000);
+  const requested: { at: number; file: string }[] = [];
+  const t0 = Date.now();
+  page.on('request', (request) => {
+    if (request.url().includes('/ultimates/')) requested.push({ at: Date.now() - t0, file: request.url().split('/').pop() ?? '' });
+  });
+  await openArena(page, 'arena-perf-1');
+  await page.waitForTimeout(3_000);
+  expect(requested).toEqual([]);
+  await page.waitForTimeout(25_000);
+  expect(requested.length).toBeGreaterThan(0);
+  expect(requested.length % 5).toBe(0);
+  const perHero = new Map<string, string[]>();
+  for (const entry of requested) perHero.set(entry.file.split('-')[0] ?? '', [...(perHero.get(entry.file.split('-')[0] ?? '') ?? []), entry.file.split('-')[1] ?? '']);
+  for (const [hero, phases] of perHero) expect(new Set(phases), hero).toEqual(new Set(['charge.webp', 'launch.webp', 'flight.webp', 'impact.webp', 'dissipate.webp']));
+  test.info().annotations.push({ type: 'sheet-requests', description: `${requested.length} requests for ${perHero.size} heroes in 28 s` });
 });
 
 const CHROMIUM_CUSTOM_PROPERTY_LIMIT = 2 * 1024 * 1024;

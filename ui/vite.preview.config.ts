@@ -1,4 +1,4 @@
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
@@ -22,8 +22,17 @@ function ultimateSheets(): Plugin {
     const sheet = SHEET_URL.exec(url)?.[1];
     const file = strip !== undefined ? fromUi(`./summoning/${strip}`) : sheet !== undefined ? fromUi(`./ultimates/${sheet}`) : undefined;
     if (file === undefined || !existsSync(file)) return next();
+    // Like the Crew host's UI route: the browser may keep the file but revalidates it, and an unchanged file answers 304.
+    const { size, mtimeMs } = statSync(file);
+    const etag = `"${size.toString(16)}-${Math.round(mtimeMs).toString(16)}"`;
     response.setHeader('Content-Type', strip !== undefined ? 'image/png' : sheet?.endsWith('.json') ? 'application/json' : 'image/webp');
     response.setHeader('Cache-Control', 'no-cache');
+    response.setHeader('ETag', etag);
+    if (request.headers['if-none-match'] === etag) {
+      response.statusCode = 304;
+      response.end();
+      return;
+    }
     createReadStream(file).pipe(response);
   };
   return {

@@ -10,7 +10,9 @@ import {
   ARENA_SCENARIO_NAMES,
   canonicalArenaScenario,
   isArenaScenario,
+  perfBots,
   perfTasks,
+  perfWorkingBots,
   workingAttemptCount,
 } from './arena-scenarios.ts';
 import { DECLARED_API, createFixtureClient, setArenaScenario } from './app-sdk.ts';
@@ -319,5 +321,20 @@ describe('failure scenarios', () => {
     const closed = [...(await allOf('credited')), ...(await allOf('not-credited'))];
     expect(closed.length).toBeGreaterThan(25);
     setTaskScenario(null);
+  });
+});
+
+describe('the working field of the perf scenario', () => {
+  it('has 12 working bots by default and takes ?working=N from 1 to 12, ignoring anything else', () => {
+    expect(perfWorkingBots('')).toBe(12);
+    expect(perfWorkingBots(null)).toBe(12);
+    expect(perfWorkingBots('?working=6')).toBe(6);
+    expect(perfWorkingBots('?scenario=arena-perf-1&working=1')).toBe(1);
+    for (const bad of ['?working=0', '?working=13', '?working=x', '?working=']) expect(perfWorkingBots(bad), bad).toBe(12);
+  });
+
+  it('runs the same profile at 12 working bots and 30 working attempts when nothing is asked', () => {
+    expect(perfBots().filter((bot) => bot.state === 'working')).toHaveLength(12);
+    expect(perfTasks().filter((task) => task.workingAttempt !== null)).toHaveLength(ARENA_PERF_1.workingAttempts);
   });
 });

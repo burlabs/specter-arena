@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { ExchangeSnapshot } from './exchangePlanner';
 import { engagementVector } from './StrikeLayer';
@@ -16,6 +16,8 @@ export interface UltimateShot {
   geometry: StrikeGeometry;
   /** The drawn width of one frame in pixels; its height is three quarters of it. */
   framePx: number;
+  /** When the exchange started on the planner clock (`Date.now()`), and how far into it the snapshot was taken. */
+  startMs: number;
   elapsedMs: number;
 }
 
@@ -65,6 +67,10 @@ function Sheet({ heroId, phase, span, elapsedMs, baseUrl }: { heroId: string; ph
 }
 
 function UltimateShotView({ shot, timing, baseUrl }: { shot: UltimateShot; timing: UltimateTiming; baseUrl: string }) {
+  // The layer starts its animations when it mounts, which can be a while after the snapshot was taken on a busy page. Measuring
+  // from the planner's start time at mount keeps every phase, and so the impact, on the exchange clock. It is fixed at mount so a
+  // re-render never moves a running animation.
+  const [elapsedMs] = useState(() => Math.max(shot.elapsedMs, Date.now() - shot.startMs));
   const { from } = shot.geometry;
   const { dx, dy } = engagementVector(shot.geometry);
   const aim = projectileAim(dx, dy);
@@ -78,10 +84,10 @@ function UltimateShotView({ shot, timing, baseUrl }: { shot: UltimateShot; timin
     '--sa-ult-angle': `${aim.angleDeg.toFixed(1)}deg`,
     '--sa-ult-flip': aim.flip,
     '--sa-ult-travel-ms': ms(windows.flight.durationMs),
-    '--sa-ult-travel-delay': ms(windows.flight.startMs - shot.elapsedMs),
+    '--sa-ult-travel-delay': ms(windows.flight.startMs - elapsedMs),
     '--sa-ult-easing': timing.easing,
   } as CSSProperties;
-  const sheet = (phase: UltimatePhase) => <Sheet heroId={shot.heroId} phase={phase} span={windows[phase]} elapsedMs={shot.elapsedMs} baseUrl={baseUrl} />;
+  const sheet = (phase: UltimatePhase) => <Sheet heroId={shot.heroId} phase={phase} span={windows[phase]} elapsedMs={elapsedMs} baseUrl={baseUrl} />;
   return (
     <span className="sa-ult" data-ultimate={shot.heroId} style={style}>
       {sheet('charge')}
@@ -131,7 +137,7 @@ export function ultimateShotsOf(
     const a = from(bindingId);
     const b = to(view.workId);
     if (heroId === null || a === undefined || b === undefined || ultimateTimingOf(heroId) === null) continue;
-    shots.push({ key: `${bindingId}:${view.exchangeId}`, heroId, geometry: { from: a, to: b, stageWidth: stage.width, stageHeight: stage.height }, framePx, elapsedMs: view.elapsedMs });
+    shots.push({ key: `${bindingId}:${view.exchangeId}`, heroId, geometry: { from: a, to: b, stageWidth: stage.width, stageHeight: stage.height }, framePx, startMs: view.startMs, elapsedMs: view.elapsedMs });
   }
   return shots;
 }

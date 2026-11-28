@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HERO_IDS } from '../contracts/types';
 import type { ExchangeSnapshot } from './exchangePlanner';
 import { EMPTY_SNAPSHOT } from './exchangePlanner';
@@ -11,10 +11,15 @@ import { ULTIMATE_TIMING, ultimateImpactMs, ultimateTotalMs } from './ultimateTi
 
 const touched = vi.hoisted(() => [] as string[]);
 vi.mock('./ultimateAssets', async (importOriginal) => ({ ...(await importOriginal<typeof import('./ultimateAssets')>()), touchUltimate: (heroId: string) => void touched.push(heroId) }));
-beforeEach(() => void (touched.length = 0));
+beforeEach(() => {
+  touched.length = 0;
+  vi.useFakeTimers();
+  vi.setSystemTime(2_000_000);
+});
+afterEach(() => vi.useRealTimers());
 
 const geometry = { from: { x: 0.2, y: 0.5 }, to: { x: 0.6, y: 0.2 }, stageWidth: 1000, stageHeight: 500 };
-const shot = (over: Partial<UltimateShot> = {}): UltimateShot => ({ key: 'a:1', heroId: 'vell', geometry, framePx: 132, elapsedMs: 0, ...over });
+const shot = (over: Partial<UltimateShot> = {}): UltimateShot => ({ key: 'a:1', heroId: 'vell', geometry, framePx: 132, startMs: Date.now() - (over.elapsedMs ?? 0), elapsedMs: 0, ...over });
 const sheets = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('.sa-ult__sheet')];
 const prop = (element: HTMLElement | null | undefined, name: string) => element?.style.getPropertyValue(name);
 
@@ -91,6 +96,17 @@ describe('UltimateLayer', () => {
     expect(prop(container.querySelector<HTMLElement>('.sa-ult__mover')?.parentElement, '--sa-ult-travel-delay')).toBe('413ms');
   });
 
+  it('measures from the planner start time when the layer mounts, not when the snapshot was taken, and then never moves', () => {
+    const late = shot({ startMs: Date.now() - 90, elapsedMs: 40 });
+    const { container, rerender } = render(<UltimateLayer shots={[late]} baseUrl="/u/" />);
+    const delays = () => sheets(container).map((sheet) => Number.parseFloat(prop(sheet, '--sa-ult-delay') ?? ''));
+    expect(delays()).toEqual([-90, 210, 360, 860, 1210]);
+    vi.setSystemTime(Date.now() + 500);
+    rerender(<UltimateLayer shots={[{ ...late }]} baseUrl="/u/" />);
+    expect(delays()).toEqual([-90, 210, 360, 860, 1210]);
+    expect(prop(container.querySelector<HTMLElement>('.sa-ult'), '--sa-ult-travel-delay')).toBe('360ms');
+  });
+
   it('carries the real source-to-target vector, sized from the frame width, and uses the strike layer arithmetic', () => {
     const { container } = render(<UltimateLayer shots={[shot({ framePx: 140.5 })]} baseUrl="/u/" />);
     const ult = container.querySelector<HTMLElement>('.sa-ult');
@@ -132,7 +148,7 @@ describe('ultimateShotsOf', () => {
   const snapshot: ExchangeSnapshot = {
     ...EMPTY_SNAPSHOT,
     ultimates: new Map([
-      ['a', { exchangeId: 1, workId: 'w1', startMs: 0, elapsedMs: 12 }],
+      ['a', { exchangeId: 1, workId: 'w1', startMs: 1_988, elapsedMs: 12 }],
       ['b', { exchangeId: 2, workId: 'w2', startMs: 0, elapsedMs: 0 }],
       ['c', { exchangeId: 3, workId: 'w9', startMs: 0, elapsedMs: 0 }],
       ['d', { exchangeId: 4, workId: 'w1', startMs: 0, elapsedMs: 0 }],
@@ -146,7 +162,7 @@ describe('ultimateShotsOf', () => {
   it('builds a shot per playing Ultimate, and skips a hero, a target or a hero id it cannot place', () => {
     const shots = ultimateShotsOf(snapshot, (id) => heroIds.get(id) ?? null, (id) => spots.get(id), (id) => enemies.get(id), { width: 800, height: 450 }, 132);
     expect(shots.map((entry) => entry.key)).toEqual(['a:1', 'b:2']);
-    expect(shots[0]).toMatchObject({ heroId: 'vell', framePx: 132, elapsedMs: 12, geometry: { from: { x: 0.1, y: 0.2 }, to: { x: 0.9, y: 0.9 }, stageWidth: 800, stageHeight: 450 } });
+    expect(shots[0]).toMatchObject({ heroId: 'vell', framePx: 132, startMs: 1_988, elapsedMs: 12, geometry: { from: { x: 0.1, y: 0.2 }, to: { x: 0.9, y: 0.9 }, stageWidth: 800, stageHeight: 450 } });
     expect(ultimateShotsOf(EMPTY_SNAPSHOT, () => 'vell', () => ({ x: 0, y: 0 }), () => ({ x: 1, y: 1 }), { width: 1, height: 1 }, 1)).toEqual([]);
   });
 });

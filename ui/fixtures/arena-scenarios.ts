@@ -43,12 +43,22 @@ const BOT_NAMES: readonly string[] = [
 /** Bots 1..6 run three attempts, bots 7..12 run two: 18 + 12 = 30. */
 export const workingAttemptCount = (bot: number): number => (bot >= 1 && bot <= 6 ? 3 : bot >= 7 && bot <= 12 ? 2 : 0);
 
+/**
+ * How many of the perf roster's bots are working. 12 by default; `?working=N` on the preview URL (1 to 12) runs the same
+ * profile with the first N bots working and the rest settled, for measurements at a smaller field. Fixture only.
+ */
+export function perfWorkingBots(search: string | null = typeof window === 'undefined' ? null : window.location.search): number {
+  const requested = Number.parseInt(new URLSearchParams(search ?? '').get('working') ?? '', 10);
+  return Number.isInteger(requested) && requested >= 1 && requested <= ARENA_PERF_1.workingBots ? requested : ARENA_PERF_1.workingBots;
+}
+
 const MINUTE_MS = 60_000;
 
 export function perfBots(): BotSpec[] {
+  const working = perfWorkingBots();
   return BOT_NAMES.map((name, index) => {
     const n = index + 1;
-    if (n <= ARENA_PERF_1.workingBots) {
+    if (n <= working) {
       const count = workingAttemptCount(n);
       return {
         n,
@@ -64,7 +74,7 @@ export function perfBots(): BotSpec[] {
         coveredMs: 6_800_000,
       };
     }
-    if (n <= ARENA_PERF_1.workingBots + ARENA_PERF_1.settledBots) return { n, name, state: 'settled', reason: 'not-running', coveredMs: 6_800_000 };
+    if (n <= Math.max(working, ARENA_PERF_1.workingBots) + ARENA_PERF_1.settledBots) return { n, name, state: 'settled', reason: 'not-running', coveredMs: 6_800_000 };
     return { n, name, state: 'unknown', reason: 'never-observed' };
   });
 }
@@ -89,7 +99,7 @@ const RUN_MINUTES: readonly number[] = [1, 4, 20];
  */
 export function perfTasks(): PerfTask[] {
   const workingAttempts: Array<readonly [number, number]> = [];
-  for (let bot = 1; bot <= ARENA_PERF_1.workingBots; bot += 1) {
+  for (let bot = 1; bot <= perfWorkingBots(); bot += 1) {
     for (let index = 0; index < workingAttemptCount(bot); index += 1) workingAttempts.push([bot, index]);
   }
   const tasks: PerfTask[] = [];
