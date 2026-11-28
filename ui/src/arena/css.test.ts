@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { HERO_IDS } from '../contracts/types';
+import { PENDING_MAX_MS } from './useSummoning';
 
 const css = readFileSync(fileURLToPath(new URL('./arena.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -157,5 +158,14 @@ describe('arena.css', () => {
     expect(rule).toContain('background-size: 1600% 100%');
     expect(rule).toMatch(/steps\(16, jump-none\)/);
     expect(rule).toContain('opacity: 0');
+  });
+
+  it('holds the Specters back for the entrance only on the CSS clock, so they show again with no script and no re-render', () => {
+    const start = css.indexOf('.specter-arena-root .sa-arena-stage.sa-is-summon-pending .sa-token--specter {');
+    const rule = css.slice(start, css.indexOf('}', start));
+    expect(rule).toContain(`animation: sa-arena-summon-hold ${PENDING_MAX_MS}ms linear 1;`);
+    expect(rule).not.toMatch(/(^|[\s;{])opacity:/);
+    const keyframes = css.slice(css.indexOf('@keyframes sa-arena-summon-hold'), css.indexOf('@keyframes sa-arena-summon-reveal'));
+    expect(keyframes.replace(/\s+/g, ' ')).toContain('from, to { opacity: 0; }');
   });
 });
