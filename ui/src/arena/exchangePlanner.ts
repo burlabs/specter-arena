@@ -358,6 +358,8 @@ export interface EnemyView {
   exchangeId: number;
   strong: boolean;
   power: Power;
+  /** When the hit began on the planner clock. A scene that commits the hit late starts its animation this far in. */
+  impactMs: number;
   /** The hero the recoil is away from, or null for a recoil with no hero. */
   bindingId: string | null;
 }
@@ -408,7 +410,7 @@ export function snapshotOf(state: PlannerState, nowMs: number): ExchangeSnapshot
     if (exchange.kind === 'ultimate' && exchange.bindingId !== null && nowMs >= exchange.startMs && nowMs < exchange.fxEndMs) {
       ultimates.set(exchange.bindingId, { exchangeId: exchange.id, workId: exchange.workId, startMs: exchange.startMs, elapsedMs: nowMs - exchange.startMs });
     }
-    if (nowMs >= exchange.impactMs && nowMs < exchange.hitEndMs) enemies.set(exchange.workId, { exchangeId: exchange.id, strong: exchange.strong, power: exchange.power, bindingId: exchange.bindingId });
+    if (nowMs >= exchange.impactMs && nowMs < exchange.hitEndMs) enemies.set(exchange.workId, { exchangeId: exchange.id, strong: exchange.strong, power: exchange.power, impactMs: exchange.impactMs, bindingId: exchange.bindingId });
     if (exchange.kind !== 'recoil' && exchange.bindingId !== null) {
       if (nowMs >= exchange.counterStartMs && nowMs < exchange.counterEndMs) counters.set(exchange.workId, { exchangeId: exchange.id, bindingId: exchange.bindingId });
       if (nowMs >= exchange.counterImpactMs && nowMs < exchange.flinchEndMs) flinches.set(exchange.bindingId, { exchangeId: exchange.id, workId: exchange.workId });

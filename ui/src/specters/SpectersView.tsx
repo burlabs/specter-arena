@@ -164,6 +164,7 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
                     recoil={1}
                     strong={hit?.strong ?? false}
                     power={hit?.power ?? 'attack'}
+                    hitStartMs={hit?.impactMs}
                     lunge={-1}
                   />
                 </span>

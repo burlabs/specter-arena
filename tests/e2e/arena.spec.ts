@@ -512,26 +512,43 @@ test('A-24 FP-21 a bot waiting on a Crew approval flag says so in the rail and t
   await expect(page.getByRole('complementary', { name: 'Encounter inspector' })).not.toContainText('Blocked');
 });
 
+interface UltimateRecord {
+  /** When the layer was committed, and when its impact is due, on the page clock. */
+  mountedAt: number;
+  expectedAt: number;
+  removedAt: number | null;
+  /** When the impact sheet's animation really began, from the document timeline; null when it could not be read. */
+  visualAt: number | null;
+}
+interface HitRecord {
+  committedAt: number;
+  visualAt: number | null;
+}
 interface RotationWatch {
   kinds: Record<string, string[]>;
   maxUltimates: number;
   maxLayers: number;
-  ultimateStarts: number[];
-  ultimateExpectedHits: number[];
-  ultimateHits: number[];
+  ultimates: UltimateRecord[];
+  hits: HitRecord[];
   /** Gaps over 40 ms between two animation frames of the page, as [from, to]. */
   stalls: Array<[number, number]>;
-  casts: number;
-  stages: number;
 }
 
-/** Records, from every DOM change, which moves each Specter token plays and when each Ultimate layer and its minion hit appear. */
+/** Records, from every DOM change, which moves each Specter token plays, and for each Ultimate layer and each Ultimate minion hit when its animation really started. */
 async function watchRotation(page: Page) {
   await page.evaluate(() => {
-    const watch: RotationWatch = { kinds: {}, maxUltimates: 0, maxLayers: 0, ultimateStarts: [], ultimateExpectedHits: [], ultimateHits: [], stalls: [], casts: 0, stages: 0 };
+    const watch: RotationWatch = { kinds: {}, maxUltimates: 0, maxLayers: 0, ultimates: [], hits: [], stalls: [] };
     (window as unknown as { __rotation: RotationWatch }).__rotation = watch;
-    const seenLayers = new WeakSet<Element>();
+    const layerRecords = new WeakMap<Element, UltimateRecord>();
     const seenHits = new WeakSet<Element>();
+    const visualStart = (animation: Animation | undefined): number | null => {
+      const start = animation?.startTime;
+      return start === null || start === undefined ? null : Number(start) + Number(animation?.effect?.getTiming().delay ?? 0);
+    };
+    const onceStarted = (animation: Animation | undefined, read: (start: number | null) => void) => {
+      if (animation === undefined) return;
+      animation.ready.then(() => read(visualStart(animation)), () => undefined);
+    };
     const look = () => {
       const now = performance.now();
       for (const token of document.querySelectorAll('.sa-token--specter')) {
@@ -544,19 +561,39 @@ async function watchRotation(page: Page) {
       watch.maxUltimates = Math.max(watch.maxUltimates, layers.length);
       watch.maxLayers = Math.max(watch.maxLayers, document.querySelectorAll('.sa-hero.sa-is-attack, .sa-hero.sa-is-cast, .sa-hero.sa-is-ultimate').length);
       for (const layer of layers) {
-        if (seenLayers.has(layer)) continue;
-        seenLayers.add(layer);
-        watch.ultimateStarts.push(now);
+        if (layerRecords.has(layer)) continue;
         const impact = layer.querySelector<HTMLElement>('.sa-ult__sheet--impact');
-        watch.ultimateExpectedHits.push(now + Number.parseFloat(impact?.style.getPropertyValue('--sa-ult-delay') ?? '0'));
+        const record: UltimateRecord = { mountedAt: now, expectedAt: now + Number.parseFloat(impact?.style.getPropertyValue('--sa-ult-delay') ?? '0'), removedAt: null, visualAt: null };
+        layerRecords.set(layer, record);
+        watch.ultimates.push(record);
+        onceStarted(impact?.getAnimations().find((animation) => (animation as CSSAnimation).animationName === 'sa-arena-ult-frames'), (start) => {
+          record.visualAt = start;
+        });
       }
       for (const flash of document.querySelectorAll('.sa-minion-impact--ultimate')) {
         if (seenHits.has(flash)) continue;
         seenHits.add(flash);
-        watch.ultimateHits.push(now);
+        const record: HitRecord = { committedAt: now, visualAt: null };
+        watch.hits.push(record);
+        const minion = flash.closest('.sa-minion');
+        onceStarted(minion?.getAnimations().find((animation) => (animation as CSSAnimation).animationName.includes('hit')), (start) => {
+          record.visualAt = start;
+        });
       }
     };
-    new MutationObserver(look).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class', 'style'] });
+    new MutationObserver((records) => {
+      const now = performance.now();
+      for (const change of records) {
+        for (const node of change.removedNodes) {
+          if (!(node instanceof Element)) continue;
+          for (const layer of node.matches('.sa-ult') ? [node] : node.querySelectorAll('.sa-ult')) {
+            const record = layerRecords.get(layer);
+            if (record !== undefined && record.removedAt === null) record.removedAt = now;
+          }
+        }
+      }
+      look();
+    }).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class', 'style'] });
     let lastFrame = performance.now();
     const frame = (time: number) => {
       if (time - lastFrame > 40) watch.stalls.push([lastFrame, time]);
@@ -568,12 +605,15 @@ async function watchRotation(page: Page) {
 }
 const rotationOf = (page: Page) => page.evaluate(() => (window as unknown as { __rotation: RotationWatch }).__rotation);
 
-test('A-26 FP-31 at least four Specters rotate attack, cast and Ultimate, never more than two Ultimates at once, and each impact lines up with its minion hit', async ({ page }) => {
+/** The longest gap between two animation frames that overlaps [from, to], in ms: the page's own measure of how long its main thread was away. */
+const longestFrameGap = (stalls: RotationWatch['stalls'], from: number, to: number) => stalls.filter(([start, end]) => start <= to + 20 && end >= from - 20).reduce((longest, [start, end]) => Math.max(longest, end - start), 0);
+
+test('A-26 FP-31 at least four Specters rotate attack, cast and Ultimate, never more than two Ultimates at once, and each impact starts together with its minion hit', async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await openArena(page, 'arena-perf-1');
-  // E2E_CPU_THROTTLE=6 reproduces a slow runner: the main thread stalls, and the hit trails its impact by the stall.
+  // E2E_CPU_THROTTLE=6 reproduces a slow runner: the main thread stalls, frames get long, and hits can be committed late or skipped.
   const throttle = Number(process.env.E2E_CPU_THROTTLE ?? 1);
   if (throttle > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: throttle });
   await watchRotation(page);
@@ -584,26 +624,41 @@ test('A-26 FP-31 at least four Specters rotate attack, cast and Ultimate, never 
   expect(watch.maxUltimates).toBeGreaterThanOrEqual(1);
   expect(watch.maxUltimates).toBeLessThanOrEqual(2);
   expect(watch.maxLayers).toBeLessThanOrEqual(8);
-  expect(watch.ultimateStarts.length).toBeGreaterThanOrEqual(4);
-  // The sprite keeps the wall clock (its CSS animations are measured from the planner's start time), but the minion hit can only be committed when
-  // the main thread runs. So a hit may trail its impact by one frame (50 ms) plus any stall the page's own frame clock saw around that moment.
+  expect(watch.ultimates.length).toBeGreaterThanOrEqual(4);
+
+  // The sprite and the minion hit both start their CSS animations from the planner's start time, so their on-screen starts must agree to within
+  // one frame of the page. A hit that React commits late is started that far in; a hit that React commits after the whole 320 ms hit window (a long
+  // stall) is skipped, as for every exchange kind, and a stall of that length shows in the page's own frame gaps.
   const offsets: number[] = [];
-  const unexplained: string[] = [];
   const excess: number[] = [];
-  for (const expected of watch.ultimateExpectedHits.slice(0, watch.ultimateHits.length)) {
-    const hit = watch.ultimateHits.reduce((best, candidate) => (Math.abs(candidate - expected) < Math.abs(best - expected) ? candidate : best));
-    const offset = hit - expected;
-    const stall = watch.stalls.filter(([from, to]) => from <= hit + 20 && to >= expected - 20).reduce((longest, [from, to]) => Math.max(longest, to - from), 0);
+  const unexplained: string[] = [];
+  let skipped = 0;
+  let cancelled = 0;
+  for (const ultimate of watch.ultimates) {
+    const reached = ultimate.removedAt === null || ultimate.removedAt >= ultimate.expectedAt - 20;
+    if (!reached) {
+      cancelled += 1;
+      continue;
+    }
+    const nearest = ultimate.visualAt === null ? undefined : watch.hits.filter((hit) => hit.visualAt !== null).reduce<HitRecord | undefined>((best, hit) => (best === undefined || Math.abs((hit.visualAt ?? 0) - ultimate.visualAt!) < Math.abs((best.visualAt ?? 0) - ultimate.visualAt!) ? hit : best), undefined);
+    if (ultimate.visualAt === null) continue;
+    if (nearest === undefined || Math.abs((nearest.visualAt ?? 0) - ultimate.visualAt) > 250) {
+      if (longestFrameGap(watch.stalls, ultimate.expectedAt, ultimate.expectedAt + 350) >= 150) skipped += 1;
+      else unexplained.push(`impact due at ${ultimate.expectedAt.toFixed(0)} ms has no minion hit and the page saw no long stall`);
+      continue;
+    }
+    const offset = (nearest.visualAt ?? 0) - ultimate.visualAt;
+    const gap = longestFrameGap(watch.stalls, Math.min(nearest.visualAt ?? 0, ultimate.visualAt), Math.max(nearest.visualAt ?? 0, ultimate.visualAt));
     offsets.push(Math.round(offset));
-    excess.push(Math.abs(offset) - stall);
-    if (Math.abs(offset) > 50 + stall) unexplained.push(`impact at ${expected.toFixed(0)} ms, hit ${offset.toFixed(0)} ms away, longest frame gap around it ${stall.toFixed(0)} ms`);
+    excess.push(Math.abs(offset) - gap);
+    if (Math.abs(offset) > Math.max(50, gap + 20)) unexplained.push(`impact animation at ${ultimate.visualAt.toFixed(0)} ms, hit animation ${offset.toFixed(0)} ms away, longest frame gap around them ${gap.toFixed(0)} ms`);
   }
   const medianExcess = [...excess].sort((a, b) => a - b)[Math.floor(excess.length / 2)] ?? 0;
-  test.info().annotations.push({ type: 'impact-to-hit offsets (ms)', description: `${watch.ultimateStarts.length} Ultimates, ${watch.stalls.length} frame gaps over 40 ms: ${offsets.join(', ')}` });
-  console.log(`A-26 ${watch.ultimateStarts.length} Ultimates, impact-to-hit offsets in ms: ${offsets.join(', ')}; frame gaps over 40 ms: ${watch.stalls.length}; Specters with all three moves: ${complete.length}; max simultaneous Ultimates ${watch.maxUltimates}, layers ${watch.maxLayers}`);
-  expect(unexplained, 'every impact lines up with its minion hit within one frame, or within the stall the page itself saw').toEqual([]);
-  expect(medianExcess, 'the median impact-to-hit offset beyond the stalls around it: a steady bias would show here').toBeLessThanOrEqual(25);
-  expect(watch.ultimateHits.length).toBeGreaterThanOrEqual(watch.ultimateStarts.length - 2);
+  test.info().annotations.push({ type: 'impact-to-hit animation start offsets (ms)', description: `${watch.ultimates.length} Ultimates (${cancelled} cancelled, ${skipped} hits skipped by a stall), ${watch.stalls.length} frame gaps over 40 ms: ${offsets.join(', ')}` });
+  console.log(`A-26 ${watch.ultimates.length} Ultimates (${cancelled} cancelled before impact, ${skipped} hits skipped by a stall); impact-to-hit animation start offsets in ms: ${offsets.join(', ')}; frame gaps over 40 ms: ${watch.stalls.length}; Specters with all three moves: ${complete.length}; max simultaneous Ultimates ${watch.maxUltimates}, layers ${watch.maxLayers}`);
+  expect(unexplained, 'every impact starts together with its minion hit, within one frame of the page').toEqual([]);
+  expect(offsets.length, 'impacts whose sprite and hit animations could both be read').toBeGreaterThanOrEqual(8);
+  expect(medianExcess, 'the median start offset beyond the frame gaps around it: a steady bias would show here').toBeLessThanOrEqual(25);
   expect(errors).toEqual([]);
   expect(await writes(page)).toEqual([]);
   expect((await arena(page).textContent()) ?? '').not.toMatch(/\bHP\b|damage|health|\d\s?%/i);
@@ -619,7 +674,7 @@ test('A-27 FP-31 with an Ultimate sheet missing for every hero the Arena plays t
   await page.waitForTimeout(50_000);
   const watch = await rotationOf(page);
   expect(watch.maxUltimates).toBe(0);
-  expect(watch.ultimateStarts).toEqual([]);
+  expect(watch.ultimates).toEqual([]);
   expect(Object.values(watch.kinds).filter((kinds) => kinds.includes('cast')).length).toBeGreaterThanOrEqual(4);
   expect(Object.values(watch.kinds).some((kinds) => kinds.includes('ultimate'))).toBe(false);
   expect(errors).toEqual([]);

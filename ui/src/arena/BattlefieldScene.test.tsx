@@ -449,7 +449,7 @@ describe('exchanges and the paused collector', () => {
   const attacking = (kind: 'attack' | 'cast', recoilFrom: string | null = atlas.bindingId): ExchangeSnapshot => ({
     heroes: new Map([[atlas.bindingId, { exchangeId: 7, kind, workId: model.enemies[0]!.workId }]]),
     ultimates: new Map(),
-    enemies: new Map([[model.enemies[0]!.workId, { exchangeId: 7, strong: kind === 'cast', power: kind, bindingId: recoilFrom }]]),
+    enemies: new Map([[model.enemies[0]!.workId, { exchangeId: 7, strong: kind === 'cast', power: kind, impactMs: Date.now(), bindingId: recoilFrom }]]),
     counters: new Map(),
     flinches: new Map(),
     layers: 1,
@@ -486,7 +486,7 @@ describe('exchanges and the paused collector', () => {
       ...attacking('attack'),
       heroes: new Map([[atlas.bindingId, { exchangeId: 8, kind: 'ultimate', workId: work }]]),
       ultimates: new Map([[atlas.bindingId, { exchangeId: 8, workId: work, startMs: 0, elapsedMs: 0 }]]),
-      enemies: new Map([[work, { exchangeId: 8, strong: true, power: 'ultimate', bindingId: atlas.bindingId }]]),
+      enemies: new Map([[work, { exchangeId: 8, strong: true, power: 'ultimate', impactMs: Date.now(), bindingId: atlas.bindingId }]]),
     };
     rerender(<BattlefieldScene {...props} exchanges={ultimate} />);
     await waitFor(() => expect(container.querySelector('.sa-hero.sa-is-ultimate')).not.toBeNull());
@@ -500,6 +500,7 @@ describe('exchanges and the paused collector', () => {
     expect(Number.parseFloat((stage.querySelector('.sa-ult') as HTMLElement).style.getPropertyValue('--sa-ult-w'))).toBeCloseTo(3 * heroSizePx(Number.parseFloat(stage.style.width), Number.parseFloat(stage.style.height)), 1);
     const hit = container.querySelector<HTMLElement>('.sa-minion.sa-is-hit');
     expect(hit?.style.getPropertyValue('--sa-recoil-mag')).toBe('2.6');
+    expect(hit?.style.getPropertyValue('--sa-hit-late')).toMatch(/^-?\d+ms$/);
     expect(hit?.querySelector('.sa-minion-impact--ultimate')).not.toBeNull();
     rerender(<BattlefieldScene {...props} exchanges={EMPTY_SNAPSHOT} />);
     expect(container.querySelectorAll('.sa-ult')).toHaveLength(0);
