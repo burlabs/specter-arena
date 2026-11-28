@@ -68,6 +68,37 @@ describe('createSummoningStrip', () => {
     expect(strip.getState().status).toBe('ready');
   });
 
+  it('stays loading, without throwing, when the decode never settles, and one more load does not ask again', () => {
+    const { strip, images } = harness();
+    strip.load();
+    strip.load();
+    expect(strip.getState()).toEqual({ status: 'loading', url: null });
+    expect(images).toHaveLength(1);
+  });
+
+  it('reports a failure when the decode throws at once, as well as when it rejects later', async () => {
+    const images: { src: string; decode: () => Promise<void> }[] = [];
+    const strip = createSummoningStrip({
+      baseUrl: '/b/',
+      makeImage: () => {
+        const image = {
+          src: '',
+          decode: (): Promise<void> => {
+            throw new Error('decode threw');
+          },
+        };
+        images.push(image);
+        return image;
+      },
+    });
+    strip.load();
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(strip.getState()).toEqual({ status: 'failed', url: null });
+  });
+
   it('notifies subscribers on each change and not after they unsubscribe', async () => {
     const { strip, finish } = harness();
     let calls = 0;

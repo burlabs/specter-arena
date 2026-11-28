@@ -106,10 +106,12 @@ describe('useSummoning', () => {
   it('gives the entrance up when the strip is still decoding after the wait, and does not replay when it arrives', () => {
     strip.state = { status: 'loading', url: null };
     const { result, rerender } = start({ ids: IDS, ready: true, allowed: true });
+    expect(result.current.pending).toBe(true);
     vi.setSystemTime(NOW + PENDING_MAX_MS);
     rerender({ ids: IDS, ready: true, allowed: true });
     expect(result.current.pending).toBe(false);
     expect(result.current.slots.size).toBe(0);
+    expect(result.current.stripUrl).toBeNull();
     strip.state = { status: 'ready', url: '/strip.png' };
     rerender({ ids: IDS, ready: true, allowed: true });
     expect(result.current.slots.size).toBe(0);

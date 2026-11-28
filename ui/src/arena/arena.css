@@ -3714,8 +3714,9 @@
     sa-arena-summon-window 1280ms linear var(--sa-summon-delay, 0ms) 1 forwards;
 }
 
+/* The hold ends on the CSS clock and leaves no fill: after 1500ms (PENDING_MAX_MS) each Specter returns to its own opacity whatever the strip or the page is doing. */
 .specter-arena-root .sa-arena-stage.sa-is-summon-pending .sa-token--specter {
-  opacity: 0;
+  animation: sa-arena-summon-hold 1500ms linear 1;
 }
 
 .specter-arena-root .sa-hero.sa-is-summoning.sa-is-animated .sa-hero__img,
@@ -3740,6 +3741,13 @@
     opacity: 1;
   }
   100% {
+    opacity: 0;
+  }
+}
+
+@keyframes sa-arena-summon-hold {
+  from,
+  to {
     opacity: 0;
   }
 }

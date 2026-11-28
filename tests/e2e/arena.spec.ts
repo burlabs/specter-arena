@@ -1109,3 +1109,29 @@ test('A-35 FP-32 a paused collector shows every Specter at once, and the user pa
   await page.waitForTimeout(1500);
   expect(await summonCount(page)).toBe(0);
 });
+
+/** The tokens' opacity as drawn now: Playwright's own visibility check treats opacity 0 as visible. A token with unknown coverage rests at 0.85. */
+const tokenOpacities = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.sa-token--specter')].map((token) => Number(getComputedStyle(token).opacity)));
+const RESTING_OPACITY = 0.85;
+
+for (const [name, handler] of [
+  ['blocked', (route: import('@playwright/test').Route) => route.abort('failed')],
+  ['stalled', () => new Promise<void>(() => undefined)],
+] as const) {
+  test(`A-36 FP-32 a ${name} strip never hides a Specter: every token is drawn at its resting opacity within 2 s and no effect plays`, async ({ page }) => {
+    test.setTimeout(30_000);
+    await page.route(STRIP, handler);
+    await page.goto('./?scenario=arena');
+    await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+    const mapShownAt = Date.now();
+    const sawHidden = await page.evaluate(() => [...document.querySelectorAll('.sa-token--specter')].some((token) => getComputedStyle(token).opacity === '0'));
+    await expect.poll(async () => (await tokenOpacities(page)).every((opacity) => opacity >= RESTING_OPACITY), { timeout: 2000, intervals: [50] }).toBe(true);
+    const tokens = await tokenOpacities(page);
+    console.log(`A-36 ${name}: ${tokens.length} tokens, hidden at first look: ${sawHidden}, all at their resting opacity ${Date.now() - mapShownAt} ms after the map was shown`);
+    expect(tokens.length).toBeGreaterThan(0);
+    await page.waitForTimeout(800);
+    expect((await tokenOpacities(page)).every((opacity) => opacity >= RESTING_OPACITY)).toBe(true);
+    expect(await summonCount(page)).toBe(0);
+    expect(await writes(page)).toEqual([]);
+  });
+}
