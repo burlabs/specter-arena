@@ -142,6 +142,14 @@ describe('arena.css', () => {
     expect(css.slice(css.indexOf('.sa-ult-layer'), css.lastIndexOf('@media (prefers-reduced-motion: reduce)'))).not.toMatch(/content:|font-/);
   });
 
+  it('steps the sheet canvas through its frames inside a one-frame window that clips the rest', () => {
+    expect(selectors).toContain('.specter-arena-root .sa-ult__sheet > canvas');
+    expect(css).toMatch(/\.sa-ult__sheet \{[^}]*overflow: hidden;[^}]*animation: sa-arena-ult-window /);
+    expect(css).toMatch(/\.sa-ult__sheet > canvas \{[^}]*width: calc\(var\(--sa-ult-n\) \* 100%\);[^}]*animation: sa-arena-ult-frames /);
+    expect(css).toMatch(/@keyframes sa-arena-ult-frames \{\s*from \{\s*translate: 0 0;\s*\}\s*to \{\s*translate: calc\(\(var\(--sa-ult-n\) - 1\) \/ var\(--sa-ult-n\) \* -100%\) 0;/);
+    expect(css).not.toContain('--sa-ult-url');
+  });
+
   it('stacks the Ultimate layer above the strike layer and a playing Ultimate hero above its neighbours', () => {
     expect(css).toMatch(/\.sa-strike-layer \{[^}]*z-index: 4/);
     expect(css).toMatch(/\.sa-ult-layer \{[^}]*z-index: 5/);

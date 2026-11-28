@@ -436,6 +436,8 @@ test.describe('the showcase', () => {
             const tick = () => {
               const box = document.querySelector('.sa-showcase__stage')!.getBoundingClientRect();
               for (const el of document.querySelectorAll('.sa-showcase__stage *')) {
+                // A sheet's canvas holds every frame side by side; the sheet clips it to the one frame on show.
+                if (el.parentElement?.classList.contains('sa-ult__sheet')) continue;
                 const r = el.getBoundingClientRect();
                 if (r.width === 0 || r.height === 0) continue;
                 // A sheet's box is three sprites wide and mostly transparent margin; the kit guarantees no painted pixel touches a frame edge, and the stage clips the margin.

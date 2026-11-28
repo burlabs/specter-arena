@@ -1,11 +1,16 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { MAX_HELD_HEROES, MAX_LOADING_HEROES, RETRY_AFTER_MS, TOUCH_GRACE_MS, ULTIMATE_BASE_URL, createUltimateAssets, touchUltimate, ultimateStatusOf, useUltimateAssets, warmUltimate } from './ultimateAssets';
-import type { SheetImage } from './ultimateAssets';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_HELD_HEROES, MAX_LOADING_HEROES, RETRY_AFTER_MS, TOUCH_GRACE_MS, ULTIMATE_BASE_URL, createUltimateAssets, fetchSheet, touchUltimate, ultimateBitmapOf, ultimateStatusOf, useUltimateAssets, warmUltimate } from './ultimateAssets';
+import type { SheetSource } from './ultimateAssets';
 
-interface FakeImage extends SheetImage {
+interface FakeImage extends SheetSource {
+  src: string;
+  disposed: boolean;
   settle: (outcome: 'ok' | 'fail') => void;
 }
+
+/** Every hero with an Ultimate, more than the loader holds at once. */
+const NINE = ['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'bur', 'lume', 'moss'];
 
 function harness() {
   const images: FakeImage[] = [];
@@ -13,7 +18,7 @@ function harness() {
   const assets = createUltimateAssets({
     baseUrl: '/ultimates/',
     now: () => clock,
-    makeImage: () => {
+    makeSheet: (url) => {
       let resolve: () => void = () => {};
       let reject: (error: Error) => void = () => {};
       const pending = new Promise<void>((ok, fail) => {
@@ -21,7 +26,16 @@ function harness() {
         reject = fail;
       });
       pending.catch(() => {});
-      const image: FakeImage = { src: '', decode: () => pending, settle: (outcome) => (outcome === 'ok' ? resolve() : reject(new Error('decode failed'))) };
+      const image: FakeImage = {
+        src: url,
+        loaded: pending,
+        disposed: false,
+        bitmap: async () => ({ width: 1, height: 1, close: () => {} }) as ImageBitmap,
+        dispose: () => {
+          image.disposed = true;
+        },
+        settle: (outcome) => (outcome === 'ok' ? resolve() : reject(new Error('decode failed'))),
+      };
       images.push(image);
       return image;
     },
@@ -105,69 +119,79 @@ describe('createUltimateAssets', () => {
     expect(assets.statusOf('vell')).toBe('ready');
   });
 
-  it('holds at most four heroes and drops the least recently used one that is not playing', async () => {
-    const { assets, requestedFor, finish, advance } = harness();
-    expect(MAX_HELD_HEROES).toBe(4);
-    for (const heroId of ['vell', 'stitch', 'reeve', 'rattle']) {
+  const fill = async ({ assets, finish, advance }: ReturnType<typeof harness>) => {
+    for (const heroId of NINE.slice(0, MAX_HELD_HEROES)) {
       assets.warm(heroId);
       await finish(heroId);
       advance(10);
     }
+  };
+
+  it('holds at most eight heroes and drops the least recently used one that is not playing', async () => {
+    const harnessed = harness();
+    const { assets, requestedFor, finish, advance } = harnessed;
+    expect(MAX_HELD_HEROES).toBe(8);
+    await fill(harnessed);
     assets.warm('vell');
     advance(10);
-    assets.warm('ember');
+    assets.warm('moss');
     expect(assets.statusOf('stitch')).toBe('idle');
     expect(assets.statusOf('vell')).toBe('ready');
-    expect(assets.statusOf('ember')).toBe('loading');
-    expect(requestedFor('ember')).toHaveLength(5);
-    await finish('ember');
-    expect([...assets.getState().ready].sort()).toEqual(['ember', 'rattle', 'reeve', 'vell']);
+    expect(assets.statusOf('moss')).toBe('loading');
+    expect(requestedFor('moss')).toHaveLength(5);
+    await finish('moss');
+    expect([...assets.getState().ready].sort()).toEqual(['bur', 'ember', 'lume', 'moss', 'rattle', 'reeve', 'shard', 'vell']);
   });
 
-  it('drops its references to an evicted hero without touching their source, so the browser keeps its cached copy', async () => {
-    const { assets, requestedFor, finish, advance } = harness();
-    for (const heroId of ['vell', 'stitch', 'reeve', 'rattle']) {
-      assets.warm(heroId);
-      await finish(heroId);
-      advance(10);
-    }
-    const stitch = requestedFor('stitch');
+  it('lets go of every file of an evicted hero and of a hero whose load failed', async () => {
+    const harnessed = harness();
+    const { assets, requestedFor, finish, advance } = harnessed;
+    await fill(harnessed);
     assets.warm('vell');
     advance(10);
-    assets.warm('ember');
-    expect(assets.statusOf('stitch')).toBe('idle');
-    expect(stitch.map((image) => image.src)).toEqual(['charge', 'launch', 'flight', 'impact', 'dissipate'].map((phase) => `/ultimates/stitch-${phase}.webp`));
+    assets.warm('moss');
+    expect(requestedFor('stitch').every((image) => image.disposed)).toBe(true);
+    expect(requestedFor('vell').some((image) => image.disposed)).toBe(false);
+    advance(TOUCH_GRACE_MS + 1);
+    assets.warm('tide');
+    requestedFor('tide')[3]?.settle('fail');
+    await finish('tide');
+    expect(assets.statusOf('tide')).toBe('failed');
+    expect(requestedFor('tide').every((image) => image.disposed)).toBe(true);
   });
 
   it('never drops a hero that is playing, and waits when every held hero is playing', async () => {
-    const { assets, requestedFor, finish, advance } = harness();
-    for (const heroId of ['vell', 'stitch', 'reeve', 'rattle']) {
-      assets.warm(heroId);
-      await finish(heroId);
-      advance(10);
-    }
-    for (const heroId of ['vell', 'stitch', 'reeve', 'rattle']) assets.touch(heroId);
-    assets.warm('ember');
-    expect(requestedFor('ember')).toHaveLength(0);
-    expect(assets.statusOf('ember')).toBe('idle');
+    const harnessed = harness();
+    const { assets, requestedFor, advance } = harnessed;
+    await fill(harnessed);
+    for (const heroId of NINE.slice(0, MAX_HELD_HEROES)) assets.touch(heroId);
+    assets.warm('moss');
+    expect(requestedFor('moss')).toHaveLength(0);
+    expect(assets.statusOf('moss')).toBe('idle');
     advance(TOUCH_GRACE_MS + 1);
-    assets.warm('ember');
-    expect(requestedFor('ember')).toHaveLength(5);
+    assets.warm('moss');
+    expect(requestedFor('moss')).toHaveLength(5);
     expect(assets.statusOf('vell')).toBe('idle');
   });
 
   it('protects only the touched hero from eviction', async () => {
-    const { assets, finish, advance } = harness();
-    for (const heroId of ['vell', 'stitch', 'reeve', 'rattle']) {
-      assets.warm(heroId);
-      await finish(heroId);
-      advance(10);
-    }
+    const harnessed = harness();
+    const { assets } = harnessed;
+    await fill(harnessed);
     assets.touch('vell');
     assets.touch('unknown');
-    assets.warm('ember');
+    assets.warm('moss');
     expect(assets.statusOf('vell')).toBe('ready');
     expect(assets.statusOf('stitch')).toBe('idle');
+  });
+
+  it('decodes a sheet of a ready hero on request, and of no other hero', async () => {
+    const { assets, finish } = harness();
+    expect(assets.bitmapOf('vell', 'flight')).toBeNull();
+    assets.warm('vell');
+    expect(assets.bitmapOf('vell', 'flight')).toBeNull();
+    await finish('vell');
+    await expect(assets.bitmapOf('vell', 'flight')).resolves.toMatchObject({ width: 1 });
   });
 
   it('notifies once per status change and keeps the state object between changes', async () => {
@@ -191,6 +215,61 @@ describe('createUltimateAssets', () => {
   });
 });
 
+describe('fetchSheet', () => {
+  const close = vi.fn();
+  const decode = vi.fn(async () => ({ width: 6144, height: 384, close }) as unknown as ImageBitmap);
+  const serve = (response: Partial<Response> | Error) => {
+    vi.stubGlobal('createImageBitmap', decode);
+    vi.stubGlobal('fetch', vi.fn(async () => (response instanceof Error ? Promise.reject(response) : response)));
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    close.mockClear();
+    decode.mockClear();
+  });
+
+  it('fetches the file once, checks that it decodes and closes that check, then decodes a fresh copy on each request', async () => {
+    const file = new Blob(['webp']);
+    serve({ ok: true, blob: async () => file });
+    const sheet = fetchSheet('/ultimates/vell-flight.webp');
+    await sheet.loaded;
+    expect(fetch).toHaveBeenCalledWith('/ultimates/vell-flight.webp', { signal: expect.any(AbortSignal) });
+    expect(decode).toHaveBeenCalledWith(file);
+    expect(close).toHaveBeenCalledTimes(1);
+    await sheet.bitmap();
+    await sheet.bitmap();
+    expect(decode).toHaveBeenCalledTimes(3);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    sheet.dispose();
+    await expect(sheet.bitmap()).rejects.toThrow('sheet not loaded');
+  });
+
+  it('rejects for a missing file, a network error or a file that does not decode, and has nothing to decode then', async () => {
+    serve({ ok: false, status: 404 });
+    const missing = fetchSheet('/ultimates/vell-flight.webp');
+    await expect(missing.loaded).rejects.toThrow('sheet 404');
+    await expect(missing.bitmap()).rejects.toThrow('sheet not loaded');
+    serve(new Error('offline'));
+    await expect(fetchSheet('/ultimates/vell-flight.webp').loaded).rejects.toThrow('offline');
+    serve({ ok: true, blob: async () => new Blob(['x']) });
+    decode.mockRejectedValueOnce(new Error('bad image'));
+    await expect(fetchSheet('/ultimates/vell-flight.webp').loaded).rejects.toThrow('bad image');
+  });
+
+  it('aborts a load in flight when it is disposed', async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal('createImageBitmap', decode);
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      signal = init.signal ?? undefined;
+      return new Promise<Response>(() => {});
+    }));
+    const sheet = fetchSheet('/ultimates/vell-flight.webp');
+    await Promise.resolve();
+    sheet.dispose();
+    expect(signal?.aborted).toBe(true);
+  });
+});
+
 describe('the shared loader', () => {
   it('serves the sheets from ui/ultimates beside the bundle and treats a missing decoder as a failure', async () => {
     expect(ULTIMATE_BASE_URL).toMatch(/\/ultimates\/$/);
@@ -199,6 +278,7 @@ describe('the shared loader', () => {
     expect(initial.ready.size).toBe(0);
     expect(ultimateStatusOf('vell')).toBe('idle');
     touchUltimate('vell');
+    expect(ultimateBitmapOf('vell', 'charge')).toBeNull();
     act(() => warmUltimate('vell'));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));

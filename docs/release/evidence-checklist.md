@@ -220,7 +220,7 @@ FP-31 (PR-A #231, PR-B #232) adds a third combat move to all 11 Specters: an Ult
 | Host serves and paints a sheet | Proved in a throwaway Crew 0.13.1 home (PR-A #231): `200`, `image/webp`, `Content-Length` 283,666, body sha256 equal to the repo file; the sheet decodes at 6144 x 384 and paints inside the app page |
 | Sheets shipped | 55 WebP quality 90 re-encodes of the supplied PNGs, 12,505,854 bytes in all (the PNGs were 30,708,960). Every pixel size equals frames x 512 by 384. Both sha256 values are in `docs/provenance.md` and `ui/ultimates/manifest.json` |
 | Release tarball | 10,762,345 bytes before, 23,178,127 bytes after (main `519a2e17` and PR-A's first commit, each packaged by its own script) |
-| Sheets requested | Never at page load. A hero's five sheets are requested when its Ultimate is due within 6 s, two heroes at a time, four heroes held |
+| Sheets requested | Never at page load. A hero's five sheets are requested when its Ultimate is due within 6 s, two heroes at a time, eight heroes held as encoded files (FP-31 PR-C; four decoded heroes before) |
 | Long frames | None over 100 ms in any run; 0 over 50 ms with one or six working Specters, 3 over 50 ms (worst 83 ms) with twelve |
 | JS heap | 10 to 14 MB used in every run; the sheets are not in the JavaScript heap |
 
@@ -233,6 +233,27 @@ Renderer process memory (resident size read with `proc_pidinfo`, JS heap after a
 | 12 working bots (`arena-perf-1`), 90 s, 6 heroes cycled through the 4-hero cache, 31 loads | 291.2 MB | 609.7 MB (+319) | 732.5 MB (+441) | 1,654.6 MB (+1,363) |
 
 **The budget was met in the 6-bot run (+225 MB with two Ultimates, three heroes loaded) and missed in the 12-bot run (+319 MB at two Ultimates with three heroes loaded, +441 MB with four).** The two runs differ in how many Specters work at once, so "up to three heroes" is not a safe limit. Every hero costs about 65 to 100 MB while loaded (34.6 MB decoded, more once painted). Past four distinct heroes the 4-hero cache evicts and reloads, and the browser keeps the earlier decoded copies instead of freeing them: in a separate test that cycled six heroes through a four-hero cache, memory grew by 278 MB when the dropped images were left alone and by 557 MB when they were collected at once. Hiding the Ultimate layer with CSS (sheets still loaded) did not change the growth, so painting is not the cause; the loads are. Whether the browser gives that memory back under pressure was not measured. Options, none applied: hold more heroes (6 instead of 4, no reloads for six Specters, about 600 MB), hold fewer (3), or ship the sheets at half size (256 x 192, a quarter of the decoded memory, resamples the approved art). Raw files: `/Users/ericjeffers/.kiro/crew/workspace/specter-program/release-evidence/fp31/pr-b/measurements-*.json`.
+
+**FP-31 PR-C fixed the miss.** The loader held each sheet as an `Image`; Chromium keeps the decoded pixels of every `Image` it decodes in its raster image cache, with a new copy each time an evicted hero is loaded again, and gives none back without memory pressure (a memory-infra dump after 120 s with twelve working bots: 492 MB in `cc/image_memory`, 1,002 entries, several full-size copies of the same sheet). Dropping, clearing `src`, a blob URL or a cache-busting query did not free them. Now the loader keeps only the encoded files (about 1.1 MB a hero, eight heroes held), and each sheet of a playing Ultimate is decoded into an `ImageBitmap` drawn by a `bitmaprenderer` canvas that is emptied when the sheet's window ends; a sheet is decoded when the phase before it starts, so an Ultimate holds two decoded sheets at a time. In a test that played eleven heroes in turn through a four-hero cache, the old loader grew without stopping and the new one stayed within 20 to 90 MB. Same harness, same machine, 300 s, resident size read with `proc_pidinfo` after a forced collection, growth from the sample at 2.5 s:
+
+| 12 working bots (`arena-perf-1`), 6 heroes | Peak | At 300 s |
+|---|---:|---:|
+| Before (main `1e41f9a0`) | +1,551 MB | +1,551 MB |
+| After | +400 MB | +338 MB |
+| After, second run of 600 s | +366 MB | +322 MB (+366 MB at 600 s) |
+| After, rebased on FP-32 PR 3 (`c3833c6`) | +338 MB | +338 MB |
+| Same build with every sheet blocked (no Ultimate; the Cast plays) | +308 MB | +308 MB |
+| The same, rebased on `c3833c6` | +248 MB | +248 MB |
+| Before FP-31 (`519a2e17`, no Ultimates exist) | +251 MB | +250 MB |
+
+| 6 working bots (`arena-perf-1&working=6`), 3 heroes | Peak | At 300 s |
+|---|---:|---:|
+| Before | +276 MB | +276 MB |
+| After | +172 MB | +172 MB |
+| After, rebased on `c3833c6` | +150 MB | +148 MB |
+| Same build with every sheet blocked | +133 MB | +131 MB |
+
+**Master Session 2026-11-29: budget = Ultimates' share; met.** Read against the plan's +300 MB: the Arena grows about 250 to 310 MB in the first minutes with twelve working bots whether or not Ultimates exist, so the total is over 300 MB (peak +338 to +400, +322 to +338 at 300 s) while the part the Ultimates add is about 30 to 115 MB. Between 300 s and 600 s the 600 s run moved between +314 and +366 MB with no upward trend beyond that band. This is headless Chromium on the FIXTURE preview, not Crew's webview; the page's `connect-src 'self'` (recorded in PR-A's A1 proof) admits the same-origin `fetch` the loader now uses, but no Ultimate has been played in a running Crew with this loader.
 
 Rotation, 62 s on `arena-perf-1`: seven Specters played all three moves (attack, cast and Ultimate), never more than two Ultimates at once, never more than eight hero layers, and every Ultimate impact lined up with its minion hit (`A-26`).
 

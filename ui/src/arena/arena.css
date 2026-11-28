@@ -3571,21 +3571,23 @@
   top: calc(var(--sa-ult-w) * 0.75 * var(--sa-ult-ay) * -1);
   width: var(--sa-ult-w);
   height: calc(var(--sa-ult-w) * 0.75);
-  background-image: var(--sa-ult-url);
-  background-repeat: no-repeat;
-  background-size: calc(var(--sa-ult-n) * 100%) 100%;
-  background-position-x: 0%;
+  overflow: hidden;
   opacity: 0;
   pointer-events: none;
-  animation:
-    sa-arena-ult-frames var(--sa-ult-frame-ms) steps(var(--sa-ult-n), jump-none) var(--sa-ult-delay) var(--sa-ult-loops) both,
-    sa-arena-ult-window var(--sa-ult-dur) linear var(--sa-ult-delay) 1 forwards;
+  animation: sa-arena-ult-window var(--sa-ult-dur) linear var(--sa-ult-delay) 1 forwards;
+}
+
+/* The sheet is a canvas n frames wide inside a one-frame window; the frames are picked by sliding it in n steps. */
+.specter-arena-root .sa-ult__sheet > canvas {
+  display: block;
+  width: calc(var(--sa-ult-n) * 100%);
+  max-width: none;
+  height: 100%;
+  animation: sa-arena-ult-frames var(--sa-ult-frame-ms) steps(var(--sa-ult-n), jump-none) var(--sa-ult-delay) var(--sa-ult-loops) both;
 }
 
 .specter-arena-root .sa-ult__sheet--flight {
-  animation:
-    sa-arena-ult-frames var(--sa-ult-frame-ms) steps(var(--sa-ult-n), jump-none) var(--sa-ult-delay) var(--sa-ult-loops) both,
-    sa-arena-ult-window-fade var(--sa-ult-dur) linear var(--sa-ult-delay) 1 forwards;
+  animation: sa-arena-ult-window-fade var(--sa-ult-dur) linear var(--sa-ult-delay) 1 forwards;
 }
 
 .specter-arena-root .sa-token--specter:has(.sa-hero.sa-is-ultimate) {
@@ -3621,10 +3623,10 @@
 
 @keyframes sa-arena-ult-frames {
   from {
-    background-position-x: 0%;
+    translate: 0 0;
   }
   to {
-    background-position-x: 100%;
+    translate: calc((var(--sa-ult-n) - 1) / var(--sa-ult-n) * -100%) 0;
   }
 }
 

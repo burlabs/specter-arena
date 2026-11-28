@@ -20,7 +20,11 @@ vi.mock('../arena/ultimateAssets', async (importOriginal) => {
     actual.createUltimateAssets({
       baseUrl: '/ultimates/',
       now: () => Date.now(),
-      makeImage: () => ({ src: '', decode: () => (decoder.mode === 'ok' ? Promise.resolve() : decoder.mode === 'fail' ? Promise.reject(new Error('no sheet')) : new Promise<void>(() => {})) }),
+      makeSheet: () => {
+        const loaded = decoder.mode === 'ok' ? Promise.resolve() : decoder.mode === 'fail' ? Promise.reject(new Error('no sheet')) : new Promise<void>(() => {});
+        loaded.catch(() => {});
+        return { loaded, bitmap: () => new Promise<ImageBitmap>(() => {}), dispose: () => {} };
+      },
     });
   let instance = make();
   decoder.fresh = () => {
@@ -30,6 +34,7 @@ vi.mock('../arena/ultimateAssets', async (importOriginal) => {
     ...actual,
     warmUltimate: (heroId: string) => instance.warm(heroId),
     touchUltimate: (heroId: string) => instance.touch(heroId),
+    ultimateBitmapOf: (heroId: string, phase: Parameters<typeof instance.bitmapOf>[1]) => instance.bitmapOf(heroId, phase),
     ultimateStatusOf: (heroId: string) => instance.statusOf(heroId),
     useUltimateAssets: () => useSyncExternalStore(instance.subscribe, instance.getState),
   };

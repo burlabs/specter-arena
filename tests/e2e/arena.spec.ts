@@ -566,7 +566,7 @@ async function watchRotation(page: Page) {
         const record: UltimateRecord = { mountedAt: now, expectedAt: now + Number.parseFloat(impact?.style.getPropertyValue('--sa-ult-delay') ?? '0'), removedAt: null, visualAt: null };
         layerRecords.set(layer, record);
         watch.ultimates.push(record);
-        onceStarted(impact?.getAnimations().find((animation) => (animation as CSSAnimation).animationName === 'sa-arena-ult-frames'), (start) => {
+        onceStarted(impact?.getAnimations().find((animation) => (animation as CSSAnimation).animationName === 'sa-arena-ult-window'), (start) => {
           record.visualAt = start;
         });
       }
