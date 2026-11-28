@@ -3595,10 +3595,10 @@
 }
 
 .specter-arena-root .sa-minion-impact.sa-minion-impact--ultimate i.sa-minion-impact__flash {
-  width: 84px;
-  height: 84px;
-  margin: -42px 0 0 -42px;
-  border-width: 5px;
+  width: 66px;
+  height: 66px;
+  margin: -33px 0 0 -33px;
+  border-width: 4px;
 }
 
 .specter-arena-root .sa-minion-impact.sa-minion-impact--ultimate i.sa-minion-impact__chip--one {
