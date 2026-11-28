@@ -2,9 +2,10 @@ import type { CSSProperties } from 'react';
 import { anchorOf, heroSpriteKey, idleMsOf } from '../specters/heroes';
 import { AttackEffect, CastEffect } from './HeroEffects';
 import { combatTimingOf } from './heroCombat';
+import { ultimateTimingOf } from './ultimateTiming';
 import { useSceneAsset } from './useSceneAsset';
 
-export type HeroAnimation = 'idle' | 'attack' | 'cast' | 'flinch';
+export type HeroAnimation = 'idle' | 'attack' | 'cast' | 'ultimate' | 'flinch';
 
 interface Props {
   heroId: string;
@@ -26,8 +27,10 @@ export function AnimatedSpecter({ heroId, animate, initials, animation = 'idle',
   const sprite = useSceneAsset(heroSpriteKey(heroId));
   if (sprite.status !== 'ready') return <span className="sa-token__placeholder" aria-hidden="true" data-initials={initials} />;
   const [anchorX, anchorY] = anchorOf(heroId);
-  const playing: HeroAnimation = animate && animation !== 'idle' && combatTimingOf(heroId) !== null ? animation : 'idle';
+  const ultimate = animation === 'ultimate' ? ultimateTimingOf(heroId) : null;
+  const playing: HeroAnimation = animate && animation !== 'idle' && combatTimingOf(heroId) !== null && (animation !== 'ultimate' || ultimate !== null) ? animation : 'idle';
   const style = { '--sa-ax': anchorX, '--sa-idle-ms': `${idleMsOf(heroId)}ms`, '--sa-flinch': -flip, transformOrigin: `${(anchorX * 100).toFixed(2)}% ${(anchorY * 100).toFixed(2)}%` } as CSSProperties;
+  if (playing === 'ultimate' && ultimate !== null) Object.assign(style, { '--sa-ult-charge': `${ultimate.charge}ms`, '--sa-ult-launch': `${ultimate.launch}ms`, '--sa-ult-dir': flip });
   const fx = { '--sa-fx-angle': `${angle.toFixed(1)}deg`, '--sa-fx-flip': flip } as CSSProperties;
   return (
     <span className={`sa-hero sa-hero--${heroId} sa-is-${playing} ${animate ? 'sa-is-animated' : 'sa-is-static'}`} aria-hidden="true" data-hero={heroId} data-animation={playing} style={style}>

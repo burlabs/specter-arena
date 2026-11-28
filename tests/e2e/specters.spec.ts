@@ -347,17 +347,88 @@ test.describe('the showcase', () => {
     expect((await page.locator('.specter-arena-root').textContent()) ?? '').not.toMatch(FORBIDDEN);
   });
 
+  test('FP-31 Ultimate plays once for each of the 11 heroes, returns to idle, ignores a second press while it plays, and writes nothing', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const sheetRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/ultimates/')) sheetRequests.push(request.url());
+    });
+    await open(page, 'specters', 'Specters');
+    const stage = showcase(page).locator('.sa-showcase__stage');
+    const state = stage.locator('[data-animation]');
+    const ultimate = showcase(page).getByRole('button', { name: 'Ultimate', exact: true });
+    for (const [hero, name] of [['vell', 'Veil Lance'], ['stitch', 'Rewire Bolt'], ['reeve', 'Soul Crescent'], ['rattle', 'Gravebone Bolt'], ['ember', 'Cinder Comet'], ['shard', 'Prism Spear'], ['poly', 'Mind Pulse'], ['tide', 'Undertow Orb'], ['lume', 'Beacon Comet'], ['moss', 'Spore Swarm'], ['bur', 'Avalanche Shard']] as const) {
+      await showcase(page).locator(`input[value="${hero}"]`).check({ force: true });
+      await expect(showcase(page).getByText(`Ultimate: ${name}`)).toBeVisible();
+      await expect(ultimate).toBeEnabled({ timeout: 5000 });
+      await page.evaluate(() => {
+        const stageElement = document.querySelector('.sa-showcase__stage')!;
+        const w = window as unknown as { __hit?: { strong: boolean; mag: string; ultimateFlash: boolean; heroEnded: boolean } | null };
+        w.__hit = null;
+        const look = () => {
+          const minion = stageElement.querySelector<HTMLElement>('.sa-minion.sa-is-hit');
+          if (minion !== null && w.__hit === null) w.__hit = { strong: minion.classList.contains('sa-is-strong'), mag: minion.style.getPropertyValue('--sa-recoil-mag'), ultimateFlash: minion.querySelector('.sa-minion-impact--ultimate') !== null, heroEnded: stageElement.querySelector('[data-animation="ultimate"]') === null };
+        };
+        new MutationObserver(look).observe(stageElement, { subtree: true, attributes: true, childList: true });
+      });
+      await ultimate.click();
+      await expect(state).toHaveAttribute('data-animation', 'ultimate');
+      await expect(stage.locator('.sa-ult')).toHaveCount(1);
+      await expect(stage.locator('.sa-ult')).toHaveAttribute('data-ultimate', hero);
+      await ultimate.click({ force: true });
+      await expect(stage.locator('.sa-ult')).toHaveCount(1);
+      await expect(stage.locator('.sa-ult')).toHaveCount(0, { timeout: 4000 });
+      expect(await page.evaluate(() => (window as unknown as { __hit: unknown }).__hit), `${hero}: the practice target was hit with Ultimate power while the layer played`).toEqual({ strong: true, mag: '2.6', ultimateFlash: true, heroEnded: true });
+      await expect(ultimate).toHaveAttribute('aria-disabled', 'false', { timeout: 4000 });
+      await expect(state).toHaveAttribute('data-animation', 'idle');
+    }
+    expect(sheetRequests.length).toBeGreaterThanOrEqual(55);
+    expect(new Set(sheetRequests.map((url) => url.split('/').pop())).size).toBe(55);
+    expect(errors).toEqual([]);
+    expect(await writes(page)).toEqual([]);
+    expect((await page.locator('.specter-arena-root').textContent()) ?? '').not.toMatch(FORBIDDEN);
+  });
+
+  test('FP-31 the Ultimate sheets are loaded for the chosen hero only, never at page load', async ({ page }) => {
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/ultimates/')) requested.push(request.url().split('/').pop() ?? '');
+    });
+    await page.goto('./?scenario=specters');
+    await expect(sectionTab(page, 'Arena')).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(requested).toEqual([]);
+    await sectionTab(page, 'Specters').click();
+    await expect(showcase(page).getByRole('button', { name: 'Ultimate', exact: true })).toBeEnabled({ timeout: 5000 });
+    expect(requested.sort()).toEqual(['charge', 'dissipate', 'flight', 'impact', 'launch'].map((phase) => `vell-${phase}.webp`).sort());
+  });
+
+  test('FP-31 with one sheet missing the Ultimate button stays off, says why, and Attack and Cast still work', async ({ page }) => {
+    await page.route('**/ultimates/vell-impact.webp', (route) => route.fulfill({ status: 404, body: 'missing' }));
+    await open(page, 'specters', 'Specters');
+    const ultimate = showcase(page).getByRole('button', { name: 'Ultimate', exact: true });
+    await expect(showcase(page).getByText(/The Ultimate art could not be loaded/)).toBeVisible({ timeout: 5000 });
+    await expect(ultimate).toBeDisabled();
+    await showcase(page).getByRole('button', { name: 'Attack', exact: true }).click();
+    await expect(showcase(page).locator('[data-animation]')).toHaveAttribute('data-animation', 'attack');
+    await expect(showcase(page).locator('.sa-ult')).toHaveCount(0);
+  });
+
   for (const width of [1440, 390]) {
-    test(`FP-24 at ${width} px every hero's attack and cast stay inside the stage, and the practice target is inside too`, async ({ page }) => {
-      test.setTimeout(90_000);
+    test(`FP-24 at ${width} px every hero's attack, cast and Ultimate stay inside the stage, and the practice target is inside too`, async ({ page }) => {
+      test.setTimeout(240_000);
       await page.setViewportSize({ width, height: 900 });
       await open(page, 'specters', 'Specters');
       const stage = showcase(page).locator('.sa-showcase__stage');
       for (const hero of ['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur']) {
         await showcase(page).locator(`input[value="${hero}"]`).check({ force: true });
-        for (const kind of ['Attack', 'Cast']) {
-          await expect(showcase(page).getByRole('button', { name: kind, exact: true })).toHaveAttribute('aria-disabled', 'false', { timeout: 3000 });
-          await page.evaluate(() => {
+        for (const kind of ['Attack', 'Cast', 'Ultimate']) {
+          await expect(showcase(page).getByRole('button', { name: kind, exact: true })).toHaveAttribute('aria-disabled', 'false', { timeout: 4000 });
+          await expect(showcase(page).getByRole('button', { name: kind, exact: true })).toBeEnabled({ timeout: 5000 });
+          const watchMs = kind === 'Ultimate' ? 2300 : 1400;
+          await page.evaluate((watch) => {
             const w = window as unknown as { __out: number; __what: string };
             w.__out = 0;
             w.__what = '';
@@ -367,18 +438,20 @@ test.describe('the showcase', () => {
               for (const el of document.querySelectorAll('.sa-showcase__stage *')) {
                 const r = el.getBoundingClientRect();
                 if (r.width === 0 || r.height === 0) continue;
-                const over = Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom);
+                // A sheet's box is three sprites wide and mostly transparent margin; the kit guarantees no painted pixel touches a frame edge, and the stage clips the margin.
+                const margin = el.classList.contains('sa-ult__sheet') ? 0.2 * r.width : 0;
+                const over = Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom) - margin;
                 if (over > w.__out) {
                   w.__out = over;
                   w.__what = `${el.getAttribute('class') ?? el.tagName} ${JSON.stringify([r.left, r.top, r.right, r.bottom].map(Math.round))} in ${JSON.stringify([box.left, box.top, box.right, box.bottom].map(Math.round))}`;
                 }
               }
-              if (performance.now() - t0 < 1400) requestAnimationFrame(tick);
+              if (performance.now() - t0 < watch) requestAnimationFrame(tick);
             };
             requestAnimationFrame(tick);
-          });
+          }, watchMs);
           await showcase(page).getByRole('button', { name: kind, exact: true }).click();
-          await page.waitForTimeout(1450);
+          await page.waitForTimeout(watchMs + 50);
           const { out, what } = await page.evaluate(() => ({ out: (window as unknown as { __out: number }).__out, what: (window as unknown as { __what: string }).__what }));
           expect(out, `${width}px ${hero} ${kind}: ${what} reaches ${out.toFixed(1)} px outside the stage`).toBeLessThanOrEqual(1);
         }
@@ -412,12 +485,13 @@ test.describe('the showcase', () => {
     expect((await page.locator('.specter-arena-root').textContent()) ?? '').not.toMatch(/\bHP\b|damage|health|\d\s?%/i);
   });
 
-  test('with reduced motion Attack and Cast are off with a note, and nothing animates', async ({ page }) => {
+  test('with reduced motion Attack, Cast and Ultimate are off with a note, and nothing animates', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await open(page, 'specters', 'Specters');
     await expect(showcase(page).getByRole('button', { name: 'Attack' })).toBeDisabled();
     await expect(showcase(page).getByRole('button', { name: 'Cast' })).toBeDisabled();
-    await expect(showcase(page).getByText('Attack and Cast are off because reduced motion is requested.')).toBeVisible();
+    await expect(showcase(page).getByRole('button', { name: 'Ultimate', exact: true })).toBeDisabled();
+    await expect(showcase(page).getByText('Attack, Cast and Ultimate are off because reduced motion is requested.')).toBeVisible();
     await showcase(page).getByRole('radio', { name: /^Stitch/ }).check();
     await showcase(page).getByRole('button', { name: /^Bots with this Specter/ }).click();
     await page.waitForTimeout(300);

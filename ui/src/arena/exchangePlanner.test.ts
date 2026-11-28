@@ -265,7 +265,7 @@ describe('snapshotOf', () => {
     expect(late.layers).toBe(0);
     expect(snapshotOf(state, x.endMs).enemies.size).toBe(0);
     expect(signatureOf(early)).not.toBe(signatureOf(mid));
-    expect(signatureOf({ heroes: new Map(), enemies: new Map(), counters: new Map(), flinches: new Map(), layers: 0 })).toBe('|||');
+    expect(signatureOf({ heroes: new Map(), ultimates: new Map(), enemies: new Map(), counters: new Map(), flinches: new Map(), layers: 0 })).toBe('||||');
   });
 });
 

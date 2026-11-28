@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { EMPTY_SNAPSHOT, advance, initialPlanner, plannerInputOf, requestCast, signatureOf, snapshotOf } from './exchangePlanner';
+import { EMPTY_SIGNATURE, EMPTY_SNAPSHOT, advance, initialPlanner, plannerInputOf, requestCast, signatureOf, snapshotOf } from './exchangePlanner';
 import type { ExchangeSnapshot, PlannerState } from './exchangePlanner';
 import type { SceneModel } from './sceneModel';
 import type { MilestoneRise } from './useArenaScene';
@@ -13,7 +13,7 @@ import type { MilestoneRise } from './useArenaScene';
 export function useArenaExchanges(model: SceneModel | null, enabled: boolean, rises: readonly MilestoneRise[]): ExchangeSnapshot {
   const planner = useRef<PlannerState>(initialPlanner());
   const handled = useRef<ReadonlySet<string>>(new Set());
-  const signature = useRef('|||');
+  const signature = useRef(EMPTY_SIGNATURE);
   const [snapshot, setSnapshot] = useState<ExchangeSnapshot>(EMPTY_SNAPSHOT);
   const input = useMemo(() => (model === null ? null : plannerInputOf(model)), [model]);
 
@@ -21,7 +21,7 @@ export function useArenaExchanges(model: SceneModel | null, enabled: boolean, ri
     if (!enabled || input === null) {
       planner.current = initialPlanner();
       handled.current = new Set();
-      signature.current = '|||';
+      signature.current = EMPTY_SIGNATURE;
       setSnapshot((current) => (current === EMPTY_SNAPSHOT ? current : EMPTY_SNAPSHOT));
       return;
     }

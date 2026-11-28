@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { DIAGNOSTIC_MARKER, FIXTURE_MARKER } from '../check-fixtures.mjs';
-import { QA_ART, UI_ICON_RASTERS } from '../check-provenance.mjs';
+import { QA_ART, UI_ICON_RASTERS, ULTIMATE_SHEETS } from '../check-provenance.mjs';
 import {
   FORBIDDEN_RULES,
   RELEASE_EXCLUDED,
@@ -68,6 +68,7 @@ function baseFiles(overrides = {}) {
     'docs/release/install.md': 'install\n',
     'docs/release/blockers.md': 'blockers\n',
     ...Object.fromEntries(UI_ICON_RASTERS.map((path) => [path, 'icon\n'])),
+    ...Object.fromEntries([...ULTIMATE_SHEETS, 'ui/ultimates/manifest.json'].map((path) => [path, 'sheet\n'])),
     'backend/app.py': 'app = 1\n',
     'ui/src/a.ts': 'export const a = 1;\n',
     '.env.example': 'KEY=\n',
@@ -211,6 +212,23 @@ describe('packageRelease content', () => {
     assert.equal(existsSync(join(dir, 'docs/images')), false);
     assert.ok(existsSync(join(dir, 'README.md')));
     assert.doesNotMatch(readFileSync(join(dir, 'RELEASE-MANIFEST.txt'), 'utf8'), /docs\/images\//);
+  });
+
+  it('ships the 55 Ultimate sheets and their manifest, with ui/dist still holding only index.mjs', () => {
+    const result = pack(gitRepo(baseFiles()));
+    assert.equal(result.code, 0, result.text);
+    const root = extract(tarballIn(result.out));
+    const dir = join(root, /** @type {string} */ (readdirSync(root)[0]));
+    assert.equal(ULTIMATE_SHEETS.length, 55);
+    for (const path of [...ULTIMATE_SHEETS, 'ui/ultimates/manifest.json']) assert.ok(existsSync(join(dir, path)), path);
+    assert.deepEqual(readdirSync(join(dir, 'ui/dist')), ['index.mjs']);
+  });
+
+  it('refuses a commit that lacks an Ultimate sheet', () => {
+    const missing = ULTIMATE_SHEETS[7] ?? '';
+    const result = pack(gitRepo(baseFiles({ [missing]: null })));
+    assert.equal(result.code, 1);
+    assert.match(result.text, new RegExp(`${missing.replace(/[.]/g, '\\.')}: required file missing`));
   });
 
   it('ships store/ art at the paths app.json declares while docs/images stays out', () => {

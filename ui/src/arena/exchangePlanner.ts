@@ -2,6 +2,7 @@ import { MINION_DURATIONS_MS } from './AnimatedMinion';
 import type { MinionType } from './AnimatedMinion';
 import { COUNTER_GAP_MS, FLINCH_MS, MINION_COUNTER, RECOIL_ONLY_IMPACT_MS, combatTimingOf } from './heroCombat';
 import type { SceneModel } from './sceneModel';
+import { ULTIMATE_GESTURE_TAIL_MS, ultimateImpactMs, ultimateTimingOf, ultimateTotalMs } from './ultimateTiming';
 
 /** Field-wide cap on exchanges that draw a hero effect layer. A milestone recoil with no layer does not count. */
 export const MAX_CONCURRENT_EXCHANGES = 8;
@@ -11,10 +12,13 @@ export const CADENCE_MAX_MS = 4_000;
 export const TURN_GAP_MS = 300;
 
 /**
- * A hero attack, a hero cast (a milestone was seen) or a recoil with nobody to cast it. All three are decorative:
+ * A hero attack, a hero cast (a milestone was seen), a hero Ultimate or a recoil with nobody to cast it. All are decorative:
  * they read facts the scene model already holds and write nothing anywhere.
  */
-export type ExchangeKind = 'attack' | 'cast' | 'recoil';
+export type ExchangeKind = 'attack' | 'cast' | 'ultimate' | 'recoil';
+
+/** What the minion reacts to; it sets how hard the recoil is. */
+export type Power = 'attack' | 'cast' | 'ultimate';
 
 /** One (hero, enemy) pairing that may attack: the hero is working and the enemy is on the field with an open attempt. */
 export interface Pair {
@@ -46,6 +50,9 @@ export interface Exchange {
   flinchEndMs: number;
   endMs: number;
   strong: boolean;
+  power: Power;
+  /** When the hero effect layer is gone: the end of the last Ultimate phase, or `heroEndMs` for every other kind. */
+  fxEndMs: number;
 }
 
 interface Due {
@@ -113,8 +120,11 @@ const layerCount = (active: readonly Exchange[]): number => active.filter((excha
 /** One exchange's whole timeline from its start: the arena planner and the Specters showcase practice target both build it here. */
 export function build(id: number, kind: ExchangeKind, pair: Pair | null, workId: string, minionType: MinionType, nowMs: number, strong: boolean): Exchange {
   const timing = pair === null ? null : combatTimingOf(pair.heroId);
-  const length = timing === null ? 0 : kind === 'cast' ? timing.cast : timing.attack;
-  const impact = timing === null ? RECOIL_ONLY_IMPACT_MS : kind === 'cast' ? timing.castImpact : timing.attackImpact;
+  const phases = kind === 'ultimate' && pair !== null && timing !== null ? ultimateTimingOf(pair.heroId) : null;
+  const played: ExchangeKind = kind === 'ultimate' && phases === null ? 'cast' : kind;
+  const length = timing === null ? 0 : phases !== null ? phases.charge + phases.launch + ULTIMATE_GESTURE_TAIL_MS : played === 'cast' ? timing.cast : timing.attack;
+  const impact = timing === null ? RECOIL_ONLY_IMPACT_MS : phases !== null ? ultimateImpactMs(phases) : played === 'cast' ? timing.castImpact : timing.attackImpact;
+  const fxEnd = phases !== null ? nowMs + ultimateTotalMs(phases) : nowMs + length;
   const hitEnd = nowMs + impact + MINION_DURATIONS_MS[minionType].hit;
   const counterStart = hitEnd + COUNTER_GAP_MS;
   const counterImpact = counterStart + MINION_COUNTER[minionType].impact;
@@ -123,7 +133,7 @@ export function build(id: number, kind: ExchangeKind, pair: Pair | null, workId:
   const counters = timing !== null;
   return {
     id,
-    kind: timing === null ? 'recoil' : kind,
+    kind: timing === null ? 'recoil' : played,
     bindingId: timing === null ? null : (pair?.bindingId ?? null),
     heroId: timing === null ? null : (pair?.heroId ?? null),
     workId,
@@ -136,8 +146,10 @@ export function build(id: number, kind: ExchangeKind, pair: Pair | null, workId:
     counterImpactMs: counters ? counterImpact : hitEnd,
     counterEndMs: counters ? counterEnd : hitEnd,
     flinchEndMs: counters ? flinchEnd : hitEnd,
-    endMs: counters ? Math.max(counterEnd, flinchEnd) : hitEnd,
-    strong,
+    endMs: counters ? Math.max(counterEnd, flinchEnd, fxEnd) : hitEnd,
+    strong: strong || phases !== null,
+    power: phases !== null ? 'ultimate' : strong ? 'cast' : 'attack',
+    fxEndMs: fxEnd,
   };
 }
 
@@ -205,7 +217,7 @@ export function advance(previous: PlannerState, input: PlannerInput, nowMs: numb
 function nextWake(state: PlannerState, nowMs: number): number | null {
   const times: number[] = [];
   for (const slot of state.due.values()) times.push(slot.atMs);
-  for (const exchange of state.active) times.push(exchange.heroEndMs, exchange.impactMs, exchange.hitEndMs, exchange.counterStartMs, exchange.counterImpactMs, exchange.counterEndMs, exchange.flinchEndMs, exchange.endMs);
+  for (const exchange of state.active) times.push(exchange.heroEndMs, exchange.impactMs, exchange.hitEndMs, exchange.counterStartMs, exchange.counterImpactMs, exchange.counterEndMs, exchange.flinchEndMs, exchange.fxEndMs, exchange.endMs);
   const upcoming = times.filter((time) => time > nowMs);
   return upcoming.length === 0 ? null : Math.min(...upcoming);
 }
@@ -231,12 +243,13 @@ export function requestCast(previous: PlannerState, input: PlannerInput, workId:
 /** What the scene draws at one instant. A hero animates until `heroEndMs`; an enemy recoils from `impactMs` to `hitEndMs`, strikes back from `counterStartMs` to `counterEndMs`, and the hero flinches until `flinchEndMs`. */
 export interface HeroView {
   exchangeId: number;
-  kind: 'attack' | 'cast';
+  kind: 'attack' | 'cast' | 'ultimate';
   workId: string;
 }
 export interface EnemyView {
   exchangeId: number;
   strong: boolean;
+  power: Power;
   /** The hero the recoil is away from, or null for a recoil with no hero. */
   bindingId: string | null;
 }
@@ -250,8 +263,17 @@ export interface FlinchView {
   exchangeId: number;
   workId: string;
 }
+/** An Ultimate whose effect layer is playing; `elapsedMs` is how far into it the snapshot was taken. */
+export interface UltimateView {
+  exchangeId: number;
+  workId: string;
+  startMs: number;
+  elapsedMs: number;
+}
 export interface ExchangeSnapshot {
   heroes: ReadonlyMap<string, HeroView>;
+  /** Ultimates whose effect layer is playing right now, by the binding id of the hero that cast them. */
+  ultimates: ReadonlyMap<string, UltimateView>;
   enemies: ReadonlyMap<string, EnemyView>;
   /** Minions that are striking back right now, by work id. */
   counters: ReadonlyMap<string, CounterView>;
@@ -261,10 +283,11 @@ export interface ExchangeSnapshot {
   layers: number;
 }
 
-export const EMPTY_SNAPSHOT: ExchangeSnapshot = { heroes: new Map(), enemies: new Map(), counters: new Map(), flinches: new Map(), layers: 0 };
+export const EMPTY_SNAPSHOT: ExchangeSnapshot = { heroes: new Map(), ultimates: new Map(), enemies: new Map(), counters: new Map(), flinches: new Map(), layers: 0 };
 
 export function snapshotOf(state: PlannerState, nowMs: number): ExchangeSnapshot {
   const heroes = new Map<string, HeroView>();
+  const ultimates = new Map<string, UltimateView>();
   const enemies = new Map<string, EnemyView>();
   const counters = new Map<string, CounterView>();
   const flinches = new Map<string, FlinchView>();
@@ -274,13 +297,16 @@ export function snapshotOf(state: PlannerState, nowMs: number): ExchangeSnapshot
       heroes.set(exchange.bindingId, { exchangeId: exchange.id, kind: exchange.kind, workId: exchange.workId });
       layers += 1;
     }
-    if (nowMs >= exchange.impactMs && nowMs < exchange.hitEndMs) enemies.set(exchange.workId, { exchangeId: exchange.id, strong: exchange.strong, bindingId: exchange.bindingId });
+    if (exchange.kind === 'ultimate' && exchange.bindingId !== null && nowMs >= exchange.startMs && nowMs < exchange.fxEndMs) {
+      ultimates.set(exchange.bindingId, { exchangeId: exchange.id, workId: exchange.workId, startMs: exchange.startMs, elapsedMs: nowMs - exchange.startMs });
+    }
+    if (nowMs >= exchange.impactMs && nowMs < exchange.hitEndMs) enemies.set(exchange.workId, { exchangeId: exchange.id, strong: exchange.strong, power: exchange.power, bindingId: exchange.bindingId });
     if (exchange.kind !== 'recoil' && exchange.bindingId !== null) {
       if (nowMs >= exchange.counterStartMs && nowMs < exchange.counterEndMs) counters.set(exchange.workId, { exchangeId: exchange.id, bindingId: exchange.bindingId });
       if (nowMs >= exchange.counterImpactMs && nowMs < exchange.flinchEndMs) flinches.set(exchange.bindingId, { exchangeId: exchange.id, workId: exchange.workId });
     }
   }
-  return { heroes, enemies, counters, flinches, layers };
+  return { heroes, ultimates, enemies, counters, flinches, layers };
 }
 
 /** A stable text form, so the hook can skip a render when nothing the scene draws has changed. */
@@ -291,4 +317,9 @@ export const signatureOf = (snapshot: ExchangeSnapshot): string =>
   '|' +
   [...snapshot.counters].map(([id, view]) => `c${id}=${view.exchangeId}`).join(',') +
   '|' +
-  [...snapshot.flinches].map(([id, view]) => `f${id}=${view.exchangeId}`).join(',');
+  [...snapshot.flinches].map(([id, view]) => `f${id}=${view.exchangeId}`).join(',') +
+  '|' +
+  [...snapshot.ultimates].map(([id, view]) => `u${id}=${view.exchangeId}`).join(',');
+
+/** The signature of a snapshot with nothing in it. */
+export const EMPTY_SIGNATURE: string = signatureOf(EMPTY_SNAPSHOT);

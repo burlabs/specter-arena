@@ -22,6 +22,14 @@ export const STRIKE_FROM_LIFT_PX = 34;
 export const STRIKE_TO_LIFT_PX = 30;
 
 /**
+ * The offset in pixels from the hero's effect origin to the target's: the horizontal distance, and the vertical distance
+ * corrected for the two lifts. The strike bolt and the Ultimate projectile both fly along it.
+ */
+export function engagementVector({ from, to, stageWidth, stageHeight }: StrikeGeometry): { dx: number; dy: number } {
+  return { dx: (to.x - from.x) * stageWidth, dy: (to.y - from.y) * stageHeight - (STRIKE_TO_LIFT_PX - STRIKE_FROM_LIFT_PX) };
+}
+
+/**
  * One bright bolt per playing exchange, travelling along the engagement line so it lands at the hero's impact time.
  * It exists only while the exchange plays (so never under reduced motion and never past the 8-layer cap), carries
  * no number and no bar, and says nothing about damage or progress.
@@ -32,9 +40,8 @@ export function StrikeLayer({ shots }: { shots: readonly StrikeShot[] }) {
       {shots.map((shot) => {
         const timing = combatTimingOf(shot.heroId);
         if (timing === null) return null;
-        const { from, to, stageWidth, stageHeight } = shot.geometry;
-        const dx = (to.x - from.x) * stageWidth;
-        const dy = (to.y - from.y) * stageHeight - (STRIKE_TO_LIFT_PX - STRIKE_FROM_LIFT_PX);
+        const { from } = shot.geometry;
+        const { dx, dy } = engagementVector(shot.geometry);
         const impact = shot.kind === 'cast' ? timing.castImpact : timing.attackImpact;
         const style = {
           left: `${from.x * 100}%`,
@@ -69,7 +76,7 @@ export function strikeShotsOf(
     const heroId = heroIdOf(bindingId);
     const a = from(bindingId);
     const b = to(view.workId);
-    if (heroId === null || a === undefined || b === undefined) continue;
+    if (heroId === null || a === undefined || b === undefined || view.kind === 'ultimate') continue;
     shots.push({ key: `${bindingId}:${view.exchangeId}`, heroId, kind: view.kind, geometry: { from: a, to: b, stageWidth: stage.width, stageHeight: stage.height } });
   }
   return shots;

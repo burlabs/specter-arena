@@ -9,13 +9,15 @@ import { ArenaMinimap } from './ArenaMinimap';
 import { PresentationCueLayer } from './PresentationCueLayer';
 import { StrikeLayer, strikeShotsOf } from './StrikeLayer';
 import type { PresentationCue } from './PresentationCueLayer';
+import { UltimateLayer, ultimateShotsOf } from './UltimateLayer';
 import { MarkerAssistanceSvg, MarkerAwaitingApprovalSvg, MarkerBlockedSvg, MarkerCoverageUnknownSvg, MarkerEvidenceSvg, MarkerOutcomeAcceptedSvg } from './SceneSvgs';
 import { ARENA, HUD } from './copy';
 import { CONDITION_LABEL, collectorWords } from '../observatory/copy';
 import { enemyEffect, specterStance } from './effectMap';
 import { EMPTY_SNAPSHOT } from './exchangePlanner';
-import type { ExchangeSnapshot } from './exchangePlanner';
+import type { ExchangeSnapshot, Power } from './exchangePlanner';
 import { effectAngle } from './heroCombat';
+import { ULTIMATE_FRAME_SCALE } from './ultimateTiming';
 import type { MarkerKind } from './effectMap';
 import { MAX_ZOOM, MIN_ZOOM, clamp, createSceneTransform, visibleNormalizedRect } from './geometry';
 import { ARENA_INTRINSIC } from './mapLayout';
@@ -142,7 +144,7 @@ interface EnemyTokenProps {
   spriteReady: boolean;
   facing: 'left' | 'right';
   /** Set while the enemy recoils from a hero's hit or a milestone. */
-  hit: { exchangeId: number; strong: boolean; recoil: -1 | 1 } | null;
+  hit: { exchangeId: number; strong: boolean; power: Power; recoil: -1 | 1 } | null;
   /** Set while the enemy strikes back at its hero; `lunge` is the screen direction toward the hero. */
   counter: { exchangeId: number; lunge: -1 | 1 } | null;
   onSelect: () => void;
@@ -178,6 +180,7 @@ function EnemyToken({ enemy, position, selected, roving, animate, celebrating, s
         recoil={hit?.recoil ?? 1}
         lunge={counter?.lunge ?? 1}
         strong={hit?.strong ?? false}
+        power={hit?.power ?? 'attack'}
       />
       <span className="sa-token__label" aria-hidden="true">
         {enemy.title}
@@ -336,7 +339,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
     if (view === undefined) return null;
     const here = placement.enemies.get(enemy.workId);
     const there = view.bindingId === null ? undefined : placement.specters.get(view.bindingId);
-    return { exchangeId: view.exchangeId, strong: view.strong, recoil: here !== undefined && there !== undefined && here.x < there.x ? -1 : 1 };
+    return { exchangeId: view.exchangeId, strong: view.strong, power: view.power, recoil: here !== undefined && there !== undefined && here.x < there.x ? -1 : 1 };
   };
 
   const enemyCounter = (enemy: SceneEnemy): EnemyTokenProps['counter'] => {
@@ -349,6 +352,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
 
   const heroIds = new Map(model.specters.map((specter) => [specter.bindingId, specter.heroId]));
   const strikes = strikeShotsOf(exchanges, (id) => heroIds.get(id) ?? null, (id) => placement.specters.get(id), (id) => placement.enemies.get(id), transform.displayed);
+  const ultimates = ultimateShotsOf(exchanges, (id) => heroIds.get(id) ?? null, (id) => placement.specters.get(id), (id) => placement.enemies.get(id), transform.displayed, ULTIMATE_FRAME_SCALE * heroSizePx(transform.displayed.width, transform.displayed.height));
 
   const sceneStyle: CSSProperties & Record<string, string> = {};
   const mapUrl = mapArt.status === 'ready' ? cssUrl(mapArt.art.url) : null;
@@ -444,6 +448,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
               />
             ))}
             <StrikeLayer shots={strikes} />
+            <UltimateLayer shots={ultimates} />
           </div>
           {(mapArt.status === 'failed' || (mapArt.status === 'ready' && mapUrl === null)) && <p className="sa-arena-plate">{ARENA.mapPlate}</p>}
           {collectorPaused && (
