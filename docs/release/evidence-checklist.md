@@ -210,3 +210,29 @@ RC-8 is the candidate built from `main` after FP-27 (#219: minions about 30% lar
 | UI bundle cap | 367,000 characters, unchanged (`ui/src/build-output.test.ts`) |
 | Registry install attempts | attempt 1 on `main`, 2026-11-24: FAIL (no `ui/dist/`; the gateway had no npm). Attempt 2 on `release` (`a496ac2167ee3b98bcceb3a4d2797b23be0a70cc`, built from `3895df06`), 2026-11-25: partial PASS (G2, G4, G5 pass at 321,125 bytes with no `package.json`; page loads; the other rows are not reported). Detail in `docs/release/oa-5-runbook.md`, "Registry results so far" |
 | RC-4 per-step result and RC-8 sitting result | pending: `docs/release/oa-5-result.md`, written after the sitting in `docs/release/oa-5-runbook.md` (RC-8 steps R1 to R8, B1, B2, G0 to G12) |
+
+## 11. FP-31 Signature Ultimates
+
+FP-31 (PR-A #231, PR-B #232) adds a third combat move to all 11 Specters: an Ultimate drawn from 55 sprite sheets (the Spell Animation Kit V2, `ui/ultimates/`). Everything below was measured on the FIXTURE preview (`npm run build:preview`, served by `vite preview`) in headless Chromium 158.0.8127.18 on an Apple M5 Pro, macOS 26.7.3, at 1440 x 900. None of it has been seen in a running Crew by the owner yet: that is runbook steps U1 to U9 (`docs/release/oa-5-runbook.md`).
+
+| Item | Result |
+|---|---|
+| Host serves and paints a sheet | Proved in a throwaway Crew 0.13.1 home (PR-A #231): `200`, `image/webp`, `Content-Length` 283,666, body sha256 equal to the repo file; the sheet decodes at 6144 x 384 and paints inside the app page |
+| Sheets shipped | 55 WebP quality 90 re-encodes of the supplied PNGs, 12,505,854 bytes in all (the PNGs were 30,708,960). Every pixel size equals frames x 512 by 384. Both sha256 values are in `docs/provenance.md` and `ui/ultimates/manifest.json` |
+| Release tarball | 10,762,345 bytes before, 23,178,127 bytes after (main `519a2e17` and PR-A's first commit, each packaged by its own script) |
+| Sheets requested | Never at page load. A hero's five sheets are requested when its Ultimate is due within 6 s, two heroes at a time, four heroes held |
+| Long frames | None over 100 ms in any run; 0 over 50 ms with one or six working Specters, 3 over 50 ms (worst 83 ms) with twelve |
+| JS heap | 10 to 14 MB used in every run; the sheets are not in the JavaScript heap |
+
+Renderer process memory (resident size read with `proc_pidinfo`, JS heap after a forced collection). The plan's budget was growth of at most 300 MB with two Ultimates playing and four heroes warm.
+
+| Field | Before any Ultimate | Two Ultimates at once | Four heroes loaded | End of the run |
+|---|---:|---:|---:|---:|
+| 1 working Specter (`arena`), 75 s, 1 hero loaded | 253.8 MB | not reached | not reached | 319.3 MB (+66) |
+| 6 working bots (`arena-perf-1&working=6`), 150 s; only 3 Specters fight in this fixture, 3 heroes loaded | 288.9 MB | 513.5 MB (+225) | not reached | 536.4 MB (+248) |
+| 12 working bots (`arena-perf-1`), 90 s, 6 heroes cycled through the 4-hero cache, 31 loads | 291.2 MB | 609.7 MB (+319) | 732.5 MB (+441) | 1,654.6 MB (+1,363) |
+
+**The budget was met in the 6-bot run (+225 MB with two Ultimates, three heroes loaded) and missed in the 12-bot run (+319 MB at two Ultimates with three heroes loaded, +441 MB with four).** The two runs differ in how many Specters work at once, so "up to three heroes" is not a safe limit. Every hero costs about 65 to 100 MB while loaded (34.6 MB decoded, more once painted). Past four distinct heroes the 4-hero cache evicts and reloads, and the browser keeps the earlier decoded copies instead of freeing them: in a separate test that cycled six heroes through a four-hero cache, memory grew by 278 MB when the dropped images were left alone and by 557 MB when they were collected at once. Hiding the Ultimate layer with CSS (sheets still loaded) did not change the growth, so painting is not the cause; the loads are. Whether the browser gives that memory back under pressure was not measured. Options, none applied: hold more heroes (6 instead of 4, no reloads for six Specters, about 600 MB), hold fewer (3), or ship the sheets at half size (256 x 192, a quarter of the decoded memory, resamples the approved art). Raw files: `/Users/ericjeffers/.kiro/crew/workspace/specter-program/release-evidence/fp31/pr-b/measurements-*.json`.
+
+Rotation, 62 s on `arena-perf-1`: seven Specters played all three moves (attack, cast and Ultimate), never more than two Ultimates at once, never more than eight hero layers, and every Ultimate impact lined up with its minion hit (`A-26`).
+

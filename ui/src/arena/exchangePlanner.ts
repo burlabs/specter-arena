@@ -6,6 +6,17 @@ import { ULTIMATE_GESTURE_TAIL_MS, ultimateImpactMs, ultimateTimingOf, ultimateT
 
 /** Field-wide cap on exchanges that draw a hero effect layer. A milestone recoil with no layer does not count. */
 export const MAX_CONCURRENT_EXCHANGES = 8;
+/** At most this many Ultimates play at the same time; they count inside `MAX_CONCURRENT_EXCHANGES`. */
+export const MAX_CONCURRENT_ULTIMATES = 2;
+/** The rotation each Specter plays through, one step per exchange it starts: about 67% attacks, 17% casts and 17% Ultimates. */
+export const ROTATION = ['attack', 'attack', 'cast', 'attack', 'attack', 'ultimate'] as const;
+/** A Specter's first Ultimate is ready this long after the planner first sees it, seeded per Specter. */
+export const FIRST_ULTIMATE_DELAY_MS = [8_000, 18_000] as const;
+/** After an Ultimate, the same Specter's next one is not ready for this long, seeded per Specter. */
+export const ULTIMATE_COOLDOWN_MS = [15_000, 25_000] as const;
+/** A Specter whose Ultimate is due within this long gets its sheets warmed ahead, and at most this many heroes at a time. */
+export const ULTIMATE_WARM_LEAD_MS = 6_000;
+export const ULTIMATE_WARM_LIMIT = 2;
 export const CADENCE_MIN_MS = 2_500;
 export const CADENCE_MAX_MS = 4_000;
 /** A second hero waits this long after the first one's exchange on the same enemy has ended. */
@@ -60,21 +71,34 @@ interface Due {
   seed: number;
 }
 
+/** Where one Specter is in `ROTATION`, and when its next Ultimate may start. */
+export interface Rotation {
+  step: number;
+  ultimateReadyAtMs: number;
+  cooldownMs: number;
+}
+
 export interface PlannerState {
   nextId: number;
   due: ReadonlyMap<string, Due>;
   active: readonly Exchange[];
   /** Enemy id to the time its last exchange ended plus the turn gap. */
   enemyFreeAtMs: ReadonlyMap<string, number>;
+  /** Binding id to its place in the rotation. Kept across polls, dropped when the Specter has no pair. */
+  rotation: ReadonlyMap<string, Rotation>;
 }
 
 export interface PlannerInput {
   pairs: readonly Pair[];
   /** Enemies on the field that are not defeated. */
   liveWorkIds: ReadonlySet<string>;
+  /** Binding id to a time on the planner clock before which that Specter starts no decorative combat (shared contract SC-1). Absent means none. */
+  holdUntil?: ReadonlyMap<string, number>;
+  /** The heroes whose five sheets are decoded and the heroes whose sheets failed. Absent means none is ready. */
+  ultimate?: { ready: ReadonlySet<string>; failed: ReadonlySet<string> };
 }
 
-export const initialPlanner = (): PlannerState => ({ nextId: 1, due: new Map(), active: [], enemyFreeAtMs: new Map() });
+export const initialPlanner = (): PlannerState => ({ nextId: 1, due: new Map(), active: [], enemyFreeAtMs: new Map(), rotation: new Map() });
 
 /** FNV-1a, 32 bit. Same seed function the export uses, so one pair always gets the same jitter sequence. */
 export function seedOf(value: string): number {
@@ -117,6 +141,68 @@ export const plannerInputOf = (model: SceneModel): PlannerInput => ({
 
 const layerCount = (active: readonly Exchange[]): number => active.filter((exchange) => exchange.kind !== 'recoil').length;
 
+const ultimatesPlaying = (active: readonly Exchange[], nowMs: number): number => active.filter((exchange) => exchange.kind === 'ultimate' && nowMs < exchange.fxEndMs).length;
+
+const heldUntil = (input: PlannerInput, bindingId: string): number => input.holdUntil?.get(bindingId) ?? 0;
+
+/**
+ * The pairs that may start an exchange at `nowMs`: every pair whose Specter is not held (shared contract SC-1). Each path that
+ * starts a hero exchange takes its candidates from here. With no hold it is `input.pairs` itself.
+ */
+export function eligiblePairs(input: PlannerInput, nowMs: number): readonly Pair[] {
+  if (input.holdUntil === undefined || input.holdUntil.size === 0) return input.pairs;
+  return input.pairs.filter((pair) => heldUntil(input, pair.bindingId) <= nowMs);
+}
+
+/** A new Specter's place in the rotation: a seeded step, first-ready time and cooldown, so Specters are not in step. */
+function newRotation(bindingId: string, nowMs: number): Rotation {
+  const first = seedOf(`${bindingId}:rot`);
+  const delaySeed = nextSeed(first);
+  const cooldownSeed = nextSeed(delaySeed);
+  const [firstMin, firstMax] = FIRST_ULTIMATE_DELAY_MS;
+  const [coolMin, coolMax] = ULTIMATE_COOLDOWN_MS;
+  return {
+    step: first % ROTATION.length,
+    ultimateReadyAtMs: nowMs + firstMin + (delaySeed % (firstMax - firstMin + 1)),
+    cooldownMs: coolMin + (cooldownSeed % (coolMax - coolMin + 1)),
+  };
+}
+
+interface Choice {
+  kind: 'attack' | 'cast' | 'ultimate';
+  rotation: Rotation;
+}
+
+/**
+ * What a Specter plays at its next start. An Ultimate step that cannot play yet becomes an attack (cooldown, cap) or a cast
+ * (sheets not ready) and keeps its step; nothing is queued, so at most one Ultimate step is ever pending per Specter.
+ */
+function chooseKind(rotation: Rotation, heroId: string, input: PlannerInput, active: readonly Exchange[], nowMs: number): Choice {
+  const advanceStep: Rotation = { ...rotation, step: (rotation.step + 1) % ROTATION.length };
+  const step = ROTATION[rotation.step];
+  if (step !== 'ultimate') return { kind: step ?? 'attack', rotation: advanceStep };
+  if (nowMs < rotation.ultimateReadyAtMs || ultimatesPlaying(active, nowMs) >= MAX_CONCURRENT_ULTIMATES) return { kind: 'attack', rotation };
+  if (input.ultimate?.failed.has(heroId) === true || ultimateTimingOf(heroId) === null) return { kind: 'cast', rotation: advanceStep };
+  if (input.ultimate?.ready.has(heroId) !== true) return { kind: 'cast', rotation };
+  return { kind: 'ultimate', rotation: { ...advanceStep, ultimateReadyAtMs: nowMs + rotation.cooldownMs } };
+}
+
+/**
+ * The heroes whose sheets should be loading now: Specters whose next exchange is an Ultimate that is ready and due soon, the
+ * soonest first and no more than two. A Specter that cannot play an Ultimate yet asks for nothing.
+ */
+export function ultimateWarmList(state: PlannerState, input: PlannerInput, nowMs: number): string[] {
+  const wanted: Array<{ heroId: string; atMs: number }> = [];
+  for (const pair of eligiblePairs(input, nowMs)) {
+    const rotation = state.rotation.get(pair.bindingId);
+    const slot = state.due.get(pair.key);
+    if (rotation === undefined || slot === undefined || ROTATION[rotation.step] !== 'ultimate') continue;
+    if (Math.max(slot.atMs, rotation.ultimateReadyAtMs) - nowMs > ULTIMATE_WARM_LEAD_MS) continue;
+    if (!wanted.some((entry) => entry.heroId === pair.heroId)) wanted.push({ heroId: pair.heroId, atMs: Math.max(slot.atMs, rotation.ultimateReadyAtMs) });
+  }
+  return wanted.sort((a, b) => a.atMs - b.atMs || (a.heroId < b.heroId ? -1 : 1)).slice(0, ULTIMATE_WARM_LIMIT).map((entry) => entry.heroId);
+}
+
 /** One exchange's whole timeline from its start: the arena planner and the Specters showcase practice target both build it here. */
 export function build(id: number, kind: ExchangeKind, pair: Pair | null, workId: string, minionType: MinionType, nowMs: number, strong: boolean): Exchange {
   const timing = pair === null ? null : combatTimingOf(pair.heroId);
@@ -158,7 +244,11 @@ function reconcile(state: PlannerState, input: PlannerInput, nowMs: number): Pla
   const keys = new Set(input.pairs.map((pair) => pair.key));
   const heroes = new Set(input.pairs.map((pair) => pair.bindingId));
   const kept = state.active.filter(
-    (exchange) => exchange.endMs > nowMs && input.liveWorkIds.has(exchange.workId) && (exchange.bindingId === null || heroes.has(exchange.bindingId)) && (exchange.kind === 'recoil' || keys.has(`${exchange.bindingId}:${exchange.workId}`)),
+    (exchange) =>
+      exchange.endMs > nowMs &&
+      input.liveWorkIds.has(exchange.workId) &&
+      (exchange.bindingId === null || (heroes.has(exchange.bindingId) && heldUntil(input, exchange.bindingId) <= nowMs)) &&
+      (exchange.kind === 'recoil' || keys.has(`${exchange.bindingId}:${exchange.workId}`)),
   );
   const free = new Map(state.enemyFreeAtMs);
   for (const exchange of state.active) if (!kept.includes(exchange)) free.set(exchange.workId, Math.max(free.get(exchange.workId) ?? 0, Math.min(exchange.endMs, nowMs) + TURN_GAP_MS));
@@ -172,7 +262,9 @@ function reconcile(state: PlannerState, input: PlannerInput, nowMs: number): Pla
       due.set(pair.key, { atMs: nowMs + delayOf(seed), seed });
     }
   }
-  return { nextId: state.nextId, due, active: kept, enemyFreeAtMs: free };
+  const rotation = new Map<string, Rotation>();
+  for (const bindingId of heroes) rotation.set(bindingId, state.rotation.get(bindingId) ?? newRotation(bindingId, nowMs));
+  return { nextId: state.nextId, due, active: kept, enemyFreeAtMs: free, rotation };
 }
 
 export interface Advance {
@@ -188,8 +280,18 @@ export function advance(previous: PlannerState, input: PlannerInput, nowMs: numb
   const free = new Map(state.enemyFreeAtMs);
   let active = [...state.active];
   let nextId = state.nextId;
-  const pairByKey = new Map(input.pairs.map((pair) => [pair.key, pair]));
-  const ready = [...due.entries()].filter(([, slot]) => slot.atMs <= nowMs).sort((a, b) => a[1].atMs - b[1].atMs || (a[0] < b[0] ? -1 : 1));
+  const rotation = new Map(state.rotation);
+  const eligible = eligiblePairs(input, nowMs);
+  const pairByKey = new Map(eligible.map((pair) => [pair.key, pair]));
+  for (const pair of input.pairs) {
+    const holdEnd = heldUntil(input, pair.bindingId);
+    const slot = due.get(pair.key);
+    if (slot !== undefined && holdEnd > nowMs && slot.atMs < holdEnd) {
+      const seed = nextSeed(slot.seed);
+      due.set(pair.key, { atMs: holdEnd + delayOf(seed), seed });
+    }
+  }
+  const ready = [...due.entries()].filter(([key, slot]) => slot.atMs <= nowMs && pairByKey.has(key)).sort((a, b) => a[1].atMs - b[1].atMs || (a[0] < b[0] ? -1 : 1));
   for (const [key, slot] of ready) {
     const pair = pairByKey.get(key);
     if (pair === undefined) continue;
@@ -204,19 +306,23 @@ export function advance(previous: PlannerState, input: PlannerInput, nowMs: numb
       due.set(key, { atMs: nowMs + delayOf(seed), seed });
       continue;
     }
-    const exchange = build(nextId, 'attack', pair, pair.workId, pair.minionType, nowMs, false);
+    const current = rotation.get(pair.bindingId) ?? newRotation(pair.bindingId, nowMs);
+    const choice = chooseKind(current, pair.heroId, input, active, nowMs);
+    rotation.set(pair.bindingId, choice.rotation);
+    const exchange = build(nextId, choice.kind, pair, pair.workId, pair.minionType, nowMs, false);
     nextId += 1;
     active = [...active, exchange];
     const seed = nextSeed(slot.seed);
     due.set(key, { atMs: exchange.heroEndMs + delayOf(seed), seed });
   }
-  state = { nextId, due, active, enemyFreeAtMs: free };
-  return { state, nextWakeMs: nextWake(state, nowMs) };
+  state = { nextId, due, active, enemyFreeAtMs: free, rotation };
+  return { state, nextWakeMs: nextWake(state, input, nowMs) };
 }
 
-function nextWake(state: PlannerState, nowMs: number): number | null {
+function nextWake(state: PlannerState, input: PlannerInput, nowMs: number): number | null {
   const times: number[] = [];
   for (const slot of state.due.values()) times.push(slot.atMs);
+  for (const holdEnd of input.holdUntil?.values() ?? []) times.push(holdEnd);
   for (const exchange of state.active) times.push(exchange.heroEndMs, exchange.impactMs, exchange.hitEndMs, exchange.counterStartMs, exchange.counterImpactMs, exchange.counterEndMs, exchange.flinchEndMs, exchange.fxEndMs, exchange.endMs);
   const upcoming = times.filter((time) => time > nowMs);
   return upcoming.length === 0 ? null : Math.min(...upcoming);
@@ -229,7 +335,9 @@ function nextWake(state: PlannerState, nowMs: number): number | null {
 export function requestCast(previous: PlannerState, input: PlannerInput, workId: string, nowMs: number): PlannerState {
   const state = reconcile(previous, input, nowMs);
   if (!input.liveWorkIds.has(workId)) return state;
-  const candidates = input.pairs.filter((pair) => pair.workId === workId).sort((a, b) => (a.bindingId < b.bindingId ? -1 : a.bindingId > b.bindingId ? 1 : 0));
+  if (state.active.some((exchange) => exchange.kind === 'ultimate' && exchange.workId === workId && nowMs < exchange.hitEndMs)) return state;
+  const candidates = eligiblePairs(input, nowMs)
+    .filter((pair) => pair.workId === workId).sort((a, b) => (a.bindingId < b.bindingId ? -1 : a.bindingId > b.bindingId ? 1 : 0));
   const withoutThisEnemy = state.active.filter((exchange) => exchange.workId !== workId);
   const hero = candidates.find((pair) => !withoutThisEnemy.some((exchange) => exchange.bindingId === pair.bindingId && exchange.flinchEndMs > nowMs));
   const kind: ExchangeKind = hero !== undefined && layerCount(withoutThisEnemy) < MAX_CONCURRENT_EXCHANGES ? 'cast' : 'recoil';
@@ -237,7 +345,7 @@ export function requestCast(previous: PlannerState, input: PlannerInput, workId:
   const exchange = build(state.nextId, kind, kind === 'cast' ? (hero ?? null) : null, workId, minionType, nowMs, true);
   const due = new Map(state.due);
   if (kind === 'cast' && hero !== undefined) due.set(hero.key, { atMs: exchange.heroEndMs + delayOf(nextSeed(state.due.get(hero.key)?.seed ?? seedOf(hero.key))), seed: nextSeed(state.due.get(hero.key)?.seed ?? seedOf(hero.key)) });
-  return { nextId: state.nextId + 1, due, active: [...withoutThisEnemy, exchange], enemyFreeAtMs: state.enemyFreeAtMs };
+  return { nextId: state.nextId + 1, due, active: [...withoutThisEnemy, exchange], enemyFreeAtMs: state.enemyFreeAtMs, rotation: state.rotation };
 }
 
 /** What the scene draws at one instant. A hero animates until `heroEndMs`; an enemy recoils from `impactMs` to `hitEndMs`, strikes back from `counterStartMs` to `counterEndMs`, and the hero flinches until `flinchEndMs`. */
@@ -250,6 +358,8 @@ export interface EnemyView {
   exchangeId: number;
   strong: boolean;
   power: Power;
+  /** When the hit began on the planner clock. A scene that commits the hit late starts its animation this far in. */
+  impactMs: number;
   /** The hero the recoil is away from, or null for a recoil with no hero. */
   bindingId: string | null;
 }
@@ -300,7 +410,7 @@ export function snapshotOf(state: PlannerState, nowMs: number): ExchangeSnapshot
     if (exchange.kind === 'ultimate' && exchange.bindingId !== null && nowMs >= exchange.startMs && nowMs < exchange.fxEndMs) {
       ultimates.set(exchange.bindingId, { exchangeId: exchange.id, workId: exchange.workId, startMs: exchange.startMs, elapsedMs: nowMs - exchange.startMs });
     }
-    if (nowMs >= exchange.impactMs && nowMs < exchange.hitEndMs) enemies.set(exchange.workId, { exchangeId: exchange.id, strong: exchange.strong, power: exchange.power, bindingId: exchange.bindingId });
+    if (nowMs >= exchange.impactMs && nowMs < exchange.hitEndMs) enemies.set(exchange.workId, { exchangeId: exchange.id, strong: exchange.strong, power: exchange.power, impactMs: exchange.impactMs, bindingId: exchange.bindingId });
     if (exchange.kind !== 'recoil' && exchange.bindingId !== null) {
       if (nowMs >= exchange.counterStartMs && nowMs < exchange.counterEndMs) counters.set(exchange.workId, { exchangeId: exchange.id, bindingId: exchange.bindingId });
       if (nowMs >= exchange.counterImpactMs && nowMs < exchange.flinchEndMs) flinches.set(exchange.bindingId, { exchangeId: exchange.id, workId: exchange.workId });

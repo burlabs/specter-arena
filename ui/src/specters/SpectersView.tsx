@@ -111,7 +111,7 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
   const ultimateName = heroId === undefined ? null : ultimateNameOf(heroId);
   const ultimateReady = heroId !== undefined && ultimateAssets.ready.has(heroId);
   const playingUltimate = practice.snapshot.ultimates.get(PRACTICE_HERO);
-  const ultimateShot = playingUltimate === undefined || heroId === undefined ? null : { ...showcaseUltimateShot(layout, stageWidth), key: `${PRACTICE_HERO}:${playingUltimate.exchangeId}`, heroId, elapsedMs: playingUltimate.elapsedMs };
+  const ultimateShot = playingUltimate === undefined || heroId === undefined ? null : { ...showcaseUltimateShot(layout, stageWidth), key: `${PRACTICE_HERO}:${playingUltimate.exchangeId}`, heroId, startMs: playingUltimate.startMs, elapsedMs: playingUltimate.elapsedMs };
   const stageStyle = { height: `${layout.heightPx.toFixed(1)}px`, '--sa-sprite-patchling': patchling.status === 'ready' ? `url("${patchling.art.url}")` : undefined } as CSSProperties;
 
   return (
@@ -164,6 +164,7 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
                     recoil={1}
                     strong={hit?.strong ?? false}
                     power={hit?.power ?? 'attack'}
+                    hitStartMs={hit?.impactMs}
                     lunge={-1}
                   />
                 </span>

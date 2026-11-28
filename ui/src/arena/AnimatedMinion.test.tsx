@@ -132,3 +132,58 @@ describe('AnimatedMinion hit power', () => {
     expect(idle.container.querySelector<HTMLElement>('.sa-minion')?.style.getPropertyValue('--sa-recoil-mag')).toBe('');
   });
 });
+
+describe('AnimatedMinion late hit', () => {
+  const hit = (props: Partial<Parameters<typeof AnimatedMinion>[0]> = {}) => render(<AnimatedMinion minionType="patchling" animation="hit" animate spriteReady requestId={5} {...props} />);
+  const late = (container: HTMLElement) => container.querySelector<HTMLElement>('.sa-minion')?.style.getPropertyValue('--sa-hit-late');
+
+  it('starts a hit that was committed late that far into its animation, and not at all for one on time', () => {
+    vi.setSystemTime(10_000);
+    expect(late(hit({ hitStartMs: 10_000 }).container)).toBe('0ms');
+    expect(late(hit({ hitStartMs: 9_870 }).container)).toBe('-130ms');
+    expect(late(hit().container)).toBe('0ms');
+    expect(late(hit({ hitStartMs: 10_400 }).container)).toBe('0ms');
+  });
+
+  it('never starts past the end of the hit, so a hit that was nearly missed still shows its last part', () => {
+    vi.setSystemTime(10_000);
+    expect(late(hit({ hitStartMs: 9_000 }).container)).toBe('-320ms');
+    expect(late(render(<AnimatedMinion minionType="patchbrute" animation="hit" animate spriteReady requestId={6} hitStartMs={9_000} />).container)).toBe('-420ms');
+  });
+
+  it('keeps the start it first rendered with while the same hit re-renders, and takes a new one for the next hit', () => {
+    vi.setSystemTime(10_000);
+    const { container, rerender } = hit({ hitStartMs: 9_900 });
+    expect(late(container)).toBe('-100ms');
+    vi.setSystemTime(10_200);
+    rerender(<AnimatedMinion minionType="patchling" animation="hit" animate spriteReady requestId={5} hitStartMs={9_900} />);
+    expect(late(container)).toBe('-100ms');
+    rerender(<AnimatedMinion minionType="patchling" animation="hit" animate spriteReady requestId={6} hitStartMs={10_150} />);
+    expect(late(container)).toBe('-50ms');
+  });
+
+  it('reports the hit complete that much sooner, and leaves attack and defeat timing alone', () => {
+    vi.setSystemTime(10_000);
+    const done = vi.fn();
+    hit({ hitStartMs: 9_900, onAnimationComplete: done });
+    act(() => void vi.advanceTimersByTime(219));
+    expect(done).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(done).toHaveBeenCalledWith(5);
+    const attacked = vi.fn();
+    render(<AnimatedMinion minionType="patchling" animation="attack" animate spriteReady requestId={7} hitStartMs={9_000} onAnimationComplete={attacked} />);
+    act(() => void vi.advanceTimersByTime(MINION_DURATIONS_MS.patchling.attack - 1));
+    expect(attacked).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1));
+    expect(attacked).toHaveBeenCalledWith(7);
+  });
+
+  it('sets no start variable on an attack or an idle minion', () => {
+    vi.setSystemTime(10_000);
+    const attack = render(<AnimatedMinion minionType="patchling" animation="attack" animate spriteReady hitStartMs={9_000} />);
+    expect(late(attack.container)).toBe('');
+    const idle = render(<AnimatedMinion minionType="patchling" animation="idle" animate spriteReady hitStartMs={9_000} />);
+    expect(idle.container.querySelector<HTMLElement>('.sa-minion')?.getAttribute('style')).toBeNull();
+  });
+});
+

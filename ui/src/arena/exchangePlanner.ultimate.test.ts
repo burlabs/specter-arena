@@ -81,7 +81,7 @@ describe('snapshotOf for an Ultimate', () => {
     expect(snapshotOf(state, 1_609).heroes.get('b')?.kind).toBe('ultimate');
     expect(snapshotOf(state, 1_610).heroes.size).toBe(0);
     expect(snapshotOf(state, 1_949).enemies.size).toBe(0);
-    expect(snapshotOf(state, 1_950).enemies.get('w1')).toMatchObject({ exchangeId: 4, strong: true, power: 'ultimate', bindingId: 'b' });
+    expect(snapshotOf(state, 1_950).enemies.get('w1')).toMatchObject({ exchangeId: 4, strong: true, power: 'ultimate', impactMs: 1_950, bindingId: 'b' });
     expect(snapshotOf(state, 2_270).enemies.size).toBe(0);
   });
 

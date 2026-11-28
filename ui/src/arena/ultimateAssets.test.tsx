@@ -124,6 +124,21 @@ describe('createUltimateAssets', () => {
     expect([...assets.getState().ready].sort()).toEqual(['ember', 'rattle', 'reeve', 'vell']);
   });
 
+  it('drops its references to an evicted hero without touching their source, so the browser keeps its cached copy', async () => {
+    const { assets, requestedFor, finish, advance } = harness();
+    for (const heroId of ['vell', 'stitch', 'reeve', 'rattle']) {
+      assets.warm(heroId);
+      await finish(heroId);
+      advance(10);
+    }
+    const stitch = requestedFor('stitch');
+    assets.warm('vell');
+    advance(10);
+    assets.warm('ember');
+    expect(assets.statusOf('stitch')).toBe('idle');
+    expect(stitch.map((image) => image.src)).toEqual(['charge', 'launch', 'flight', 'impact', 'dissipate'].map((phase) => `/ultimates/stitch-${phase}.webp`));
+  });
+
   it('never drops a hero that is playing, and waits when every held hero is playing', async () => {
     const { assets, requestedFor, finish, advance } = harness();
     for (const heroId of ['vell', 'stitch', 'reeve', 'rattle']) {

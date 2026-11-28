@@ -652,6 +652,14 @@
   animation: sa-arena-minion-spark 380ms ease-out 1 both;
 }
 
+/* A hit that React commits late starts that far into its animation, so the recoil stays on the clock of the effect that caused it. */
+.specter-arena-root .sa-minion--patchling.sa-is-animated.sa-is-hit,
+.specter-arena-root .sa-minion--patchbrute.sa-is-animated.sa-is-hit,
+.specter-arena-root .sa-minion.sa-is-animated.sa-is-hit .sa-minion-impact i.sa-minion-impact__flash,
+.specter-arena-root .sa-minion.sa-is-animated.sa-is-hit .sa-minion-impact i.sa-minion-impact__chip {
+  animation-delay: var(--sa-hit-late, 0ms);
+}
+
 /* FP-21: the strike that travels from a hero to its target, tinted per hero. Drawn only while an exchange plays. */
 .specter-arena-root .sa-strike-layer {
   position: absolute;

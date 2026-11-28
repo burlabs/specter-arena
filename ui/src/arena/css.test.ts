@@ -127,6 +127,14 @@ describe('arena.css', () => {
     expect(block).not.toMatch(/!important|requestAnimationFrame|position:\s*fixed/);
   });
 
+  it('starts a late hit part-way in through --sa-hit-late on the recoil, the flash and the chips', () => {
+    const rule = css.match(/\.sa-minion--patchling\.sa-is-animated\.sa-is-hit,[^{]*\{[^}]*animation-delay: var\(--sa-hit-late, 0ms\);[^}]*\}/);
+    expect(rule?.[0]).toContain('.sa-minion--patchbrute.sa-is-animated.sa-is-hit');
+    expect(rule?.[0]).toContain('sa-minion-impact__flash');
+    expect(rule?.[0]).toContain('sa-minion-impact__chip');
+    expect(css.indexOf(rule?.[0] ?? '')).toBeGreaterThan(css.indexOf('animation: sa-arena-minion-spark 380ms'));
+  });
+
   it('picks sheet frames with steps() and the flight loop, and carries no text in the layer', () => {
     expect(css).toMatch(/steps\(var\(--sa-ult-n\), jump-none\)/);
     expect(css).toMatch(/sa-arena-ult-frames var\(--sa-ult-frame-ms\)[^;]*var\(--sa-ult-loops\) both/);

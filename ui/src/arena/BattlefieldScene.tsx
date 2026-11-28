@@ -162,7 +162,7 @@ interface EnemyTokenProps {
   spriteReady: boolean;
   facing: 'left' | 'right';
   /** Set while the enemy recoils from a hero's hit or a milestone. */
-  hit: { exchangeId: number; strong: boolean; power: Power; recoil: -1 | 1 } | null;
+  hit: { exchangeId: number; strong: boolean; power: Power; impactMs: number; recoil: -1 | 1 } | null;
   /** Set while the enemy strikes back at its hero; `lunge` is the screen direction toward the hero. */
   counter: { exchangeId: number; lunge: -1 | 1 } | null;
   onSelect: () => void;
@@ -199,6 +199,7 @@ function EnemyToken({ enemy, position, selected, roving, animate, celebrating, s
         lunge={counter?.lunge ?? 1}
         strong={hit?.strong ?? false}
         power={hit?.power ?? 'attack'}
+        hitStartMs={hit?.impactMs}
       />
       <span className="sa-token__label" aria-hidden="true">
         {enemy.title}
@@ -357,7 +358,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
     if (view === undefined) return null;
     const here = placement.enemies.get(enemy.workId);
     const there = view.bindingId === null ? undefined : placement.specters.get(view.bindingId);
-    return { exchangeId: view.exchangeId, strong: view.strong, power: view.power, recoil: here !== undefined && there !== undefined && here.x < there.x ? -1 : 1 };
+    return { exchangeId: view.exchangeId, strong: view.strong, power: view.power, impactMs: view.impactMs, recoil: here !== undefined && there !== undefined && here.x < there.x ? -1 : 1 };
   };
 
   const enemyCounter = (enemy: SceneEnemy): EnemyTokenProps['counter'] => {
