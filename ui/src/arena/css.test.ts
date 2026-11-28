@@ -116,4 +116,26 @@ describe('arena.css', () => {
     expect(provided.filter((hex) => css.toLowerCase().includes(hex))).toEqual([]);
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
+
+  it('defines the Ultimate layer, the hero gesture and the larger hit flash, all scoped and all before the reduced-motion block', () => {
+    const wanted = ['.sa-ult-layer', '.sa-ult', '.sa-ult__mover', '.sa-ult__target', '.sa-ult__sheet', '.sa-ult__sheet--flight', '.sa-hero.sa-is-ultimate.sa-is-animated .sa-hero__img', '.sa-minion-impact.sa-minion-impact--ultimate i.sa-minion-impact__flash'];
+    for (const selector of wanted) expect(selectors, selector).toContain(`.specter-arena-root ${selector}`);
+    expect(keyframes).toEqual(expect.arrayContaining(['sa-arena-ult-frames', 'sa-arena-ult-window', 'sa-arena-ult-window-fade', 'sa-arena-ult-travel', 'sa-arena-ult-lean', 'sa-arena-ult-release']));
+    const block = css.slice(css.indexOf('.specter-arena-root .sa-ult-layer'), css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(block).toContain('z-index: 5');
+    expect(block).toContain('pointer-events: none');
+    expect(block).not.toMatch(/!important|requestAnimationFrame|position:\s*fixed/);
+  });
+
+  it('picks sheet frames with steps() and the flight loop, and carries no text in the layer', () => {
+    expect(css).toMatch(/steps\(var\(--sa-ult-n\), jump-none\)/);
+    expect(css).toMatch(/sa-arena-ult-frames var\(--sa-ult-frame-ms\)[^;]*var\(--sa-ult-loops\) both/);
+    expect(css.slice(css.indexOf('.sa-ult-layer'), css.lastIndexOf('@media (prefers-reduced-motion: reduce)'))).not.toMatch(/content:|font-/);
+  });
+
+  it('stacks the Ultimate layer above the strike layer and a playing Ultimate hero above its neighbours', () => {
+    expect(css).toMatch(/\.sa-strike-layer \{[^}]*z-index: 4/);
+    expect(css).toMatch(/\.sa-ult-layer \{[^}]*z-index: 5/);
+    expect(css).toMatch(/\.sa-token--specter:has\(\.sa-hero\.sa-is-ultimate\) \{[^}]*z-index: 4/);
+  });
 });

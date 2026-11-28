@@ -2,6 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PRACTICE_HERO, PRACTICE_TARGET, usePracticeExchange } from './usePracticeExchange';
 
+const status = vi.hoisted(() => ({ value: 'idle' as 'idle' | 'loading' | 'ready' | 'failed' }));
+vi.mock('./ultimateAssets', async (importOriginal) => ({ ...(await importOriginal<typeof import('./ultimateAssets')>()), ultimateStatusOf: () => status.value }));
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
@@ -37,5 +40,42 @@ describe('usePracticeExchange', () => {
     expect(live.result.current.playing).toBe(true);
     live.rerender({ enabled: false });
     expect(live.result.current.playing).toBe(false);
+  });
+});
+
+describe('usePracticeExchange Ultimate', () => {
+  it('plays a full Ultimate once the hero sheets are ready, ignores a press while it plays, and ends after the last strike', async () => {
+    status.value = 'ready';
+    const { result } = renderHook(() => usePracticeExchange('vell', 'patchling', true));
+    act(() => result.current.play('ultimate'));
+    expect(result.current.playing).toBe(true);
+    expect(result.current.snapshot.heroes.get(PRACTICE_HERO)?.kind).toBe('ultimate');
+    expect(result.current.snapshot.ultimates.get(PRACTICE_HERO)?.exchangeId).toBe(1);
+    act(() => result.current.play('ultimate'));
+    act(() => result.current.play('attack'));
+    expect(result.current.snapshot.ultimates.get(PRACTICE_HERO)?.exchangeId).toBe(1);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(950)));
+    expect(result.current.snapshot.enemies.get(PRACTICE_TARGET)).toMatchObject({ strong: true, power: 'ultimate' });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(650)));
+    expect(result.current.snapshot.ultimates.size).toBe(0);
+    expect(result.current.playing).toBe(true);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)));
+    expect(result.current.playing).toBe(false);
+    expect(result.current.snapshot.heroes.size + result.current.snapshot.ultimates.size + result.current.snapshot.enemies.size + result.current.snapshot.counters.size + result.current.snapshot.flinches.size).toBe(0);
+  });
+
+  it('refuses an Ultimate while the sheets are loading or failed, and for a hero with none', () => {
+    for (const value of ['idle', 'loading', 'failed'] as const) {
+      status.value = value;
+      const { result } = renderHook(() => usePracticeExchange('vell', 'patchling', true));
+      act(() => result.current.play('ultimate'));
+      expect(result.current.playing, value).toBe(false);
+      act(() => result.current.play('cast'));
+      expect(result.current.playing, value).toBe(true);
+    }
+    status.value = 'ready';
+    const unknown = renderHook(() => usePracticeExchange('not-a-hero', 'patchling', true));
+    act(() => unknown.result.current.play('ultimate'));
+    expect(unknown.result.current.playing).toBe(false);
   });
 });

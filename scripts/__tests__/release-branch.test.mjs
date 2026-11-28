@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { UI_ICON_RASTERS } from '../check-provenance.mjs';
+import { UI_ICON_RASTERS, ULTIMATE_SHEETS } from '../check-provenance.mjs';
 import { defaultRun, packageRelease } from '../package.mjs';
 import {
   RELEASE_BRANCH,
@@ -71,6 +71,7 @@ function baseFiles(overrides = {}) {
     'app-registry.json': '[]\n',
     'infra/package.json': '{}\n',
     ...Object.fromEntries(UI_ICON_RASTERS.map((path) => [path, 'icon\n'])),
+    ...Object.fromEntries([...ULTIMATE_SHEETS, 'ui/ultimates/manifest.json'].map((path) => [path, 'sheet\n'])),
     'backend/app.py': 'app = 1\n',
     'ui/src/a.ts': 'export const a = 1;\n',
   };

@@ -105,3 +105,30 @@ describe('AnimatedMinion', () => {
     expect((container.firstElementChild as HTMLElement).getAttribute('style')).toBeNull();
   });
 });
+
+describe('AnimatedMinion hit power', () => {
+  const hit = (props: Partial<Parameters<typeof AnimatedMinion>[0]>) => {
+    const { container } = render(<AnimatedMinion minionType="patchling" animation="hit" animate spriteReady {...props} />);
+    return container.querySelector<HTMLElement>('.sa-minion');
+  };
+
+  it('recoils 1 for an attack, 1.8 for a milestone cast and 2.6 for an Ultimate, by the same hit duration', () => {
+    expect(hit({})?.style.getPropertyValue('--sa-recoil-mag')).toBe('1');
+    expect(hit({ strong: true })?.style.getPropertyValue('--sa-recoil-mag')).toBe('1.8');
+    expect(hit({ strong: true, power: 'cast' })?.style.getPropertyValue('--sa-recoil-mag')).toBe('1.8');
+    expect(hit({ strong: true, power: 'ultimate' })?.style.getPropertyValue('--sa-recoil-mag')).toBe('2.6');
+    expect(hit({ power: 'ultimate' })?.style.getPropertyValue('--sa-recoil-mag')).toBe('2.6');
+    expect(MINION_DURATIONS_MS.patchling.hit).toBe(320);
+    expect(MINION_DURATIONS_MS.patchbrute.hit).toBe(420);
+  });
+
+  it('adds the larger flash only for an Ultimate, and only while it is a hit', () => {
+    const ultimate = render(<AnimatedMinion minionType="patchbrute" animation="hit" animate spriteReady power="ultimate" />);
+    expect(ultimate.container.querySelector('.sa-minion-impact--ultimate')).not.toBeNull();
+    const plain = render(<AnimatedMinion minionType="patchbrute" animation="hit" animate spriteReady strong />);
+    expect(plain.container.querySelector('.sa-minion-impact--ultimate')).toBeNull();
+    const idle = render(<AnimatedMinion minionType="patchbrute" animation="idle" animate spriteReady power="ultimate" />);
+    expect(idle.container.querySelector('.sa-minion-impact')).toBeNull();
+    expect(idle.container.querySelector<HTMLElement>('.sa-minion')?.style.getPropertyValue('--sa-recoil-mag')).toBe('');
+  });
+});

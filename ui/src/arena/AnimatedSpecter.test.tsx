@@ -97,3 +97,26 @@ describe('AnimatedSpecter', () => {
     expect(container.querySelector('.sa-hero__fx')).toBeNull();
   });
 });
+
+describe('AnimatedSpecter ultimate', () => {
+  it('plays the gesture with its charge and launch times and the direction away from the target, and draws no in-sprite layer', async () => {
+    const { container } = render(<AnimatedSpecter heroId="vell" animate initials="V" animation="ultimate" flip={-1} />);
+    await waitFor(() => expect(sprite(container)).not.toBeNull());
+    const hero = sprite(container);
+    expect(hero?.className).toContain('sa-is-ultimate');
+    expect(hero?.getAttribute('data-animation')).toBe('ultimate');
+    expect(hero?.style.getPropertyValue('--sa-ult-charge')).toBe('300ms');
+    expect(hero?.style.getPropertyValue('--sa-ult-launch')).toBe('150ms');
+    expect(hero?.style.getPropertyValue('--sa-ult-dir')).toBe('-1');
+    expect(container.querySelector('.sa-hero__fx')).toBeNull();
+  });
+
+  it('stays idle when animation is off or the hero has no timing, and sets no gesture variables for other moves', async () => {
+    const off = render(<AnimatedSpecter heroId="vell" animate={false} initials="V" animation="ultimate" />);
+    await waitFor(() => expect(sprite(off.container)).not.toBeNull());
+    expect(sprite(off.container)?.getAttribute('data-animation')).toBe('idle');
+    const attack = render(<AnimatedSpecter heroId="vell" animate initials="V" animation="attack" />);
+    await waitFor(() => expect(sprite(attack.container)).not.toBeNull());
+    expect(sprite(attack.container)?.style.getPropertyValue('--sa-ult-charge')).toBe('');
+  });
+});

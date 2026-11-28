@@ -5,7 +5,9 @@ import { setSceneAssetsFailing } from '@kirocrew/app-sdk';
 import { HERO_GAP_PX } from './heroPlacement';
 import { laneSlots } from './laneSlots';
 import { BattlefieldScene } from './BattlefieldScene';
+import { EMPTY_SNAPSHOT } from './exchangePlanner';
 import type { ExchangeSnapshot } from './exchangePlanner';
+import { heroSizePx } from './minionSize';
 import type { PresentationCue } from './PresentationCueLayer';
 import { clearSceneArtCache } from './sceneAssetCache';
 import { buildSceneModel } from './sceneModel';
@@ -446,7 +448,8 @@ describe('celebration', () => {
 describe('exchanges and the paused collector', () => {
   const attacking = (kind: 'attack' | 'cast', recoilFrom: string | null = atlas.bindingId): ExchangeSnapshot => ({
     heroes: new Map([[atlas.bindingId, { exchangeId: 7, kind, workId: model.enemies[0]!.workId }]]),
-    enemies: new Map([[model.enemies[0]!.workId, { exchangeId: 7, strong: kind === 'cast', bindingId: recoilFrom }]]),
+    ultimates: new Map(),
+    enemies: new Map([[model.enemies[0]!.workId, { exchangeId: 7, strong: kind === 'cast', power: kind, bindingId: recoilFrom }]]),
     counters: new Map(),
     flinches: new Map(),
     layers: 1,
@@ -473,10 +476,39 @@ describe('exchanges and the paused collector', () => {
     expect(container.querySelector<HTMLElement>('.sa-minion.sa-is-hit')?.style.getPropertyValue('--sa-recoil')).toBe('1');
   });
 
+  it('draws an Ultimate from the snapshot: the layer after the strike layer, the hero gesture, and a harder minion hit', async () => {
+    const work = model.enemies[0]!.workId;
+    const props = { model, selection: null, onSelect: vi.fn(), motion, cues: [], celebrating: new Set<string>(), onCueComplete: vi.fn() };
+    const { container, rerender } = show();
+    await waitFor(() => expect(container.querySelector('.sa-hero')).not.toBeNull());
+    expect(container.querySelectorAll('.sa-ult')).toHaveLength(0);
+    const ultimate: ExchangeSnapshot = {
+      ...attacking('attack'),
+      heroes: new Map([[atlas.bindingId, { exchangeId: 8, kind: 'ultimate', workId: work }]]),
+      ultimates: new Map([[atlas.bindingId, { exchangeId: 8, workId: work, startMs: 0, elapsedMs: 0 }]]),
+      enemies: new Map([[work, { exchangeId: 8, strong: true, power: 'ultimate', bindingId: atlas.bindingId }]]),
+    };
+    rerender(<BattlefieldScene {...props} exchanges={ultimate} />);
+    await waitFor(() => expect(container.querySelector('.sa-hero.sa-is-ultimate')).not.toBeNull());
+    const stage = container.querySelector('.sa-arena-stage') as HTMLElement;
+    const layers = [...stage.children].map((child) => child.className);
+    expect(layers.indexOf('sa-ult-layer')).toBe(layers.indexOf('sa-strike-layer') + 1);
+    expect(stage.querySelectorAll('.sa-ult')).toHaveLength(1);
+    expect(stage.querySelector('.sa-ult')?.getAttribute('data-ultimate')).toBe('vell');
+    expect(stage.querySelectorAll('.sa-strike')).toHaveLength(0);
+    expect(container.querySelector('.sa-hero__fx')).toBeNull();
+    expect(Number.parseFloat((stage.querySelector('.sa-ult') as HTMLElement).style.getPropertyValue('--sa-ult-w'))).toBeCloseTo(3 * heroSizePx(Number.parseFloat(stage.style.width), Number.parseFloat(stage.style.height)), 1);
+    const hit = container.querySelector<HTMLElement>('.sa-minion.sa-is-hit');
+    expect(hit?.style.getPropertyValue('--sa-recoil-mag')).toBe('2.6');
+    expect(hit?.querySelector('.sa-minion-impact--ultimate')).not.toBeNull();
+    rerender(<BattlefieldScene {...props} exchanges={EMPTY_SNAPSHOT} />);
+    expect(container.querySelectorAll('.sa-ult')).toHaveLength(0);
+  });
+
   it('draws the minion strike toward its hero, then the hero flinch, and no damage anywhere', async () => {
     const work = model.enemies[0]!.workId;
     const props = { model, selection: null, onSelect: vi.fn(), motion, cues: [], celebrating: new Set<string>(), onCueComplete: vi.fn() };
-    const empty = { heroes: new Map(), enemies: new Map(), layers: 0 };
+    const empty = { heroes: new Map(), ultimates: new Map(), enemies: new Map(), layers: 0 };
     const { container, rerender } = show();
     await waitFor(() => expect(container.querySelector('.sa-hero')).not.toBeNull());
     rerender(<BattlefieldScene {...props} exchanges={{ ...empty, counters: new Map([[work, { exchangeId: 9, bindingId: atlas.bindingId }]]), flinches: new Map() }} />);

@@ -150,6 +150,6 @@ test('AX-7 the Specter showcase and its states have no WCAG 2.1 A or AA axe viol
   await expect(page.getByText('No bot holds Tide yet.')).toBeVisible();
   expect(await violations(page), 'a hero nobody holds').toEqual([]);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(page.getByText('Attack and Cast are off because reduced motion is requested.')).toBeVisible();
+  await expect(page.getByText('Attack, Cast and Ultimate are off because reduced motion is requested.')).toBeVisible();
   expect(await violations(page), 'reduced motion').toEqual([]);
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
+import type { Power } from './exchangePlanner';
 import { MINION_COUNTER } from './heroCombat';
 import { EnemyObjectiveSvg, EnemyTaskSvg } from './SceneSvgs';
 
@@ -25,14 +26,19 @@ export interface AnimatedMinionProps {
   recoil?: -1 | 1;
   /** A milestone recoil: the same motion, larger. It is never a health reading. */
   strong?: boolean;
+  /** What hit the minion. An Ultimate recoils harder and flashes larger than an attack or a milestone cast; the hit lasts as long. */
+  power?: Power;
   /** Which way an `attack` lunges on screen: 1 to the right, -1 to the left, toward the hero it strikes. */
   lunge?: -1 | 1;
   onAnimationComplete?: (requestId: number) => void;
 }
 
-function HitEffect({ minionType }: { minionType: MinionType }) {
+/** The recoil magnitude: an attack 1, a milestone cast 1.8, an Ultimate 2.6. */
+export const recoilMagnitude = (strong: boolean, power: Power): number => (power === 'ultimate' ? 2.6 : strong ? 1.8 : 1);
+
+function HitEffect({ minionType, power }: { minionType: MinionType; power: Power }) {
   return (
-    <span className={`sa-minion-impact sa-minion-impact--${minionType}`} aria-hidden="true">
+    <span className={`sa-minion-impact sa-minion-impact--${minionType}${power === 'ultimate' ? ' sa-minion-impact--ultimate' : ''}`} aria-hidden="true">
       <i className="sa-minion-impact__flash" />
       <i className="sa-minion-impact__chip sa-minion-impact__chip--one" />
       <i className="sa-minion-impact__chip sa-minion-impact__chip--two" />
@@ -54,7 +60,7 @@ function DefeatEffect({ minionType }: { minionType: MinionType }) {
  * Decorative only: the animation says nothing about progress, health or acceptance. A one-shot (hit, attack, defeat)
  * reports completion once, by timer when animated and at once when static.
  */
-export function AnimatedMinion({ minionType, animation, animate, spriteReady, defeated = false, facing = 'left', requestId = 0, recoil = 1, strong = false, lunge = 1, onAnimationComplete }: AnimatedMinionProps) {
+export function AnimatedMinion({ minionType, animation, animate, spriteReady, defeated = false, facing = 'left', requestId = 0, recoil = 1, strong = false, power = 'attack', lunge = 1, onAnimationComplete }: AnimatedMinionProps) {
   const completion = useRef(onAnimationComplete);
   completion.current = onAnimationComplete;
   const oneShot = animation === 'hit' || animation === 'attack' || animation === 'defeat';
@@ -73,11 +79,11 @@ export function AnimatedMinion({ minionType, animation, animate, spriteReady, de
   if (defeated) classes.push('sa-is-defeated');
   if (animation === 'hit' && strong) classes.push('sa-is-strong');
   const style =
-    animation === 'hit' ? ({ '--sa-recoil': recoil, '--sa-recoil-mag': strong ? 1.8 : 1 } as CSSProperties) : animation === 'attack' ? ({ '--sa-lunge': lunge } as CSSProperties) : undefined;
+    animation === 'hit' ? ({ '--sa-recoil': recoil, '--sa-recoil-mag': recoilMagnitude(strong, power) } as CSSProperties) : animation === 'attack' ? ({ '--sa-lunge': lunge } as CSSProperties) : undefined;
   return (
     <span key={`${animation}:${requestId}`} className={classes.join(' ')} style={style} data-minion={minionType} data-facing={facing} aria-hidden="true">
       {spriteReady ? <span className="sa-minion__art" /> : minionType === 'patchbrute' ? <EnemyObjectiveSvg title="" decorative className="sa-minion__fallback" /> : <EnemyTaskSvg title="" decorative className="sa-minion__fallback" />}
-      {animation === 'hit' && <HitEffect minionType={minionType} />}
+      {animation === 'hit' && <HitEffect minionType={minionType} power={power} />}
       {animation === 'defeat' && <DefeatEffect minionType={minionType} />}
     </span>
   );
