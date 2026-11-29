@@ -1,6 +1,6 @@
 """FP-22 automatic tasks: creation from attempts, the close-out rule, credit once, reopen,
-backfill, idempotence, the 60 s bot-turn threshold and the guards that keep app-internal slots
-out. The rules are PA-3 items 2 to 4; the bounty is `xp-policy-2`."""
+backfill, idempotence, the short bot turn (FP-34) and the guards that keep app-internal slots
+out. The rules are PA-3 items 2 to 4; the bounty is `xp-policy-3`."""
 
 import logging
 import sqlite3
@@ -19,6 +19,7 @@ from backend.specter_arena.store import (
     start_run,
 )
 from backend.specter_arena.store import tasks as task_module
+from backend.specter_arena.store.dmkey import build_dm_key
 from backend.specter_arena.store.migrate import load_migrations
 from backend.specter_arena.store.owed_answer import owed_answer_reason
 from backend.specter_arena.store.tasks import (
@@ -44,7 +45,7 @@ from .task_fakes import (
     tasks,
     worker_row,
 )
-from .work_fakes import dm_key_of, query, send, table_hash
+from .work_fakes import dm_key_of, observe, query, send, table_hash
 
 PACKAGED = load_migrations()
 START = T0 + 10
@@ -82,16 +83,34 @@ def page(store: Any, as_of: int, **kwargs: Any) -> Any:
         (10**12, 30),
     ],
 )
-def test_the_bounty_is_ten_plus_one_per_full_two_minutes_capped_at_thirty(
+def test_a_worker_earns_ten_plus_one_per_full_two_minutes_capped_at_thirty(
     run_ms: int, xp: int
 ) -> None:
-    assert task_bounty(run_ms) == xp
+    assert task_bounty("worker", run_ms) == xp
+
+
+@pytest.mark.parametrize(
+    ("run_ms", "xp"),
+    [
+        (0, 3),
+        (5_000, 3),
+        (59_999, 3),
+        (60_000, 10),
+        (119_999, 10),
+        (120_000, 11),
+        (10**12, 30),
+    ],
+)
+def test_a_bot_turn_under_sixty_seconds_earns_a_flat_three_and_the_rest_the_same_formula(
+    run_ms: int, xp: int
+) -> None:
+    assert task_bounty("bot-turn", run_ms) == xp
 
 
 @pytest.mark.parametrize("bad", [-1, True, 1.5, "1"])
 def test_the_bounty_refuses_a_bad_run_time(bad: Any) -> None:
     with pytest.raises(Exception, match="run time"):
-        task_bounty(bad)
+        task_bounty("worker", bad)
 
 
 @pytest.mark.parametrize(
@@ -139,7 +158,7 @@ def test_a_worker_that_ends_cleanly_becomes_a_credited_task_with_one_award(tmp_p
     assert (kind, state, reason, running) == ("worker", "credited", "clean-end", 0)
     assert (started, ended, closed, amount) == (START, START + 30_000, START + 30_000, 10)
     award = query(store, "SELECT task_id, binding_id, amount, policy_version FROM task_xp_entry")
-    assert award == [(task_id, bots[0], 10, "xp-policy-2")]
+    assert award == [(task_id, bots[0], 10, "xp-policy-3")]
     assert query(store, "SELECT count(*) FROM xp_entry") == [(0,)]
 
 
@@ -284,17 +303,34 @@ def test_an_ended_attempt_whose_closing_row_is_gone_is_unknown_terminal(tmp_path
         conn.execute("UPDATE attempt SET ended_seq = 1 WHERE kind = 'worker'")
     set_paused(store, False, T0 + 1)
     run_sweep(store, START + 40)
-    assert only(store)[2:4] == ("not-credited", "unknown-terminal")
+    workers = [row for row in tasks(store) if row[1] == "worker"]
+    assert [row[2:4] for row in workers] == [("not-credited", "unknown-terminal")]
 
 
 # ---- bot turns ------------------------------------------------------------------------------
 
 
-def test_a_bot_turn_under_sixty_seconds_is_not_a_task(tmp_path: Path) -> None:
+def test_a_five_second_bot_turn_is_a_credited_task_with_the_small_award(tmp_path: Path) -> None:
+    store, bots = covered_store(tmp_path)
+    bot_turn_rows(store, 0, 1, START, START + 5_000)
+    task_id, kind, state, reason, running, _, ended, closed, amount = only(store)
+    assert (kind, state, reason, running) == ("bot-turn", "credited", "clean-end", 0)
+    assert (ended, closed, amount) == (START + 5_000, START + 5_000, 3)
+    award = query(store, "SELECT task_id, binding_id, amount, policy_version FROM task_xp_entry")
+    assert award == [(task_id, bots[0], 3, "xp-policy-3")]
+
+
+def test_a_bot_turn_of_fifty_nine_seconds_earns_three_and_sixty_one_earns_ten(
+    tmp_path: Path,
+) -> None:
     store, _ = covered_store(tmp_path)
     bot_turn_rows(store, 0, 1, START, START + 59_999)
-    assert tasks(store) == []
-    assert len(query(store, "SELECT 1 FROM attempt WHERE kind = 'bot-turn'")) == 1
+    bot_turn_rows(store, 0, 2, START + 70_000, START + 70_000 + 61_000)
+    assert [(row[1], row[2], row[8]) for row in tasks(store)] == [
+        ("bot-turn", "credited", 3),
+        ("bot-turn", "credited", 10),
+    ]
+    assert award_total(store) == 13
 
 
 def test_a_bot_turn_of_exactly_sixty_seconds_is_a_credited_task(tmp_path: Path) -> None:
@@ -304,6 +340,146 @@ def test_a_bot_turn_of_exactly_sixty_seconds_is_a_credited_task(tmp_path: Path) 
     assert row[1:4] == ("bot-turn", "credited", "clean-end") and row[8] == 10
 
 
+def test_a_zero_length_bot_turn_is_still_a_credited_task(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    bot_turn_rows(store, 0, 1, START, START)
+    row = only(store)
+    assert row[1:4] == ("bot-turn", "credited", "clean-end") and row[8] == 3
+
+
+def test_a_short_bot_turn_with_a_real_question_card_is_not_credited(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    bot_turn_rows(store, 0, 1, START, START + 5_000, needsInput=True)
+    bot_turn_rows(
+        store,
+        1,
+        1,
+        START + 10_000,
+        START + 15_000,
+        end="chat-done",
+        start_facts={"pendingApproval": True},
+    )
+    assert [row[2:4] for row in tasks(store)] == [("not-credited", "waiting-at-end")] * 2
+    assert award_total(store) == 0
+
+
+def test_a_short_bot_turn_over_a_coverage_gap_is_not_credited(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    bot_turn_rows(store, 0, 1, START, None)
+    send(store, CoverageMark("close", START + 1_000, "disconnect"))
+    send(store, CoverageMark("open-covered", START + 2_000))
+    beat(store, START + 5_000)
+    key = build_dm_key(dm_key_of(0))
+    idle: dict[str, Any] = {
+        "turn": 1,
+        "turnGen": "cd01",
+        "lastActivityMs": START + 5_000,
+        "running": False,
+    }
+    send(store, observe(store, key, START + 5_000, **idle))
+    assert only(store)[2:4] == ("not-credited", "coverage-gap")
+    assert award_total(store) == 0
+
+
+def test_a_short_bot_turn_the_collector_never_covered_is_not_credited(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path, covered=False)
+    bot_turn_rows(store, 0, 1, START, START + 5_000)
+    assert only(store)[2:4] == ("not-credited", "coverage-gap")
+
+
+def test_short_turn_credit_is_written_once_when_the_sweep_runs_again(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    bot_turn_rows(store, 0, 1, START, START + 5_000)
+    before = hashes(store)
+    for at in (START + 10_000, START + 10 * MIN):
+        assert run_sweep(store, at) == 0
+    assert hashes(store) == before
+    assert award_total(store) == 3
+
+
+def short_turns(store: Any, bot: int, first: int, count: int, step: int = 5_000) -> None:
+    for number in range(count):
+        at = START + first + number * step
+        bot_turn_rows(store, bot, first + number + 1, at, at + 1_000)
+
+
+def test_a_bot_gets_at_most_six_short_turn_tasks_in_a_rolling_hour(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    short_turns(store, 0, 0, 10)
+    assert len(tasks(store)) == 6
+    assert award_total(store) == 18
+    assert run_sweep(store, START + 10 * MIN) == 0
+    assert len(tasks(store)) == 6
+
+
+def test_the_cap_is_per_bot_and_does_not_touch_workers_or_long_turns(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    short_turns(store, 0, 0, 8)
+    short_turns(store, 1, 100, 3)
+    run_worker(store, 0, 77, START + 50_000, START + 51_000)
+    bot_turn_rows(store, 0, 99, START + 60_000, START + 125_000)
+    by = [(row[1], row[8]) for row in tasks(store)]
+    assert by.count(("bot-turn", 3)) == 6 + 3
+    assert ("worker", 10) in by and ("bot-turn", 10) in by
+
+
+def test_a_short_turn_over_the_cap_gets_no_task_row_and_the_next_hour_is_free(
+    tmp_path: Path,
+) -> None:
+    store, _ = covered_store(tmp_path)
+    short_turns(store, 0, 0, 7)
+    assert len(tasks(store)) == 6
+    later = 61 * MIN
+    bot_turn_rows(store, 0, 50, START + later, START + later + 1_000)
+    assert len(tasks(store)) == 7
+    assert award_total(store) == 21
+
+
+def test_a_turn_over_the_cap_that_runs_on_to_a_minute_becomes_a_task(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    short_turns(store, 0, 0, 6)
+    bot_turn_rows(store, 0, 60, START + 40_000, None)
+    assert len(tasks(store)) == 6
+    beat(store, START + 40_000 + 60_000)
+    assert len(tasks(store)) == 7
+    assert tasks(store)[-1][2] == "open"
+
+
+def test_a_short_turn_that_ended_long_ago_is_not_back_filled(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    set_paused(store, True, T0)
+    short_turns(store, 0, 0, 2)
+    set_paused(store, False, T0 + 1)
+    assert run_sweep(store, START + 3 * 60 * MIN) == 0
+    assert tasks(store) == []
+    assert len(query(store, "SELECT 1 FROM attempt WHERE kind = 'bot-turn'")) == 2
+
+
+def test_the_store_itself_refuses_a_seventh_short_award_in_an_hour(tmp_path: Path) -> None:
+    store, bots = covered_store(tmp_path)
+    short_turns(store, 0, 0, 6)
+    with store.write() as conn:
+        conn.execute(
+            "INSERT INTO task (task_id, attempt_id, binding_id, kind, started_ms, ended_ms,"
+            " running, end_signal, state, created_ms, updated_ms)"
+            " VALUES (?, ?, ?, 'bot-turn', ?, ?, 0, 'row-idle', 'open', 1, 1)",
+            ("tsk_" + "e" * 24, "att_" + "e" * 24, bots[0], START + 55_000, START + 56_000),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="at most 6"):
+            conn.execute(
+                "INSERT INTO task_xp_entry (entry_id, task_id, binding_id, amount, policy_version,"
+                " created_ms) VALUES (?, ?, ?, 3, 'xp-policy-3', 1)",
+                ("txe_" + "e" * 24, "tsk_" + "e" * 24, bots[0]),
+            )
+
+
+def test_a_short_worker_still_earns_the_worker_amount(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    run_worker(store, 0, 1, START, START + 5_000)
+    row = only(store)
+    assert row[1:4] == ("worker", "credited", "clean-end") and row[8] == 10
+
+
 def test_a_bot_turn_closed_by_chat_done_is_credited(tmp_path: Path) -> None:
     store, _ = covered_store(tmp_path)
     bot_turn_rows(store, 0, 1, START, START + 3 * MIN, end="chat-done")
@@ -311,16 +487,23 @@ def test_a_bot_turn_closed_by_chat_done_is_credited(tmp_path: Path) -> None:
     assert row[2:4] == ("credited", "clean-end") and row[8] == 11
 
 
-def test_a_running_bot_turn_becomes_an_open_task_once_it_passes_sixty_seconds(
+def test_a_running_bot_turn_is_an_open_task_from_its_first_row_and_closes_when_it_ends(
     tmp_path: Path,
 ) -> None:
     store, _ = covered_store(tmp_path)
     bot_turn_rows(store, 0, 1, START, None)
-    assert tasks(store) == []
-    beat(store, START + 59_999)
-    assert tasks(store) == []
-    beat(store, START + 60_000)
     assert only(store)[1:3] == ("bot-turn", "open")
+    beat(store, START + 5_000)
+    key = build_dm_key(dm_key_of(0))
+    idle: dict[str, Any] = {
+        "turn": 1,
+        "turnGen": "cd01",
+        "lastActivityMs": START + 5_000,
+        "running": False,
+    }
+    send(store, observe(store, key, START + 5_000, **idle))
+    row = only(store)
+    assert row[1:4] == ("bot-turn", "credited", "clean-end") and row[8] == 3
 
 
 def test_a_bot_turn_ending_with_a_question_pending_is_not_credited(tmp_path: Path) -> None:
@@ -454,13 +637,14 @@ def test_the_first_sweep_backfills_retained_attempts_with_the_same_rule(tmp_path
     migrated = open_store(data)
     try:
         assert query(migrated, "SELECT count(*) FROM task") == [(0,)]
-        assert run_sweep(migrated, START + 7 * MIN) == 2
+        assert run_sweep(migrated, START + 7 * MIN) == 3
         got = tasks(migrated)
         assert [(r[1], r[2], r[3], r[8]) for r in got] == [
             ("worker", "credited", "clean-end", 11),
             ("worker", "not-credited", "waiting-at-end", None),
+            ("bot-turn", "credited", "clean-end", 3),
         ]
-        assert [r[7] for r in got] == [START + 3 * MIN, START + 5 * MIN]
+        assert [r[7] for r in got] == [START + 3 * MIN, START + 5 * MIN, START + 6 * MIN + 10]
         assert run_sweep(migrated, START + 8 * MIN) == 0
     finally:
         migrated.close()

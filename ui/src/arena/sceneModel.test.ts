@@ -77,6 +77,22 @@ describe('enemies', () => {
     expect(model.enemies.find((e) => e.workId === tasks[18]?.taskId)).toBeUndefined();
   });
 
+  it('draws a finished bot turn under a minute at no point, so a chatty bot cannot crowd the defeated minions', () => {
+    const worker = creditedOf(1, bot, { kind: 'worker', runMs: 20_000, xpCredited: 10, closedAtMs: NOW - 9 * HOUR, updatedAtMs: NOW - 9 * HOUR });
+    const shortTurns = Array.from({ length: 20 }, (_, i) => creditedOf(100 + i, bot, { kind: 'bot-turn', runMs: 5_000, xpCredited: 3, closedAtMs: NOW - i * 1_000 - 1, updatedAtMs: NOW - i * 1_000 - 1 }));
+    const minuteTurn = creditedOf(2, bot, { kind: 'bot-turn', runMs: 60_000, xpCredited: 10, closedAtMs: NOW - 8 * HOUR, updatedAtMs: NOW - 8 * HOUR });
+    const model = buildSceneModel(inputsOf({ tasks: [worker, minuteTurn, ...shortTurns] }));
+    expect(model.enemies.map((e) => e.workId).sort()).toEqual([worker.taskId, minuteTurn.taskId].sort());
+  });
+
+  it('draws a running bot turn of any length as a small open minion inside the cap', () => {
+    const running = Array.from({ length: ENEMY_CAP + 5 }, (_, i) => taskOf(300 + i, bot, { kind: 'bot-turn', runMs: 2_000 }));
+    const model = buildSceneModel(inputsOf({ tasks: running }));
+    expect(model.enemies).toHaveLength(ENEMY_CAP);
+    expect(model.enemies.every((e) => e.state === 'open' && e.sizeClass === 'small')).toBe(true);
+    expect(model.overflow.enemies).toBe(5);
+  });
+
   it('caps at 80 keeping the newest updated open tasks and counts the rest as overflow', () => {
     const tasks = [...Array.from({ length: 90 }, (_, i) => taskOf(i + 1, bot, { updatedAtMs: NOW - (i + 1) * 1_000 })), creditedOf(200, bot)];
     const model = buildSceneModel(inputsOf({ tasks, tasksTruncated: true }));

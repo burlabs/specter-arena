@@ -19,7 +19,15 @@ from .paging import Page, build_page, clamp_limit, decode_cursor
 from .roster import Feed, feed_coverage
 from .store import Store
 from .validate import is_time_ms
-from .xp_policy import BOT_TURN_TASK_MIN_MS, TASK_POLICY_VERSION, size_class, task_bounty
+from .xp_policy import (
+    SHORT_TURN_BELOW_MS,
+    SHORT_TURN_CAP_PER_HOUR,
+    SHORT_TURN_RECENT_MS,
+    SHORT_TURN_WINDOW_MS,
+    TASK_POLICY_VERSION,
+    size_class,
+    task_bounty,
+)
 
 _LOG = logging.getLogger("specter_arena.store.tasks")
 
@@ -70,9 +78,11 @@ class _Candidate:
 
 # Which attempts are tasks. A bot turn must be the binding's own DM slot, a worker must not be,
 # so a slot that is neither (a summoning or other app-internal chat never reaches `attempt`, and
-# would not match here either) never becomes a task. Only attempts with no task, or whose task
-# disagrees with them on running or end time, come back: a sweep after an ordinary batch reads a
-# handful of rows.
+# would not match here either) never becomes a task. Every such attempt is one, whatever its
+# length (`xp-policy-3`), except that a short bot turn that ended long ago is not (the hourly cap
+# in `_over_short_cap` cannot be applied to it afterwards). Only attempts with no task, or whose
+# task disagrees with them on running or end time, come back: a sweep after an ordinary batch
+# reads a handful of rows.
 _CANDIDATES = """
 SELECT a.attempt_id, a.binding_id, a.kind, a.slot_key, a.started_ms, a.ended_ms, a.ended_seq,
        a.end_signal, a.running, t.task_id, t.state
@@ -81,7 +91,9 @@ JOIN bot_binding b ON b.binding_id = a.binding_id
 LEFT JOIN task t ON t.attempt_id = a.attempt_id
 WHERE ((a.kind = 'bot-turn' AND a.slot_key = b.dm_key)
        OR (a.kind = 'worker' AND a.slot_key <> b.dm_key))
-  AND (a.kind = 'worker' OR coalesce(a.ended_ms, :now) - a.started_ms >= :min)
+  AND (a.kind = 'worker' OR t.task_id IS NOT NULL
+       OR coalesce(a.ended_ms, :now) - a.started_ms >= :short
+       OR coalesce(a.ended_ms, :now) >= :now - :recent)
   AND (t.task_id IS NULL OR t.running <> a.running OR t.ended_ms IS NOT a.ended_ms)
 ORDER BY a.started_seq, a.attempt_id
 """
@@ -229,7 +241,7 @@ def _close_out(
                 entry_id_for(task_id),
                 task_id,
                 found.binding_id,
-                task_bounty(ended - found.started_ms),
+                task_bounty(found.kind, ended - found.started_ms),
                 TASK_POLICY_VERSION,
                 ended,
             ),
@@ -279,16 +291,55 @@ def sweep_tasks(conn: sqlite3.Connection, now_ms: int) -> int:
     """
     if _collector_paused(conn):
         return 0
-    found = [
-        _candidate(r)
-        for r in conn.execute(_CANDIDATES, {"now": now_ms, "min": BOT_TURN_TASK_MIN_MS})
-    ]
+    params = {"now": now_ms, "short": SHORT_TURN_BELOW_MS, "recent": SHORT_TURN_RECENT_MS}
+    found = [_candidate(r) for r in conn.execute(_CANDIDATES, params)]
     if not found:
         return 0
     cover = _Coverage(conn, min(item.started_ms for item in found), now_ms)
+    touched = 0
     for item in found:
+        if _over_short_cap(conn, item, now_ms):
+            continue
         _apply(conn, item, now_ms, cover)
-    return len(found)
+        touched += 1
+    return touched
+
+
+# Short bot-turn tasks of one bot that started in the hour up to and including `:start`, not
+# counting `:attempt`'s own. A task still running counts as short until it reaches a minute.
+_SHORT_IN_WINDOW = """
+SELECT count(*) FROM task
+WHERE binding_id = :binding AND kind = 'bot-turn' AND attempt_id <> :attempt
+  AND started_ms > :start - :window AND started_ms <= :start
+  AND coalesce(ended_ms, :now) - started_ms < :short
+"""
+
+
+def _is_short_turn(item: _Candidate, now_ms: int) -> bool:
+    if item.kind != BOT_TURN:
+        return False
+    end = now_ms if item.running else _ended_ms(item)
+    return end - item.started_ms < SHORT_TURN_BELOW_MS
+
+
+def _over_short_cap(conn: sqlite3.Connection, item: _Candidate, now_ms: int) -> bool:
+    """A short bot turn with no task yet that would be the 7th in its bot's rolling hour. It gets
+    no task row (a task is never removed, so the decision is made before one exists). If it runs
+    on to a minute it is no longer short and becomes a task then."""
+    if item.task_id is not None or not _is_short_turn(item, now_ms):
+        return False
+    row = conn.execute(
+        _SHORT_IN_WINDOW,
+        {
+            "binding": item.binding_id,
+            "attempt": item.attempt_id,
+            "start": item.started_ms,
+            "window": SHORT_TURN_WINDOW_MS,
+            "now": now_ms,
+            "short": SHORT_TURN_BELOW_MS,
+        },
+    ).fetchone()
+    return int(row[0]) >= SHORT_TURN_CAP_PER_HOUR
 
 
 def _apply(conn: sqlite3.Connection, item: _Candidate, now_ms: int, cover: _Coverage) -> None:
@@ -397,7 +448,7 @@ class TaskView:
 
 _SELECT = """
 SELECT t.task_id, t.binding_id, t.attempt_id, t.kind, t.state, t.close_reason, t.started_ms,
-       t.ended_ms, t.closed_ms, t.updated_ms, t.running, x.amount, k.last_seen_ms
+       t.ended_ms, t.closed_ms, t.updated_ms, t.running, x.amount, k.last_seen_ms, x.policy_version
 FROM task t
 LEFT JOIN task_xp_entry x ON x.task_id = t.task_id
 LEFT JOIN attempt a ON a.attempt_id = t.attempt_id
@@ -408,6 +459,8 @@ _PAGE_SQL = (
     _SELECT
     + """
 WHERE (:state IS NULL OR t.state = :state) AND (:binding IS NULL OR t.binding_id = :binding)
+  AND (:skip_short = 0 OR t.kind <> 'bot-turn' OR t.ended_ms IS NULL
+       OR t.ended_ms - t.started_ms >= :short_ms)
   AND (:after_ms IS NULL OR t.updated_ms < :after_ms
        OR (t.updated_ms = :after_ms AND t.task_id < :after_id))
 ORDER BY t.updated_ms DESC, t.task_id DESC
@@ -439,7 +492,7 @@ def _view(row: Any, feed: Feed, as_of_ms: int) -> TaskView:
         run_ms=run_ms,
         size_class=size_class(run_ms),
         xp_credited=None if row[11] is None else int(row[11]),
-        policy_version=TASK_POLICY_VERSION,
+        policy_version=TASK_POLICY_VERSION if row[13] is None else str(row[13]),
     )
 
 
@@ -465,8 +518,11 @@ def task_page(
     cursor: str | None,
     limit: int | None,
     as_of_ms: int,
+    exclude_short_turns: bool = False,
 ) -> Page[TaskView]:
-    """Tasks newest `updated_ms` first, one read transaction; `as_of_ms` is the only clock."""
+    """Tasks newest `updated_ms` first, one read transaction; `as_of_ms` is the only clock.
+    `exclude_short_turns` leaves out the bot turns that ended in under 60 s; a running turn has no
+    end yet and stays."""
     if state is not None and state not in STATES:
         raise StoreUsageError("state")
     if not is_time_ms(as_of_ms) or as_of_ms < 1:
@@ -482,6 +538,8 @@ def task_page(
                 "binding": binding_id,
                 "after_ms": after_ms,
                 "after_id": after_id,
+                "skip_short": int(exclude_short_turns),
+                "short_ms": SHORT_TURN_BELOW_MS,
                 "n": size + 1,
             },
         ).fetchall()

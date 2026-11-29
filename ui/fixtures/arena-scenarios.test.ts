@@ -112,7 +112,7 @@ describe('arena-perf-1 as the real fixture routes serve it', () => {
     expect(credited).toHaveLength(ARENA_PERF_1.recentlyCredited);
     for (const task of credited) {
       expect(task.closedAtMs ?? 0).toBeGreaterThanOrEqual(FIXTURE_NOW_MS - 24 * 3_600_000);
-      expect(task).toMatchObject({ closeReason: 'clean-end', policyVersion: 'xp-policy-2' });
+      expect(task).toMatchObject({ closeReason: 'clean-end', policyVersion: 'xp-policy-3' });
       expect(task.xpCredited).toBeGreaterThanOrEqual(10);
     }
   });
@@ -259,7 +259,7 @@ describe('tasks and xp on the fixture routes', () => {
       cursor = page.body.nextCursor;
     } while (cursor !== null);
     const atlas = walked.find((item) => item.bindingId.endsWith('0001'));
-    expect(atlas).toMatchObject({ acceptedWorkCount: 1, policyVersion: 'xp-policy-2' });
+    expect(atlas).toMatchObject({ acceptedWorkCount: 1, policyVersion: 'xp-policy-3' });
     expect(atlas?.totalXp).toBeGreaterThan(100);
     expect(atlas?.creditedTaskCount).toBeGreaterThan(0);
     expect((await read(`${XP_PATH}?view=all`)).status).toBe(400);

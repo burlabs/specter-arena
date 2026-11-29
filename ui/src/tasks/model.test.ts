@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskItemV1 } from '../contracts/types';
 import { ShapeError } from '../work/model';
-import { MEDIUM_BELOW_MS, SMALL_BELOW_MS, isOnField, isTaskItem, newestTask, parseTaskItem, parseTasksPage, sizeClassOf } from './model';
+import { MEDIUM_BELOW_MS, SHORT_TURN_BELOW_MS, SMALL_BELOW_MS, isOnField, isShortTurn, isTaskItem, newestTask, parseTaskItem, parseTasksPage, sizeClassOf } from './model';
 
 const credited: TaskItemV1 = {
   contractVersion: 1,
@@ -101,6 +101,19 @@ describe('parseTasksPage', () => {
     ['a missing asOfMs', { ...page, asOfMs: undefined }],
   ])('fails closed on %s', (_label, body) => {
     expect(() => parseTasksPage(body)).toThrow(ShapeError);
+  });
+});
+
+describe('isShortTurn', () => {
+  const turn = { kind: 'bot-turn' as const, endedAtMs: 1, runMs: 59_999 };
+  it('is a bot turn that ended in under a minute', () => {
+    expect(SHORT_TURN_BELOW_MS).toBe(60_000);
+    expect(isShortTurn(turn)).toBe(true);
+    expect(isShortTurn({ ...turn, runMs: 60_000 })).toBe(false);
+  });
+  it('is never a running turn or a worker', () => {
+    expect(isShortTurn({ ...turn, endedAtMs: null })).toBe(false);
+    expect(isShortTurn({ ...turn, kind: 'worker' })).toBe(false);
   });
 });
 

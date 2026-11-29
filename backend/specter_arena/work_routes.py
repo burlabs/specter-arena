@@ -111,6 +111,7 @@ async def list_tasks(request: Request) -> Response:
         binding_id=query.get("bindingId"),
         cursor=query.get("cursor"),
         limit=query.get("limit"),
+        short_turns=query.get("shortTurns"),
     )
 
 

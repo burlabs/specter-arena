@@ -245,3 +245,16 @@ FP-32 gives the live Arena an entrance. When the Arena opens, or you come back t
 | S10 | 2 | **Look.** Zoom to the maximum on one Specter during an entrance | The circle is under its feet, not floating, and its edge shows no dark halo. Record anything that looks off |
 
 A Specter that is newly assigned while you are on the Arena has no step here: it appears at once with no effect, by design.
+
+## FP-34 every-turn XP check (at most 15 minutes, on the release candidate cut after FP-34)
+
+FP-34 credits every finished bot turn. A turn that ends cleanly in under 60 seconds earns a flat 3 XP; a worker task, or a bot turn of 60 seconds or longer, earns 10 XP plus 1 per full 2 minutes, at most 30 (`xp-policy-3`). A short turn is drawn as a small minion only while it runs and then leaves the field. Awards written before FP-34 keep `xp-policy-2` and do not change. Tasks that ended with an approval or question still pending, or over a collection gap, earn nothing, short or not.
+
+| # | Min | Step | Expect and record |
+|---|---:|---|---|
+| E1 | 3 | **Short turn.** Open Arena. Note a bot's XP. Send that bot a short message that it answers at once (for example "reply with the word ready") | Within about 40 seconds the bot's XP rises by 3. Open Roster, then the bot's XP history or the task in the Arena list view: a Bot turn of a few seconds, Credited, "3 XP (xp-policy-3)". Record the XP before and after and the time it took |
+| E2 | 2 | **No lingering minion.** Watch the Arena while that short turn runs and for a minute after | A small minion may show while the turn runs. It leaves the field afterwards, with no defeat animation and no defeated pose. Record pass or fail |
+| E3 | 4 | **Chatty bot.** Send five short messages in a row, waiting for each answer. Then send three more within the same hour | XP rises by 3 for each of the first six short answers in the hour, then stops rising (a bot gets at most 6 short-turn tasks per rolling hour). The field never shows more than the running minions. Record the XP before and after |
+| E4 | 3 | **Long turn.** Ask for a turn that runs about 70 seconds (for example "count slowly from 1 to 20, one number per line, thinking between lines" or `sleep 70` in a tool) | The turn is Credited with 10 XP (60 to 119 seconds earns 10, 2 minutes earns 11). Record the run time shown and the XP |
+| E5 | 2 | **Question blocks credit.** Ask the bot to use a tool that needs your approval, and leave the approval unanswered until the turn ends | The turn shows "Not credited: an approval or a question was still pending when it ended". Answer the approval afterwards. Record pass or fail |
+| E6 | 2 | **History is intact.** Open an old credited task from before the update | It still shows its old XP and "xp-policy-2". The bot's total did not change because of the update. Record pass or fail |

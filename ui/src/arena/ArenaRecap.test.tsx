@@ -71,7 +71,7 @@ describe('a recap', () => {
     expect(recapCalls).toHaveLength(1);
     expect(String(recapCalls[0]?.[0])).toMatch(/\/recap\?fromMs=\d+&toMs=\d+$/);
     expect(screen.getAllByText('RECORDED — not live').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/Heroes shown as they are today\. Tasks of a minute or more\./)).toBeTruthy();
+    expect(screen.getByText(/Heroes shown as they are today\. Every task the app observed, short bot turns included\./)).toBeTruthy();
     expect(post).not.toHaveBeenCalled();
     expect(screen.getByRole('heading', { name: 'Arena: Today' })).toBeTruthy();
   });

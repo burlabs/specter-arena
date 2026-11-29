@@ -20,6 +20,7 @@ export const EFFECT_MAP: ReadonlyArray<{ fact: string; effect: string; changes: 
   { fact: 'Task attempt working, bot working', effect: 'Engagement line from Specter to minion; the hero attacks its minion every 2.5 to 4 s and the minion recoils (live activity, not progress)', changes: 'none' },
   { fact: 'Bot waiting, Crew flag approval-pending', effect: 'Waiting marker on the Specter; it does not attack, and the inspector gives the reason', changes: 'none' },
   { fact: 'Collection paused', effect: 'No attacks or casts; a "Collection paused" plate over the field', changes: 'none' },
+  { fact: 'Bot turn that ended in under 60 s, credited', effect: 'Its small minion leaves the field; no defeat animation or defeated pose, only the 3 XP in the bot\'s total', changes: 'none' },
   { fact: 'Task credited, seen live between two visible polls', effect: 'Defeat animation once and the XP the task wrote', changes: 'none' },
   { fact: 'Task credited, on load or after a gap', effect: 'Defeated pose without animation and the XP the task wrote', changes: 'none' },
   { fact: 'Task not credited', effect: 'Leaves the field; the list view and the inspector show it with the reason', changes: 'none' },

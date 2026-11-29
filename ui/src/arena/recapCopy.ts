@@ -36,7 +36,7 @@ export const RECAP = {
   unsupported: 'Recaps need a newer app backend. Update the app to use Today, Yesterday and This week.',
   loading: 'Loading the recap…',
   heroesNote: 'Heroes shown as they are today.',
-  tasksNote: 'Tasks of a minute or more.',
+  tasksNote: 'Every task the app observed, short bot turns included.',
   weekToday: 'This week started today (Monday)',
   noTasksToday: 'No tasks yet today',
   noTasksWeek: 'No tasks yet this week',
