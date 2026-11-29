@@ -52,7 +52,7 @@ describe('TaskInspector', () => {
 
   it('states the XP rule in plain words, including the small award for a short bot turn', async () => {
     await show(creditedOf(1, bot, { kind: 'bot-turn', runMs: 5_000, xpCredited: 3, policyVersion: 'xp-policy-3' }));
-    expect(screen.getByText(/3 XP under 60 seconds\. From 60 seconds, and for every worker task, it is 10 XP plus 1 for each full 2 minutes, at most 30\./)).toBeTruthy();
+    expect(screen.getByText(/3 XP under 60 seconds, for at most 6 short turns per bot per hour\. From 60 seconds, and for every worker task, it is 10 XP plus 1 for each full 2 minutes, at most 30\./)).toBeTruthy();
   });
 
   it.each([

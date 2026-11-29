@@ -460,9 +460,9 @@ def test_the_store_itself_refuses_a_seventh_short_award_in_an_hour(tmp_path: Pat
     short_turns(store, 0, 0, 6)
     with store.write() as conn:
         conn.execute(
-            "INSERT INTO task (task_id, attempt_id, binding_id, kind, started_ms, ended_ms, running,"
-            " end_signal, state, created_ms, updated_ms) VALUES (?, ?, ?, 'bot-turn', ?, ?, 0,"
-            " 'row-idle', 'open', 1, 1)",
+            "INSERT INTO task (task_id, attempt_id, binding_id, kind, started_ms, ended_ms,"
+            " running, end_signal, state, created_ms, updated_ms)"
+            " VALUES (?, ?, ?, 'bot-turn', ?, ?, 0, 'row-idle', 'open', 1, 1)",
             ("tsk_" + "e" * 24, "att_" + "e" * 24, bots[0], START + 55_000, START + 56_000),
         )
         with pytest.raises(sqlite3.IntegrityError, match="at most 6"):
