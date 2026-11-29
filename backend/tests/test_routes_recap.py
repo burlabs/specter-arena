@@ -68,7 +68,7 @@ def test_the_recap_body_matches_the_contract(
 ) -> None:
     store, _, api, _ = rig
     run_worker(store, 0, 1, T0 + MIN, T0 + 4 * MIN)
-    run_worker(store, 1, 2, T0 + 5 * MIN, T0 + 6 * MIN, pendingApproval=True)
+    run_worker(store, 1, 2, T0 + 5 * MIN, T0 + 6 * MIN, needsInput=True)
     beat(store, T0 + 20 * MIN)
     send(store, CoverageMark("close", T0 + 20 * MIN, "paused"))
     beat(store, T0 + 30 * MIN)
