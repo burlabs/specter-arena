@@ -21,7 +21,8 @@ MAX_DEPTH = 3
 # A worker, or a bot turn of `SHORT_TURN_BELOW_MS` or longer, earns
 # `min(TASK_CAP_XP, TASK_BASE_XP + run_ms // TASK_STEP_MS)` (the `xp-policy-2` formula, unchanged);
 # a bot turn shorter than that earns the flat `SHORT_TURN_XP`. Migration 0012 enforces the same
-# amounts, the cap and the single award in SQL, so the constants here and the trigger agree.
+# amounts, the cap, the hourly short-turn limit and the single award in SQL, so the constants here
+# and the triggers agree.
 # Awards written under `xp-policy-2` keep that version; no award is ever rewritten.
 TASK_POLICY_VERSION = "xp-policy-3"
 TASK_BASE_XP = 10
@@ -29,6 +30,15 @@ TASK_STEP_MS = 120_000
 TASK_CAP_XP = 30
 SHORT_TURN_BELOW_MS = 60_000
 SHORT_TURN_XP = 3
+# At most this many short turns become tasks per bot in any rolling hour, counted from the turn's
+# own start, so a poller that wakes its bot every few seconds cannot farm XP: at most 18 XP per
+# bot-hour. A short turn over the cap gets no task row at all (no new close reason, no contract
+# change). A short ended turn becomes a task only if it ended within the last
+# `SHORT_TURN_RECENT_MS`, so an over-cap turn cannot be admitted later and old turns are not
+# back-filled as tiny tasks.
+SHORT_TURN_CAP_PER_HOUR = 6
+SHORT_TURN_WINDOW_MS = 3_600_000
+SHORT_TURN_RECENT_MS = 7_200_000
 # Minion size on the observed run time of a task: presentation only.
 SIZE_SMALL_BELOW_MS = 120_000
 SIZE_MEDIUM_BELOW_MS = 900_000

@@ -397,6 +397,82 @@ def test_short_turn_credit_is_written_once_when_the_sweep_runs_again(tmp_path: P
     assert award_total(store) == 3
 
 
+def short_turns(store: Any, bot: int, first: int, count: int, step: int = 5_000) -> None:
+    for number in range(count):
+        at = START + first + number * step
+        bot_turn_rows(store, bot, first + number + 1, at, at + 1_000)
+
+
+def test_a_bot_gets_at_most_six_short_turn_tasks_in_a_rolling_hour(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    short_turns(store, 0, 0, 10)
+    assert len(tasks(store)) == 6
+    assert award_total(store) == 18
+    assert run_sweep(store, START + 10 * MIN) == 0
+    assert len(tasks(store)) == 6
+
+
+def test_the_cap_is_per_bot_and_does_not_touch_workers_or_long_turns(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    short_turns(store, 0, 0, 8)
+    short_turns(store, 1, 100, 3)
+    run_worker(store, 0, 77, START + 50_000, START + 51_000)
+    bot_turn_rows(store, 0, 99, START + 60_000, START + 125_000)
+    by = [(row[1], row[8]) for row in tasks(store)]
+    assert by.count(("bot-turn", 3)) == 6 + 3
+    assert ("worker", 10) in by and ("bot-turn", 10) in by
+
+
+def test_a_short_turn_over_the_cap_gets_no_task_row_and_the_next_hour_is_free(
+    tmp_path: Path,
+) -> None:
+    store, _ = covered_store(tmp_path)
+    short_turns(store, 0, 0, 7)
+    assert len(tasks(store)) == 6
+    later = 61 * MIN
+    bot_turn_rows(store, 0, 50, START + later, START + later + 1_000)
+    assert len(tasks(store)) == 7
+    assert award_total(store) == 21
+
+
+def test_a_turn_over_the_cap_that_runs_on_to_a_minute_becomes_a_task(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    short_turns(store, 0, 0, 6)
+    bot_turn_rows(store, 0, 60, START + 40_000, None)
+    assert len(tasks(store)) == 6
+    beat(store, START + 40_000 + 60_000)
+    assert len(tasks(store)) == 7
+    assert tasks(store)[-1][2] == "open"
+
+
+def test_a_short_turn_that_ended_long_ago_is_not_back_filled(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    set_paused(store, True, T0)
+    short_turns(store, 0, 0, 2)
+    set_paused(store, False, T0 + 1)
+    assert run_sweep(store, START + 3 * 60 * MIN) == 0
+    assert tasks(store) == []
+    assert len(query(store, "SELECT 1 FROM attempt WHERE kind = 'bot-turn'")) == 2
+
+
+def test_the_store_itself_refuses_a_seventh_short_award_in_an_hour(tmp_path: Path) -> None:
+    store, bots = covered_store(tmp_path)
+    short_turns(store, 0, 0, 6)
+    with store.write() as conn:
+        conn.execute(
+            "INSERT INTO task (task_id, attempt_id, binding_id, kind, started_ms, ended_ms, running,"
+            " end_signal, state, created_ms, updated_ms) VALUES (?, ?, ?, 'bot-turn', ?, ?, 0,"
+            " 'row-idle', 'open', 1, 1)",
+            ("tsk_" + "e" * 24, "att_" + "e" * 24, bots[0], START + 55_000, START + 56_000),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="at most 6"):
+            conn.execute(
+                "INSERT INTO task_xp_entry (entry_id, task_id, binding_id, amount, policy_version,"
+                " created_ms) VALUES (?, ?, ?, 3, 'xp-policy-3', 1)",
+                ("txe_" + "e" * 24, "tsk_" + "e" * 24, bots[0]),
+            )
+
+
 def test_a_short_worker_still_earns_the_worker_amount(tmp_path: Path) -> None:
     store, _ = covered_store(tmp_path)
     run_worker(store, 0, 1, START, START + 5_000)

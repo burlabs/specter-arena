@@ -17,6 +17,7 @@ MIGRATION_0012 = PACKAGED[11]
 LEDGER_TRIGGERS = {
     "task_xp_entry_task",
     "task_xp_entry_policy",
+    "task_xp_entry_short_cap",
     "task_xp_entry_amount",
     "task_xp_entry_immutable",
     "task_xp_entry_keep",

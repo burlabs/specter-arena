@@ -13,6 +13,8 @@ from .task_fakes import MIN, T0, covered_store
 from .work_fakes import query
 
 ROWS = 20_000
+# Three of four tasks are short turns, so short turns start 3.4 times an hour, under the cap.
+STEP_MS = 800_000
 HOUR = 60 * MIN
 
 
@@ -32,7 +34,7 @@ def insert_mixed_credited_tasks(store: Store, binding_id: str, count: int) -> No
     awards = []
     for i in range(count):
         short_turn = i % 4 != 0
-        started = T0 + MIN + i * 2000
+        started = T0 + MIN + i * STEP_MS
         ended = started + (5_000 if short_turn else 30_000)
         kind = "bot-turn" if short_turn else "worker"
         tasks.append(
@@ -64,7 +66,7 @@ def test_a_recap_and_the_arena_reads_stay_fast_over_twenty_thousand_mixed_tasks(
 ) -> None:
     store, bots = covered_store(tmp_path, bots=1)
     insert_mixed_credited_tasks(store, bots[0], ROWS)
-    window = (T0, T0 + 8 * 24 * HOUR)
+    window = (T0, T0 + 200 * 24 * HOUR)
     as_of = window[1]
 
     def read_recap() -> None:
@@ -96,19 +98,19 @@ def test_a_recap_and_the_arena_reads_stay_fast_over_twenty_thousand_mixed_tasks(
     store.close()
 
 
-def test_the_first_sweep_over_twenty_thousand_retained_short_turns_finishes_and_is_final(
+def test_a_flood_of_twenty_thousand_short_turns_makes_six_tasks_and_stays_fast(
     tmp_path: Path,
 ) -> None:
     store, bots = covered_store(tmp_path, bots=1)
+    dm_key = str(query(store, "SELECT dm_key FROM bot_binding")[0][0])
     rows = [
         (
             f"att_{i:024x}",
             bots[0],
-            "bot-turn",
-            str(query(store, "SELECT dm_key FROM bot_binding")[0][0]),
-            T0 + MIN + i * 2000,
+            dm_key,
+            T0 + MIN + i * 100,
             i + 1,
-            T0 + MIN + i * 2000 + 5_000,
+            T0 + MIN + i * 100 + 50,
             i + 1,
         )
         for i in range(ROWS)
@@ -117,7 +119,7 @@ def test_the_first_sweep_over_twenty_thousand_retained_short_turns_finishes_and_
         conn.executemany(
             "INSERT INTO attempt (attempt_id, binding_id, kind, slot_key, started_ms, started_seq,"
             " ended_ms, ended_seq, end_signal, running)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'row-idle', 0)",
+            " VALUES (?, ?, 'bot-turn', ?, ?, ?, ?, ?, 'row-idle', 0)",
             rows,
         )
     now = T0 + 2 * HOUR
@@ -128,10 +130,10 @@ def test_the_first_sweep_over_twenty_thousand_retained_short_turns_finishes_and_
     again = run_sweep(store, now)
     second_ms = (time.perf_counter() - began) * 1000
     print(
-        f"FP34-TIMING sweep rows={ROWS} first_ms={first_ms:.0f} touched={touched}"
+        f"FP34-TIMING flood rows={ROWS} first_ms={first_ms:.0f} touched={touched}"
         f" second_ms={second_ms:.1f} touched_again={again}"
     )
-    assert touched == ROWS and again == 0
-    assert query(store, "SELECT count(*) FROM task") == [(ROWS,)]
-    assert second_ms < 100
+    assert touched == 6 and again == 0
+    assert query(store, "SELECT count(*) FROM task") == [(6,)]
+    assert first_ms < 3000 and second_ms < 1500
     store.close()

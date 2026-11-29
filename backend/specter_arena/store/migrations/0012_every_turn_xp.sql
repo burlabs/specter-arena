@@ -6,6 +6,10 @@
 -- A trigger lets only `xp-policy-3` be written from here on, so history keeps its own version and
 -- nothing is rewritten, re-priced or deleted. The `task` table is not changed.
 --
+-- A bot turn under 60 s earns a flat 3 XP, and a bot gets at most 6 short-turn tasks in any
+-- rolling hour counted from each turn's start (the sweep stops a 7th before it has a task row; a
+-- trigger here refuses a 7th award as a backstop). The new index serves that count.
+--
 -- The migration runner forbids PRAGMA, so the rebuild is: drop the one trigger of another table
 -- that names the ledger (a RENAME re-parses every trigger), create the new table, copy, drop the
 -- old table (its index and triggers go with it; DROP TABLE does not fire the append-only
@@ -31,6 +35,8 @@ DROP TABLE task_xp_entry;
 ALTER TABLE task_xp_entry_new RENAME TO task_xp_entry;
 
 CREATE INDEX task_xp_entry_by_binding ON task_xp_entry (binding_id, created_ms, entry_id);
+
+CREATE INDEX task_by_binding_kind_started ON task (binding_id, kind, started_ms);
 
 CREATE TRIGGER task_credit BEFORE UPDATE ON task
 WHEN NEW.state = 'credited' AND OLD.state <> 'credited' AND NOT EXISTS (
@@ -61,6 +67,19 @@ WHEN NEW.amount <> COALESCE((
   FROM task WHERE task_id = NEW.task_id
 ), -1)
 BEGIN SELECT RAISE(ABORT, 'award is not the policy amount'); END;
+
+CREATE TRIGGER task_xp_entry_short_cap BEFORE INSERT ON task_xp_entry
+WHEN (
+  SELECT kind = 'bot-turn' AND ended_ms - started_ms < 60000 FROM task WHERE task_id = NEW.task_id
+) AND (
+  SELECT count(*) FROM task t
+  WHERE t.binding_id = NEW.binding_id AND t.kind = 'bot-turn' AND t.task_id <> NEW.task_id
+    AND t.started_ms > (SELECT started_ms FROM task WHERE task_id = NEW.task_id) - 3600000
+    AND t.started_ms <= (SELECT started_ms FROM task WHERE task_id = NEW.task_id)
+    AND t.ended_ms - t.started_ms < 60000
+    AND EXISTS (SELECT 1 FROM task_xp_entry x WHERE x.task_id = t.task_id)
+) >= 6
+BEGIN SELECT RAISE(ABORT, 'at most 6 short-turn awards per bot per hour'); END;
 
 CREATE TRIGGER task_xp_entry_immutable BEFORE UPDATE ON task_xp_entry
 BEGIN SELECT RAISE(ABORT, 'append-only'); END;

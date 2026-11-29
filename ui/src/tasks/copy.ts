@@ -4,7 +4,7 @@ import type { TaskCloseReasonV1, TaskItemV1, TaskKindV1, TaskSizeClassV1, TaskSt
 export const AUTO_CREDITED = 'Auto-credited when the task ended cleanly.';
 
 /** The award rule in one sentence, shown wherever a task's XP is explained (`xp-policy-3`). */
-export const XP_RULE = 'A bot turn that ends cleanly earns XP however short: 3 XP under 60 seconds. From 60 seconds, and for every worker task, it is 10 XP plus 1 for each full 2 minutes, at most 30.';
+export const XP_RULE = 'A bot turn that ends cleanly earns XP however short: 3 XP under 60 seconds, for at most 6 short turns per bot per hour. From 60 seconds, and for every worker task, it is 10 XP plus 1 for each full 2 minutes, at most 30.';
 
 export const KIND_WORDS: Readonly<Record<TaskKindV1, string>> = { 'bot-turn': 'Bot turn', worker: 'Worker task' };
 
