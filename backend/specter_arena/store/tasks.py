@@ -19,7 +19,7 @@ from .paging import Page, build_page, clamp_limit, decode_cursor
 from .roster import Feed, feed_coverage
 from .store import Store
 from .validate import is_time_ms
-from .xp_policy import BOT_TURN_TASK_MIN_MS, TASK_POLICY_VERSION, size_class, task_bounty
+from .xp_policy import SHORT_TURN_BELOW_MS, TASK_POLICY_VERSION, size_class, task_bounty
 
 _LOG = logging.getLogger("specter_arena.store.tasks")
 
@@ -70,7 +70,8 @@ class _Candidate:
 
 # Which attempts are tasks. A bot turn must be the binding's own DM slot, a worker must not be,
 # so a slot that is neither (a summoning or other app-internal chat never reaches `attempt`, and
-# would not match here either) never becomes a task. Only attempts with no task, or whose task
+# would not match here either) never becomes a task. Every such attempt is one, whatever its
+# length (`xp-policy-3`). Only attempts with no task, or whose task
 # disagrees with them on running or end time, come back: a sweep after an ordinary batch reads a
 # handful of rows.
 _CANDIDATES = """
@@ -81,7 +82,6 @@ JOIN bot_binding b ON b.binding_id = a.binding_id
 LEFT JOIN task t ON t.attempt_id = a.attempt_id
 WHERE ((a.kind = 'bot-turn' AND a.slot_key = b.dm_key)
        OR (a.kind = 'worker' AND a.slot_key <> b.dm_key))
-  AND (a.kind = 'worker' OR coalesce(a.ended_ms, :now) - a.started_ms >= :min)
   AND (t.task_id IS NULL OR t.running <> a.running OR t.ended_ms IS NOT a.ended_ms)
 ORDER BY a.started_seq, a.attempt_id
 """
@@ -229,7 +229,7 @@ def _close_out(
                 entry_id_for(task_id),
                 task_id,
                 found.binding_id,
-                task_bounty(ended - found.started_ms),
+                task_bounty(found.kind, ended - found.started_ms),
                 TASK_POLICY_VERSION,
                 ended,
             ),
@@ -279,10 +279,7 @@ def sweep_tasks(conn: sqlite3.Connection, now_ms: int) -> int:
     """
     if _collector_paused(conn):
         return 0
-    found = [
-        _candidate(r)
-        for r in conn.execute(_CANDIDATES, {"now": now_ms, "min": BOT_TURN_TASK_MIN_MS})
-    ]
+    found = [_candidate(r) for r in conn.execute(_CANDIDATES)]
     if not found:
         return 0
     cover = _Coverage(conn, min(item.started_ms for item in found), now_ms)
@@ -397,7 +394,7 @@ class TaskView:
 
 _SELECT = """
 SELECT t.task_id, t.binding_id, t.attempt_id, t.kind, t.state, t.close_reason, t.started_ms,
-       t.ended_ms, t.closed_ms, t.updated_ms, t.running, x.amount, k.last_seen_ms
+       t.ended_ms, t.closed_ms, t.updated_ms, t.running, x.amount, k.last_seen_ms, x.policy_version
 FROM task t
 LEFT JOIN task_xp_entry x ON x.task_id = t.task_id
 LEFT JOIN attempt a ON a.attempt_id = t.attempt_id
@@ -408,6 +405,8 @@ _PAGE_SQL = (
     _SELECT
     + """
 WHERE (:state IS NULL OR t.state = :state) AND (:binding IS NULL OR t.binding_id = :binding)
+  AND (:skip_short = 0 OR t.kind <> 'bot-turn' OR t.ended_ms IS NULL
+       OR t.ended_ms - t.started_ms >= :short_ms)
   AND (:after_ms IS NULL OR t.updated_ms < :after_ms
        OR (t.updated_ms = :after_ms AND t.task_id < :after_id))
 ORDER BY t.updated_ms DESC, t.task_id DESC
@@ -439,7 +438,7 @@ def _view(row: Any, feed: Feed, as_of_ms: int) -> TaskView:
         run_ms=run_ms,
         size_class=size_class(run_ms),
         xp_credited=None if row[11] is None else int(row[11]),
-        policy_version=TASK_POLICY_VERSION,
+        policy_version=TASK_POLICY_VERSION if row[13] is None else str(row[13]),
     )
 
 
@@ -465,8 +464,11 @@ def task_page(
     cursor: str | None,
     limit: int | None,
     as_of_ms: int,
+    exclude_short_turns: bool = False,
 ) -> Page[TaskView]:
-    """Tasks newest `updated_ms` first, one read transaction; `as_of_ms` is the only clock."""
+    """Tasks newest `updated_ms` first, one read transaction; `as_of_ms` is the only clock.
+    `exclude_short_turns` leaves out the bot turns that ended in under 60 s; a running turn has no
+    end yet and stays."""
     if state is not None and state not in STATES:
         raise StoreUsageError("state")
     if not is_time_ms(as_of_ms) or as_of_ms < 1:
@@ -482,6 +484,8 @@ def task_page(
                 "binding": binding_id,
                 "after_ms": after_ms,
                 "after_id": after_id,
+                "skip_short": int(exclude_short_turns),
+                "short_ms": SHORT_TURN_BELOW_MS,
                 "n": size + 1,
             },
         ).fetchall()

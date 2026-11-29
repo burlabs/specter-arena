@@ -53,11 +53,14 @@ export const TASKS_PATH = appApiPath('/tasks');
 export interface TasksQuery {
   state?: 'open' | 'credited' | 'not-credited' | null;
   bindingId?: string | null;
+  /** `exclude` leaves out bot turns that ended in under a minute. A backend that does not know it lists them. */
+  shortTurns?: 'exclude' | null;
   limit: number;
   cursor: string | null;
 }
 /** `tasks.v1`, newest update first. A cursor only fits the query it came from. GET only. */
-export const tasksPath = ({ state = null, bindingId = null, limit, cursor }: TasksQuery): string => withQuery(TASKS_PATH, { state, bindingId, limit, cursor });
+export const tasksPath = ({ state = null, bindingId = null, shortTurns = null, limit, cursor }: TasksQuery): string =>
+  withQuery(TASKS_PATH, { state, bindingId, shortTurns, limit, cursor });
 export const taskPath = (taskId: string): string => appApiPath(`/tasks/${enc(taskId)}`);
 export const RECAP_PATH = appApiPath('/recap');
 /** `recap.v1` for one period, both ends in epoch milliseconds. GET only. */

@@ -9,7 +9,7 @@ export type TaskScenarioName = (typeof TASK_SCENARIO_NAMES)[number];
 
 const LEVEL_TABLE_VERSION = 'levels-1';
 const LEGACY_POLICY = 'xp-policy-1';
-const TASK_POLICY = 'xp-policy-2';
+const TASK_POLICY = 'xp-policy-3';
 const LIST_PAGE = 25;
 const HISTORY_PAGE = 50;
 const XP_PAGE = 200;
@@ -38,8 +38,8 @@ const hashHex = (text: string): string => {
 const taskIdOf = (attemptId: string): string => `tsk_${hashHex(attemptId)}`;
 
 const sizeClassOf = (runMs: number): TaskItemV1['sizeClass'] => (runMs < SMALL_BELOW_MS ? 'small' : runMs < MEDIUM_BELOW_MS ? 'medium' : 'large');
-/** xp-policy-2: 10 base, 1 per full 2 minutes, capped at 30. */
-const bountyOf = (runMs: number): number => Math.min(30, 10 + Math.floor(runMs / SMALL_BELOW_MS));
+/** xp-policy-3: a bot turn under a minute earns 3; everything else 10 base, 1 per full 2 minutes, capped at 30. */
+const bountyOf = (kind: TaskItemV1['kind'], runMs: number): number => (kind === 'bot-turn' && runMs < MINUTE_MS ? 3 : Math.min(30, 10 + Math.floor(runMs / SMALL_BELOW_MS)));
 
 interface Plan {
   bot: number;
@@ -76,7 +76,7 @@ function taskOf(plan: Plan): TaskItemV1 {
     updatedAtMs: closedAtMs ?? (endedAtMs ?? FIXTURE_NOW_MS - 15_000),
     runMs,
     sizeClass: sizeClassOf(runMs),
-    xpCredited: credited ? bountyOf(runMs) : null,
+    xpCredited: credited ? bountyOf(plan.kind, runMs) : null,
     policyVersion: TASK_POLICY,
   };
 }
@@ -85,15 +85,13 @@ const kindOf = (kind: string): TaskItemV1['kind'] => (kind === 'bot-turn' ? 'bot
 
 const CLEAN_ENDS = new Set(['row-idle', 'chat-done', 'chat_done']);
 
-/** One task per qualifying attempt of the active monitoring scenario, the way the backend builds them: a worker at once, a bot turn from 60 s. */
+/** One task per attempt of the active monitoring scenario, the way the backend builds them: a worker or a bot turn, whatever its length. */
 function observedPlans(): Plan[] {
   const monitoring = activeScenario();
   const plans: Plan[] = [];
   for (const bot of rosterBody(monitoring).items) {
     const n = Number.parseInt(bot.bindingId.slice(-4), 16);
     for (const attempt of attemptsBody(monitoring, bot.bindingId)?.items ?? []) {
-      const runMs = (attempt.endedMs ?? FIXTURE_NOW_MS) - attempt.startedMs;
-      if (attempt.kind === 'bot-turn' && runMs < MINUTE_MS) continue;
       const ended = attempt.endedMs !== null;
       const gap = bot.coverage.state === 'gap' || bot.coverage.openGapCount > 0;
       plans.push({
@@ -267,7 +265,9 @@ function listTasks(scenario: TaskScenarioName, search: string): Response {
   const state = params.get('state');
   if (state !== null && state !== 'open' && state !== 'credited' && state !== 'not-credited') return apiError(400, 'invalid_request');
   const binding = params.get('bindingId');
-  const all = tasksOf(scenario).filter((task) => (state === null || task.state === state) && (binding === null || task.bindingId === binding));
+  const leaveOutShortTurns = params.get('shortTurns') === 'exclude';
+  const isShortTurn = (task: TaskItemV1): boolean => task.kind === 'bot-turn' && task.endedAtMs !== null && task.runMs < MINUTE_MS;
+  const all = tasksOf(scenario).filter((task) => (state === null || task.state === state) && (binding === null || task.bindingId === binding) && !(leaveOutShortTurns && isShortTurn(task)));
   const page = pageOf(all, search, LIST_PAGE);
   if (page === null) return apiError(400, 'invalid_cursor');
   const body: TasksV1 = { contractVersion: 1, items: page.items, nextCursor: page.nextCursor, asOfMs: FIXTURE_NOW_MS };

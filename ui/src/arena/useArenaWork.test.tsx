@@ -151,7 +151,11 @@ describe('useArenaWork reads tasks, and only reads', () => {
     renderHook(() => useArenaWork());
     await flush();
     expect(urls).toHaveLength(3);
-    for (const url of urls) expect(url).toMatch(/^\/apps\/specter-arena\/api\/tasks\?state=(open|credited|not-credited)&limit=25$/);
+    expect([...urls].sort()).toEqual([
+      '/apps/specter-arena/api/tasks?state=credited&shortTurns=exclude&limit=25',
+      '/apps/specter-arena/api/tasks?state=not-credited&shortTurns=exclude&limit=25',
+      '/apps/specter-arena/api/tasks?state=open&limit=25',
+    ]);
     expect(post).not.toHaveBeenCalled();
   });
 

@@ -5,6 +5,8 @@ import { ShapeError } from '../work/model';
 /** Size thresholds on `runMs` (pa3-shared-contract §1). The backend computes `sizeClass`; the parser checks it agrees. */
 export const SMALL_BELOW_MS = 120_000;
 export const MEDIUM_BELOW_MS = 900_000;
+/** A bot turn that ended in under this long is a task worth the small flat award (`xp-policy-3`) and shows only while it runs. */
+export const SHORT_TURN_BELOW_MS = 60_000;
 
 export const sizeClassOf = (runMs: number): TaskSizeClassV1 => (runMs < SMALL_BELOW_MS ? 'small' : runMs < MEDIUM_BELOW_MS ? 'medium' : 'large');
 
@@ -93,3 +95,6 @@ export function newestTask(...items: ReadonlyArray<TaskItemV1 | null | undefined
 
 /** Whether a task is on the field: open, running or no longer observed. */
 export const isOnField = (task: TaskItemV1): boolean => task.state === 'open';
+
+/** A finished bot turn under a minute. A running turn is never short: it has not ended. */
+export const isShortTurn = (task: Pick<TaskItemV1, 'kind' | 'endedAtMs' | 'runMs'>): boolean => task.kind === 'bot-turn' && task.endedAtMs !== null && task.runMs < SHORT_TURN_BELOW_MS;

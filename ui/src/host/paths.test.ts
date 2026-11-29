@@ -74,6 +74,7 @@ describe('task and xp paths', () => {
     expect(tasksPath({ limit: 25, cursor: null })).toBe(`${TASKS_PATH}?limit=25`);
     expect(tasksPath({ state: 'not-credited', limit: 25, cursor: 'a b/c' })).toBe(`${TASKS_PATH}?state=not-credited&limit=25&cursor=a%20b%2Fc`);
     expect(tasksPath({ state: 'open', bindingId: 'bnd_1', limit: 10, cursor: null })).toBe(`${TASKS_PATH}?state=open&bindingId=bnd_1&limit=10`);
+    expect(tasksPath({ state: 'credited', shortTurns: 'exclude', limit: 25, cursor: null })).toBe(`${TASKS_PATH}?state=credited&shortTurns=exclude&limit=25`);
   });
 
   it('builds the recap path with both ends as plain integers', () => {

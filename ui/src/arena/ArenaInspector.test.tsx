@@ -73,7 +73,7 @@ describe('empty and task selections', () => {
     expect(panel.getByText(CREDITED)).toBeTruthy();
     expect(panel.getByText('Defeated')).toBeTruthy();
     expect(panel.getAllByText(/XP credited/).length).toBeGreaterThan(0);
-    expect(panel.getByText('xp-policy-2')).toBeTruthy();
+    expect(panel.getByText('xp-policy-3')).toBeTruthy();
     expect(panel.getByText(/It is not a check that the outcome was right/)).toBeTruthy();
   });
 

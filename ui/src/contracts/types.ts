@@ -450,7 +450,7 @@ export interface XpSummaryV1 {
 
 /**
  * One bot's derived total under `xp-summary.v2`: every v1 member, with `totalXp` net of both ledgers (`xp-policy-1`
- * history and `xp-policy-2` task awards). Task XP is credited automatically when a task ends cleanly and reflects
+ * history and the `xp-policy-2` and `xp-policy-3` task awards). Task XP is credited automatically when a task ends cleanly and reflects
  * observed activity, not verified outcomes. `acceptedWorkCount` is the legacy count and never changes.
  */
 export interface XpSummaryV2 extends XpSummaryV1 {

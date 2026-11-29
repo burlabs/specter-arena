@@ -106,6 +106,7 @@ export function TaskInspector({ taskId, headingRef, list, bots, known, onClose }
           <dt>{TASK.policy}</dt>
           <dd>{task.policyVersion}</dd>
         </dl>
+        <p className="sa-help">{TASK.xpRule}</p>
         <p className="sa-help">{TASK.invariant}</p>
       </section>
 

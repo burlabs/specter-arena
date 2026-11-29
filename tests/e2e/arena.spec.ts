@@ -230,7 +230,7 @@ test('A-9b the inspector shows the credited task with how it closed and the XP w
   await page.locator(`[data-token="${id}"]`).click();
   await expect(inspectorHeading(page)).toHaveText('Worker task · 6 min');
   await expect(inspector(page)).toContainText('Auto-credited when the task ended cleanly.');
-  await expect(inspector(page)).toContainText('13 XP (xp-policy-2)');
+  await expect(inspector(page)).toContainText('13 XP (xp-policy-3)');
   await expect(inspector(page)).toContainText('Medium, ran 2 to under 15 minutes');
   await expect(inspector(page)).toContainText('Size follows how long the task has run. It does not show progress, health or remaining effort.');
   await expect(inspector(page).getByRole('button', { name: /accept|reject|reopen|submit|block|cancel/i })).toHaveCount(0);

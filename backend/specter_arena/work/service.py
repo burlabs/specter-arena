@@ -289,10 +289,15 @@ class WorkService:
         binding_id: str | None,
         cursor: str | None,
         limit: str | None,
+        short_turns: str | None = None,
     ) -> dict[str, Any]:
-        """`tasks.v1`: automatic tasks, newest change first, 25 a page at most."""
+        """`tasks.v1`: automatic tasks, newest change first, 25 a page at most. `short_turns`
+        `exclude` leaves out bot turns that ended in under 60 s (a running turn is never left
+        out); the default `include` lists every task."""
         if state is not None and state not in TASK_STATES:
             raise WorkError("invalid_state", 400)
+        if short_turns not in (None, "include", "exclude"):
+            raise WorkError("invalid_short_turns", 400)
         binding = None if binding_id is None else self._binding(binding_id)
         size = self._limit(limit, TASK_PAGE)
         as_of_ms = self._clock()
@@ -303,6 +308,7 @@ class WorkService:
             cursor=cursor,
             limit=size,
             as_of_ms=as_of_ms,
+            exclude_short_turns=short_turns == "exclude",
         )
         return tasks_wire(page, as_of_ms)
 

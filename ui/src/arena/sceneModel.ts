@@ -2,6 +2,7 @@ import type { HeroId, RosterItemV1, TaskItemV1, TaskSizeClassV1, TaskStateV1, Xp
 import type { SourceMode } from '../host';
 import { nameOf } from '../observatory/model';
 import { taskTitle } from '../tasks/copy';
+import { isShortTurn } from '../tasks/model';
 import type { ArenaSpecter } from './specterShape';
 
 export const ENEMY_CAP = 80;
@@ -109,7 +110,7 @@ export function buildSceneModel(inputs: SceneInputs, enemyCap: number = ENEMY_CA
 
   const onField = inputs.tasks.filter((task) => task.state === 'open');
   const defeated = inputs.tasks
-    .filter((task) => task.state === 'credited' && (task.closedAtMs ?? task.updatedAtMs) >= inputs.nowMs - DEFEATED_WINDOW_MS)
+    .filter((task) => task.state === 'credited' && !isShortTurn(task) && (task.closedAtMs ?? task.updatedAtMs) >= inputs.nowMs - DEFEATED_WINDOW_MS)
     .sort((a, b) => (b.closedAtMs ?? b.updatedAtMs) - (a.closedAtMs ?? a.updatedAtMs) || compareText(a.taskId, b.taskId))
     .slice(0, DEFEATED_MAX);
   const room = Math.max(0, enemyCap - defeated.length);

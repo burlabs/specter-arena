@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from .errors import StoreUsageError
+from .fold import BOT_TURN
 
 # Policy `xp-policy-1`: pure constants and arithmetic, no I/O (FP0809-WL-01).
 POLICY_VERSION = "xp-policy-1"
@@ -16,15 +17,18 @@ MAX_NOTE = 280
 MAX_MILESTONE_LABEL = 80
 MAX_DEPTH = 3
 
-# Policy `xp-policy-2` (PA-3): a task the backend closed as credited earns its own bot
-# `min(TASK_CAP_XP, TASK_BASE_XP + run_ms // TASK_STEP_MS)` XP, once. Migration 0010 enforces the
-# same amount, the cap and the single award in SQL, so the constants here and the trigger agree.
-TASK_POLICY_VERSION = "xp-policy-2"
+# Policy `xp-policy-3` (FP-34): a task the backend closed as credited earns its own bot XP, once.
+# A worker, or a bot turn of `SHORT_TURN_BELOW_MS` or longer, earns
+# `min(TASK_CAP_XP, TASK_BASE_XP + run_ms // TASK_STEP_MS)` (the `xp-policy-2` formula, unchanged);
+# a bot turn shorter than that earns the flat `SHORT_TURN_XP`. Migration 0012 enforces the same
+# amounts, the cap and the single award in SQL, so the constants here and the trigger agree.
+# Awards written under `xp-policy-2` keep that version; no award is ever rewritten.
+TASK_POLICY_VERSION = "xp-policy-3"
 TASK_BASE_XP = 10
 TASK_STEP_MS = 120_000
 TASK_CAP_XP = 30
-# A bot's own turn becomes a task only once it has run this long (chat replies stay out).
-BOT_TURN_TASK_MIN_MS = 60_000
+SHORT_TURN_BELOW_MS = 60_000
+SHORT_TURN_XP = 3
 # Minion size on the observed run time of a task: presentation only.
 SIZE_SMALL_BELOW_MS = 120_000
 SIZE_MEDIUM_BELOW_MS = 900_000
@@ -66,11 +70,13 @@ def level_for(total_xp: int) -> tuple[int, int, int | None]:
     return level, LEVEL_FLOORS[level - 1], following
 
 
-def task_bounty(run_ms: int) -> int:
-    """The `xp-policy-2` award for a task that ran `run_ms`: 10 XP plus 1 per full 2 minutes,
-    at most 30."""
+def task_bounty(kind: str, run_ms: int) -> int:
+    """The `xp-policy-3` award for a task of `kind` that ran `run_ms`: a bot turn under 60 s earns
+    a flat 3 XP; anything else earns 10 XP plus 1 per full 2 minutes, at most 30."""
     if isinstance(run_ms, bool) or not isinstance(run_ms, int) or run_ms < 0:
         raise StoreUsageError("run time must be a non-negative integer")
+    if kind == BOT_TURN and run_ms < SHORT_TURN_BELOW_MS:
+        return SHORT_TURN_XP
     return min(TASK_CAP_XP, TASK_BASE_XP + run_ms // TASK_STEP_MS)
 
 
