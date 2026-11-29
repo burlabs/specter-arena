@@ -39,8 +39,9 @@ class XpSummary:
 
 @dataclass(frozen=True, slots=True)
 class XpSummaryV2:
-    """One binding's progression over both ledgers (`xp-policy-1` entries and `xp-policy-2` task
-    awards), derived at read time. `accepted_work_count` counts legacy work only."""
+    """One binding's progression over both ledgers (`xp-policy-1` entries and the task awards of
+    `xp-policy-2` and `xp-policy-3`), derived at read time. `accepted_work_count` counts legacy
+    work only."""
 
     binding_id: str
     total_xp: int

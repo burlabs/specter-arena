@@ -20,8 +20,8 @@ const enemy = (extra: Partial<SceneEnemy> = {}): SceneEnemy => ({
 });
 
 describe('effect map', () => {
-  it('has the ten rows, none of which changes any state', () => {
-    expect(EFFECT_MAP).toHaveLength(10);
+  it('has the eleven rows, none of which changes any state', () => {
+    expect(EFFECT_MAP).toHaveLength(11);
     expect(EFFECT_MAP.every((row) => row.changes === 'none')).toBe(true);
   });
 

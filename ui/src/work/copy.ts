@@ -20,7 +20,7 @@ export const PROGRESSION = {
   label: 'Progression',
   entries: 'XP entries, newest first',
   empty: 'No ledger entries to list yet.',
-  basis: 'XP is credited automatically when a task ends cleanly. It reflects observed activity, not verified outcomes.',
+  basis: 'XP is credited automatically when a task ends cleanly: 3 XP for a bot turn under 60 seconds, otherwise 10 XP plus 1 for each full 2 minutes, at most 30. It reflects observed activity, not verified outcomes.',
   loading: 'Loading progression…',
   gone: 'This bot is no longer on the roster.',
   loadOlder: 'Load older entries',

@@ -36,7 +36,7 @@ describe('ProgressionPanel (PP-1..PP-5)', () => {
     await open('tasks');
     expect(screen.getByText('Policy xp-policy-2 · Level table levels-1')).toBeTruthy();
     expect(screen.getByText(/^Level follows XP credited automatically for tasks/)).toBeTruthy();
-    expect(screen.getByText('XP is credited automatically when a task ends cleanly. It reflects observed activity, not verified outcomes.')).toBeTruthy();
+    expect(screen.getByText('XP is credited automatically when a task ends cleanly: 3 XP for a bot turn under 60 seconds, otherwise 10 XP plus 1 for each full 2 minutes, at most 30. It reflects observed activity, not verified outcomes.')).toBeTruthy();
     expect(screen.getByText('Level 2 · 150 XP')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: '50 of 150 XP toward level 3' })).toBeTruthy();
   });

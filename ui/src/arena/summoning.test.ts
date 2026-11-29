@@ -59,10 +59,10 @@ describe('planSummons', () => {
     }
   });
 
-  it('holds the fifth Specter until one of the four has ended', () => {
+  it('holds the fifth Specter until one of the four has ended, plus a guard for render clock drift', () => {
     const { slots } = planSummons(idsOf(5), 0);
     const [first, , , , fifth] = slots;
-    expect(fifth?.startMs).toBe(first?.endMs);
+    expect(fifth?.startMs).toBe((first?.endMs ?? 0) + SUMMON.holdGuardMs);
   });
 
   it('is deterministic for the same ids and does not depend on their order', () => {

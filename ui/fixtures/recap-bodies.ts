@@ -56,7 +56,7 @@ function taskOf(plan: Plan, index: number, fromMs: number, toMs: number): TaskIt
     runMs,
     sizeClass: sizeClassOf(runMs),
     xpCredited: credited ? Math.min(30, 10 + Math.floor(runMs / SMALL_BELOW_MS)) : null,
-    policyVersion: 'xp-policy-2',
+    policyVersion: 'xp-policy-3',
   };
 }
 

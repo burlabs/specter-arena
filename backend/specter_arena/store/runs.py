@@ -153,7 +153,7 @@ def heartbeat(store: Store, *, run_id: str, now_ms: int) -> None:
             " WHERE run_id = ?",
             (now_ms, run_id),
         )
-        # A bot turn that has now run 60 s becomes a task without waiting for another row.
+        # A running bot turn the ingest has not swept yet becomes a task without another row.
         sweep_guarded(conn, now_ms)
 
 

@@ -23,7 +23,7 @@ from backend.specter_arena.work_routes import work_routes
 
 from .contract_support import compile_schema, load_registry
 from .specter_fakes import FakeClock
-from .task_fakes import MIN, T0, beat, covered_store, run_worker, tasks, worker_row
+from .task_fakes import MIN, T0, beat, bot_turn_rows, covered_store, run_worker, tasks, worker_row
 from .work_api_fakes import SIGNING_VALUE, URN, Api
 from .work_fakes import make_work, query, submit_and_accept, worker_attempt
 
@@ -66,6 +66,31 @@ def rig(tmp_path: Path) -> Iterator[tuple[Store, list[str], Api]]:
 # ---- routes and contracts -------------------------------------------------------------------
 
 
+def test_short_turns_can_be_left_out_of_a_list_and_a_running_turn_never_is(
+    rig: tuple[Store, list[str], Api],
+) -> None:
+    store, _, api = rig
+    bot_turn_rows(store, 0, 1, START, START + 5_000)
+    bot_turn_rows(store, 0, 2, START + 10_000, START + 10_000 + 2 * MIN)
+    run_worker(store, 1, 1, START, START + 5_000)
+    bot_turn_rows(store, 1, 2, START + 20_000, None)
+    both = api.get("/api/tasks?state=credited").json()["items"]
+    assert sorted((i["kind"], i["xpCredited"]) for i in both) == [
+        ("bot-turn", 3),
+        ("bot-turn", 11),
+        ("worker", 10),
+    ]
+    assert api.get("/api/tasks?state=credited&shortTurns=include").json()["items"] == both
+    kept = api.get("/api/tasks?state=credited&shortTurns=exclude").json()
+    check("tasks", 1, kept)
+    assert sorted((i["kind"], i["xpCredited"]) for i in kept["items"]) == [
+        ("bot-turn", 11),
+        ("worker", 10),
+    ]
+    running = api.get("/api/tasks?state=open&shortTurns=exclude").json()["items"]
+    assert [i["kind"] for i in running] == ["bot-turn"]
+
+
 def test_the_task_list_and_item_match_their_contracts(rig: tuple[Store, list[str], Api]) -> None:
     store, bots, api = rig
     run_worker(store, 0, 1, START, START + 3 * MIN)
@@ -81,7 +106,7 @@ def test_the_task_list_and_item_match_their_contracts(rig: tuple[Store, list[str
         check("task-item", 1, item)
         credited = item["state"] == "credited"
         assert credited == (item["closeReason"] == "clean-end") == (item["xpCredited"] is not None)
-        assert item["policyVersion"] == "xp-policy-2"
+        assert item["policyVersion"] == "xp-policy-3"
         assert (item["state"] == "open") == (item["closeReason"] is None)
     by_state = {item["state"]: item for item in body["items"]}
     assert (
@@ -117,6 +142,7 @@ def test_the_list_filters_pages_and_budgets_its_size(rig: tuple[Store, list[str]
     ("target", "status", "code"),
     [
         ("/api/tasks?state=accepted", 400, "invalid_state"),
+        ("/api/tasks?shortTurns=maybe", 400, "invalid_short_turns"),
         ("/api/tasks?bindingId=nope", 404, "unknown_binding"),
         ("/api/tasks?cursor=zzz", 400, "invalid_cursor"),
         ("/api/tasks?limit=x", 400, "invalid_limit"),
@@ -184,7 +210,7 @@ def test_totals_add_both_ledgers_and_the_old_views_stay_as_they_were(
     legacy = by_bot[bots[0]]
     assert legacy["totalXp"] == 100 + 2 * 10 and legacy["creditedTaskCount"] == 2
     assert legacy["acceptedWorkCount"] == 1 and legacy["level"] == 2
-    assert legacy["policyVersion"] == "xp-policy-2" and legacy["levelFloorXp"] == 100
+    assert legacy["policyVersion"] == "xp-policy-3" and legacy["levelFloorXp"] == 100
     assert by_bot[bots[1]]["totalXp"] == 11 and by_bot[bots[1]]["acceptedWorkCount"] == 0
     assert by_bot[bots[1]]["level"] == 1 and by_bot[bots[1]]["nextLevelXp"] == 100
     for item in body["items"]:
@@ -249,10 +275,11 @@ def test_the_triggers_keep_the_ledger_append_only_and_credit_final(
         "INSERT INTO task_xp_entry (entry_id, task_id, binding_id, amount, policy_version,"
         " created_ms) VALUES (?, ?, ?, ?, ?, 1)"
     )
-    refuses(store, new, "txe_" + "1" * 24, credited, bots[0], 11, "xp-policy-2")  # second award
-    refuses(store, new, "txe_" + "2" * 24, lost, bots[0], 10, "xp-policy-2")  # not open
-    refuses(store, new, "txe_" + "3" * 24, credited, bots[0], 31, "xp-policy-2")  # above the cap
+    refuses(store, new, "txe_" + "1" * 24, credited, bots[0], 11, "xp-policy-3")  # second award
+    refuses(store, new, "txe_" + "2" * 24, lost, bots[0], 10, "xp-policy-3")  # not open
+    refuses(store, new, "txe_" + "3" * 24, credited, bots[0], 31, "xp-policy-3")  # above the cap
     refuses(store, new, "txe_" + "4" * 24, credited, bots[0], 11, "xp-policy-1")  # policy
+    refuses(store, new, "txe_" + "5" * 24, credited, bots[0], 11, "xp-policy-2")  # retired
     refuses(
         store,
         "INSERT INTO task (task_id, attempt_id, binding_id, kind, started_ms,"
@@ -273,7 +300,7 @@ def test_an_award_needs_an_ended_open_task_of_the_same_bot_at_the_policy_amount(
     running = str(query(store, "SELECT task_id FROM task")[0][0])
     new = (
         "INSERT INTO task_xp_entry (entry_id, task_id, binding_id, amount, policy_version,"
-        " created_ms) VALUES (?, ?, ?, ?, 'xp-policy-2', 1)"
+        " created_ms) VALUES (?, ?, ?, ?, 'xp-policy-3', 1)"
     )
     refuses(store, new, "txe_" + "6" * 24, running, bots[0], 10)  # still running
     with store.write() as conn:

@@ -75,7 +75,7 @@ ROUTES: list[tuple[str, str, Any]] = [
     ("POST", f"/api/work/{WID}/attempts", {"expectedVersion": 1}),
     ("POST", f"/api/work/{WID}/milestones", {"expectedVersion": 1}),
     ("POST", f"/api/work/{WID}/decisions", {"requestId": "submit-00000001"}),
-    ("GET", "/api/tasks" + QUERY, None),
+    ("GET", "/api/tasks" + QUERY + "&shortTurns=exclude", None),
     ("GET", f"/api/tasks/{TID}", None),
     ("GET", "/api/recap?fromMs=1800000000000&toMs=1800000600000", None),
     ("GET", "/api/xp", None),
@@ -95,7 +95,13 @@ EXPECTED_CALLS: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = [
     (
         "list_tasks",
         (),
-        {"state": "open", "binding_id": BID, "cursor": "abc", "limit": "5"},
+        {
+            "state": "open",
+            "binding_id": BID,
+            "cursor": "abc",
+            "limit": "5",
+            "short_turns": "exclude",
+        },
     ),
     ("get_task", (TID,), {}),
     ("recap", (), {"from_ms": "1800000000000", "to_ms": "1800000600000"}),

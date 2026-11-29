@@ -33,7 +33,8 @@ export function arenaFailureOf(error: unknown): ArenaWorkFailure {
 
 /**
  * The arena's only poll of its own: the open-task stream read up to STREAM_PAGES pages, plus one page each of the
- * latest credited and not-credited tasks. Every stream reads `GET /api/tasks` newest update first, so when the page cap
+ * latest credited and not-credited tasks. The closed streams leave out bot turns that ended in under a minute, so a
+ * chatty bot cannot crowd the pages that hold the work worth showing; a short turn is drawn only while it is open. Every stream reads `GET /api/tasks` newest update first, so when the page cap
  * drops anything, it drops the stalest. Any failing read fails the whole poll, so a snapshot never mixes ages;
  * `usePolled` keeps the last good snapshot and `failure` says it is stale. Every request is a GET.
  */
@@ -46,7 +47,7 @@ export function useArenaWork(): { state: ArenaWorkState; refresh: () => void } {
       const out: TaskItemV1[] = [];
       let cursor: string | null = null;
       for (let page = 0; page < pages; page += 1) {
-        const body = parseTasksPage(await api.getJson<unknown>(tasksPath({ state, limit: PAGE_SIZE, cursor })));
+        const body = parseTasksPage(await api.getJson<unknown>(tasksPath({ state, shortTurns: state === 'open' ? null : 'exclude', limit: PAGE_SIZE, cursor })));
         out.push(...body.items);
         asOfMs = Math.max(asOfMs, body.asOfMs);
         cursor = body.nextCursor;
