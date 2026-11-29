@@ -15,6 +15,8 @@ export const SUMMON = {
   staggerMinMs: 90,
   staggerSpanMs: 61,
   maxConcurrent: 4,
+  /** A start held for a free place waits this much past the summon it waits on. Each token reads the clock in its own render, so two back-to-back CSS animations can be a few ms apart and would otherwise overlap as a fifth. */
+  holdGuardMs: 20,
   maxStartOffsetMs: 2900,
 } as const;
 
@@ -39,7 +41,7 @@ function firstFreeTime(atMs: number, slots: readonly SummonSlot[]): number {
   for (;;) {
     const running = slots.filter((slot) => slot.startMs <= time && time < slot.endMs);
     if (running.length < SUMMON.maxConcurrent) return time;
-    time = Math.min(...running.map((slot) => slot.endMs));
+    time = Math.min(...running.map((slot) => slot.endMs)) + SUMMON.holdGuardMs;
   }
 }
 
