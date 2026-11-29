@@ -4,6 +4,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from .store.owed_answer import APPROVAL_PENDING as APPROVAL_PENDING
+from .store.owed_answer import QUESTION_PENDING as QUESTION_PENDING
+from .store.owed_answer import owed_answer_reason
+
 if TYPE_CHECKING:
     from .store import RosterRow
 
@@ -12,8 +16,6 @@ if TYPE_CHECKING:
 CONDITION_RULES_VERSION = 2
 
 WAITING = "waiting"
-APPROVAL_PENDING = "approval-pending"
-QUESTION_PENDING = "question-pending"
 
 Basis = Literal["row", "event"]
 
@@ -85,22 +87,13 @@ def condition_rules_v2(row: RosterRow, as_of_ms: int) -> Condition:
     facts = row.facts
     if base.state == "unknown" or facts is None:
         return base
-    if facts.pending_approval is True and facts.running is True:
-        return Condition(
-            WAITING,
-            APPROVAL_PENDING,
-            base.basis,
-            base.source_time_ms,
-            base.observed_at_ms,
-            base.signals,
-        )
-    if facts.needs_input is True:
-        return Condition(
-            WAITING,
-            QUESTION_PENDING,
-            base.basis,
-            base.source_time_ms,
-            base.observed_at_ms,
-            base.signals,
-        )
-    return base
+    reason = owed_answer_reason(
+        running=facts.running,
+        pending_approval=facts.pending_approval,
+        needs_input=facts.needs_input,
+    )
+    if reason is None:
+        return base
+    return Condition(
+        WAITING, reason, base.basis, base.source_time_ms, base.observed_at_ms, base.signals
+    )

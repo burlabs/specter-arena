@@ -20,10 +20,12 @@ from backend.specter_arena.store import (
 )
 from backend.specter_arena.store import tasks as task_module
 from backend.specter_arena.store.migrate import load_migrations
+from backend.specter_arena.store.owed_answer import owed_answer_reason
 from backend.specter_arena.store.tasks import (
     close_reason_for,
     entry_id_for,
     get_task,
+    reclose_waiting_at_end,
     run_sweep,
     task_id_for,
     task_page,
@@ -163,12 +165,9 @@ def test_a_running_worker_is_an_open_task_with_no_award(tmp_path: Path) -> None:
     assert task_id == task_id_for(str(query(store, "SELECT attempt_id FROM attempt")[0][0]))
 
 
-@pytest.mark.parametrize("flag", ["pendingApproval", "needsInput", "waitingForInput"])
-def test_a_task_ending_with_an_approval_or_question_pending_is_not_credited(
-    tmp_path: Path, flag: str
-) -> None:
+def test_a_task_ending_with_a_question_card_open_is_not_credited(tmp_path: Path) -> None:
     store, _ = covered_store(tmp_path)
-    run_worker(store, 0, 1, START, START + 30_000, **{flag: True})
+    run_worker(store, 0, 1, START, START + 30_000, needsInput=True)
     row = only(store)
     assert (row[2], row[3], row[7], row[8]) == (
         "not-credited",
@@ -177,6 +176,54 @@ def test_a_task_ending_with_an_approval_or_question_pending_is_not_credited(
         None,
     )
     assert award_total(store) == 0
+
+
+@pytest.mark.parametrize("flags", [{"waitingForInput": True}, {"hasOptions": True}])
+def test_the_flags_every_finished_reply_sets_do_not_block_credit(
+    tmp_path: Path, flags: Any
+) -> None:
+    store, _ = covered_store(tmp_path)
+    run_worker(store, 0, 1, START, START + 30_000, **flags)
+    bot_turn_rows(store, 1, 1, START, START + 2 * MIN, **flags)
+    assert [row[2:4] for row in tasks(store)] == [("credited", "clean-end")] * 2
+    assert award_total(store) == 10 + 11
+
+
+def test_the_real_payload_of_a_finished_turn_is_credited_with_xp(tmp_path: Path) -> None:
+    """The last row of both tasks in the owner's store on 2026-11-28."""
+    store, _ = covered_store(tmp_path)
+    finished = {
+        "pendingApproval": False,
+        "needsInput": False,
+        "waitStatePresent": False,
+        "waitingForInput": True,
+    }
+    run_worker(store, 0, 1, START, START + 3 * MIN, **finished)
+    row = only(store)
+    assert (row[2], row[3], row[8]) == ("credited", "clean-end", 11)
+    assert query(store, "SELECT waiting_at_end FROM task") == [(0,)]
+
+
+def test_a_pending_approval_counts_only_on_a_running_final_row(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    bot_turn_rows(
+        store, 0, 1, START, START + 2 * MIN, end="chat-done", start_facts={"pendingApproval": True}
+    )
+    assert only(store)[2:4] == ("not-credited", "waiting-at-end")
+    run_worker(store, 1, 1, START, START + 30_000, pendingApproval=True)
+    by_kind = {row[1]: row[2:4] for row in tasks(store)}
+    assert by_kind == {
+        "bot-turn": ("not-credited", "waiting-at-end"),
+        "worker": ("credited", "clean-end"),
+    }
+
+
+def test_a_question_card_on_a_running_final_row_is_waiting(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    bot_turn_rows(
+        store, 0, 1, START, START + 2 * MIN, end="chat-done", start_facts={"needsInput": True}
+    )
+    assert only(store)[2:4] == ("not-credited", "waiting-at-end")
 
 
 def test_a_flag_set_earlier_but_clear_at_the_end_does_not_block_credit(tmp_path: Path) -> None:
@@ -308,7 +355,7 @@ def test_a_not_credited_task_is_judged_again_and_credited_once_at_its_next_end(
     tmp_path: Path,
 ) -> None:
     store, _ = covered_store(tmp_path)
-    run_worker(store, 0, 1, START, START + 30_000, pendingApproval=True)
+    run_worker(store, 0, 1, START, START + 30_000, needsInput=True)
     assert only(store)[2:4] == ("not-credited", "waiting-at-end")
     beat(store, START + 40_000)
     worker_row(store, 0, 1, START + 40_000, running=True)
@@ -325,7 +372,7 @@ def test_a_not_credited_task_that_ends_again_between_sweeps_is_still_judged(
     tmp_path: Path,
 ) -> None:
     store, _ = covered_store(tmp_path)
-    run_worker(store, 0, 1, START, START + 30_000, pendingApproval=True)
+    run_worker(store, 0, 1, START, START + 30_000, needsInput=True)
     set_paused(store, True, START + 31_000)
     worker_row(store, 0, 1, START + 40_000, running=True)
     beat(store, START + 50_000)
@@ -374,7 +421,7 @@ def test_the_sweep_does_nothing_while_the_collector_is_paused(tmp_path: Path) ->
 def test_rebuilding_the_projection_changes_no_task_and_no_award(tmp_path: Path) -> None:
     store, _ = covered_store(tmp_path)
     run_worker(store, 0, 1, START, START + 30_000)
-    run_worker(store, 0, 2, START + 40_000, START + 50_000, pendingApproval=True)
+    run_worker(store, 0, 2, START + 40_000, START + 50_000, needsInput=True)
     bot_turn_rows(store, 1, 1, START, START + 2 * MIN)
     before = hashes(store)
     rebuild_projection(store, as_of_ms=START + 10 * MIN)
@@ -544,3 +591,116 @@ def test_a_failing_sweep_loses_neither_the_batch_nor_the_heartbeat(
     after = query(store, "SELECT revision FROM collector_setting")[0][0]
     assert 0 < after - revision < 100
     assert "OperationalError" in caplog.text and "disk is on fire" not in caplog.text
+
+
+# ---- the owed-answer rule is shared with the roster condition --------------------------------
+
+
+@pytest.mark.parametrize(
+    ("running", "approval", "question", "expected"),
+    [
+        (True, True, False, "approval-pending"),
+        (False, True, False, None),
+        (None, True, False, None),
+        (True, False, True, "question-pending"),
+        (False, False, True, "question-pending"),
+        (True, True, True, "approval-pending"),
+        (True, False, False, None),
+        (None, None, None, None),
+    ],
+)
+def test_owed_answer_reason_follows_the_roster_rule(
+    running: bool | None, approval: bool | None, question: bool | None, expected: str | None
+) -> None:
+    assert (
+        owed_answer_reason(running=running, pending_approval=approval, needs_input=question)
+        == expected
+    )
+
+
+# ---- judging stale waiting-at-end tasks again -----------------------------------------------
+
+
+def stale_waiting_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **end_facts: Any) -> Any:
+    """A store holding one task closed `waiting-at-end` the way a close-out that counted any flag
+    would have closed it, over real evidence rows."""
+    store, _ = covered_store(tmp_path)
+    with monkeypatch.context() as patch:
+        patch.setattr(task_module, "_waiting_at_end", lambda conn, found: True)
+        run_worker(store, 0, 1, START, START + 3 * MIN, **end_facts)
+    assert only(store)[2:4] == ("not-credited", "waiting-at-end")
+    return store
+
+
+def test_a_stale_waiting_at_end_task_is_credited_once_by_the_next_sweep(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = stale_waiting_store(tmp_path, monkeypatch, waitingForInput=True)
+    assert award_total(store) == 0
+    assert run_sweep(store, START + 10 * MIN) == 1
+    row = only(store)
+    assert row[2:4] == ("credited", "clean-end") and row[7] == START + 3 * MIN and row[8] == 11
+    assert query(store, "SELECT waiting_at_end, gap_overlap FROM task") == [(0, 0)]
+    assert query(store, "SELECT created_ms FROM task_xp_entry") == [(START + 3 * MIN,)]
+    before = hashes(store)
+    assert run_sweep(store, START + 11 * MIN) == 0
+    assert hashes(store) == before
+    assert award_total(store) == 11
+
+
+def test_a_task_that_is_really_waiting_is_left_as_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = stale_waiting_store(tmp_path, monkeypatch, needsInput=True)
+    before = hashes(store)
+    assert run_sweep(store, START + 10 * MIN) == 0
+    assert hashes(store) == before
+    assert only(store)[2:4] == ("not-credited", "waiting-at-end")
+
+
+def test_a_stale_waiting_task_whose_evidence_is_gone_is_left_as_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = stale_waiting_store(tmp_path, monkeypatch, waitingForInput=True)
+    with store.write() as conn:
+        conn.execute("DELETE FROM attempt")
+    before = hashes(store)
+    assert run_sweep(store, START + 10 * MIN) == 0
+    assert hashes(store) == before
+
+
+def test_a_stale_waiting_task_over_a_coverage_gap_is_left_as_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = stale_waiting_store(tmp_path, monkeypatch, waitingForInput=True)
+    with store.write() as conn:
+        conn.execute("UPDATE coverage_interval SET state = 'gap', reason = 'disconnect'")
+    before = hashes(store)
+    assert run_sweep(store, START + 10 * MIN) == 0
+    assert hashes(store) == before
+    assert only(store)[2:4] == ("not-credited", "waiting-at-end")
+
+
+def test_a_stale_waiting_task_is_not_judged_while_collection_is_paused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = stale_waiting_store(tmp_path, monkeypatch, waitingForInput=True)
+    set_paused(store, True, START + 4 * MIN)
+    assert run_sweep(store, START + 10 * MIN) == 0
+    assert only(store)[2:4] == ("not-credited", "waiting-at-end")
+    set_paused(store, False, START + 11 * MIN)
+    assert run_sweep(store, START + 12 * MIN) == 1
+    assert only(store)[2:4] == ("credited", "clean-end")
+
+
+def test_reclosing_changes_no_other_task_and_touches_no_migration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = stale_waiting_store(tmp_path, monkeypatch, waitingForInput=True)
+    run_worker(store, 0, 2, START + 4 * MIN, START + 5 * MIN)
+    other = query(store, "SELECT * FROM task WHERE state = 'credited'")
+    versions = query(store, "SELECT count(*) FROM schema_migrations")
+    with store.write() as conn:
+        assert reclose_waiting_at_end(conn, START + 10 * MIN) == 1
+    assert query(store, "SELECT * FROM task WHERE task_id = ?", other[0][0]) == other
+    assert query(store, "SELECT count(*) FROM schema_migrations") == versions

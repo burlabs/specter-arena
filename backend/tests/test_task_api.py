@@ -69,7 +69,7 @@ def rig(tmp_path: Path) -> Iterator[tuple[Store, list[str], Api]]:
 def test_the_task_list_and_item_match_their_contracts(rig: tuple[Store, list[str], Api]) -> None:
     store, bots, api = rig
     run_worker(store, 0, 1, START, START + 3 * MIN)
-    run_worker(store, 1, 2, START + 10, START + 20, pendingApproval=True)
+    run_worker(store, 1, 2, START + 10, START + 20, needsInput=True)
     beat(store, START + 30)
     worker_row(store, 0, 3, START + 30, running=True)
     response = api.get("/api/tasks")
@@ -224,7 +224,7 @@ def test_the_triggers_keep_the_ledger_append_only_and_credit_final(
 ) -> None:
     store, bots, _ = rig
     run_worker(store, 0, 1, START, START + 3 * MIN)
-    run_worker(store, 0, 2, START + 10, START + 20, pendingApproval=True)
+    run_worker(store, 0, 2, START + 10, START + 20, needsInput=True)
     credited = str(query(store, "SELECT task_id FROM task WHERE state = 'credited'")[0][0])
     lost = str(query(store, "SELECT task_id FROM task WHERE state = 'not-credited'")[0][0])
     refuses(store, "DELETE FROM task")
@@ -298,7 +298,7 @@ def test_a_purge_of_observations_and_attempts_leaves_tasks_and_awards(
 ) -> None:
     store, _, _ = rig
     run_worker(store, 0, 1, START, START + 3 * MIN)
-    run_worker(store, 0, 2, START + 10, START + 20, pendingApproval=True)
+    run_worker(store, 0, 2, START + 10, START + 20, needsInput=True)
     before = (query(store, "SELECT * FROM task"), query(store, "SELECT * FROM task_xp_entry"))
     record = lc.run_purge(store, NOW, lambda: NOW)
     assert record.state == "completed" and record.attempts == 2

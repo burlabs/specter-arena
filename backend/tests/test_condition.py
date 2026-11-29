@@ -13,7 +13,13 @@ from backend.specter_arena.condition import (
 from backend.specter_arena.store import BotFacts, CoverageView, RosterRow
 
 MODULE = Path(__file__).resolve().parents[1] / "specter_arena" / "condition.py"
-ALLOWED_IMPORTS = {"__future__", "collections.abc", "dataclasses", "typing"}
+ALLOWED_IMPORTS = {
+    "__future__",
+    "collections.abc",
+    "dataclasses",
+    "store.owed_answer",
+    "typing",
+}
 
 
 def facts(running: bool | None = True, **overrides: bool | None) -> BotFacts:

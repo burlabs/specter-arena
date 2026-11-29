@@ -71,13 +71,16 @@ def bot_turn_rows(
     start_ms: int,
     end_ms: int | None,
     end: str = "row-idle",
+    start_facts: dict[str, Any] | None = None,
     **end_facts: Any,
 ) -> None:
-    """A bot turn from `start_ms`; closed at `end_ms` by an idle row or a `chat_done` event."""
+    """A bot turn from `start_ms`; closed at `end_ms` by an idle row or a `chat_done` event.
+    `start_facts` ride on the running row, so a `chat-done` end leaves them as the last row."""
     key = build_dm_key(dm_key_of(bot))
     gen = f"cd{turn:02x}"
     beat(store, start_ms)
-    send(store, observe(store, key, start_ms, turn=turn, turnGen=gen, lastActivityMs=start_ms))
+    start = {"turn": turn, "turnGen": gen, "lastActivityMs": start_ms, **(start_facts or {})}
+    send(store, observe(store, key, start_ms, **start))
     if end_ms is None:
         return
     beat(store, end_ms)

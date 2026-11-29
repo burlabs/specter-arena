@@ -5,7 +5,7 @@ import json
 import logging
 import re
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +14,7 @@ from .errors import InvalidCursor, StoreUsageError, UnknownTask
 from .fold import BOT_TURN, CHAT_DONE, ROW_IDLE, WORKER
 from .guard import translate_errors
 from .lifecycle import purge_horizon, with_purged_gap
+from .owed_answer import owed_answer_reason
 from .paging import Page, build_page, clamp_limit, decode_cursor
 from .roster import Feed, feed_coverage
 from .store import Store
@@ -37,8 +38,6 @@ KNOWN_TERMINALS: Mapping[str, frozenset[str]] = {
     BOT_TURN: frozenset({ROW_IDLE, CHAT_DONE}),
     WORKER: frozenset({ROW_IDLE}),
 }
-# Row facts that mean the source was waiting on the owner when the row was stored.
-PENDING_KEYS = ("pendingApproval", "needsInput", "waitingForInput")
 
 _TASK_ID = re.compile(r"tsk_[0-9a-f]{24}")
 
@@ -121,8 +120,10 @@ class _Coverage:
 
 
 def _waiting_at_end(conn: sqlite3.Connection, found: _Candidate) -> bool | None:
-    """Whether the last stored row of the attempt's slot, up to its end, shows an approval or a
-    question pending. None when that row is gone (a purge) or unreadable."""
+    """Whether the last stored row of the attempt's slot, up to its end, shows the owner owing
+    the bot an answer, by the same rule as `condition_rules_v2` (`owed_answer_reason`):
+    `waitingForInput` is true after every finished reply and never counts. None when that row is
+    gone (a purge) or unreadable."""
     if found.ended_seq is None:
         return None
     row = conn.execute(_LAST_ROW, (found.binding_id, found.slot_key, found.ended_seq)).fetchone()
@@ -131,7 +132,17 @@ def _waiting_at_end(conn: sqlite3.Connection, found: _Candidate) -> bool | None:
     payload = json.loads(row[0])
     if not isinstance(payload, dict):
         return None
-    return any(payload.get(key) is True for key in PENDING_KEYS)
+    reason = owed_answer_reason(
+        running=_flag(payload, "running"),
+        pending_approval=_flag(payload, "pendingApproval"),
+        needs_input=_flag(payload, "needsInput"),
+    )
+    return reason is not None
+
+
+def _flag(payload: Mapping[str, Any], key: str) -> bool | None:
+    value = payload.get(key)
+    return value if isinstance(value, bool) else None
 
 
 def close_reason_for(kind: str, end_signal: str | None, waiting: bool | None, broken: bool) -> str:
@@ -238,6 +249,27 @@ def _close_out(
     )
 
 
+def _collector_paused(conn: sqlite3.Connection) -> bool:
+    paused = conn.execute("SELECT paused FROM collector_setting").fetchone()
+    return paused is not None and bool(paused[0])
+
+
+def _candidate(r: Sequence[Any]) -> _Candidate:
+    return _Candidate(
+        attempt_id=str(r[0]),
+        binding_id=str(r[1]),
+        kind=str(r[2]),
+        slot_key=str(r[3]),
+        started_ms=int(r[4]),
+        ended_ms=None if r[5] is None else int(r[5]),
+        ended_seq=None if r[6] is None else int(r[6]),
+        end_signal=None if r[7] is None else str(r[7]),
+        running=bool(r[8]),
+        task_id=None if r[9] is None else str(r[9]),
+        task_state=None if r[10] is None else str(r[10]),
+    )
+
+
 def sweep_tasks(conn: sqlite3.Connection, now_ms: int) -> int:
     """Create, update and close tasks from the `attempt` projection; the number of tasks touched.
 
@@ -245,23 +277,10 @@ def sweep_tasks(conn: sqlite3.Connection, now_ms: int) -> int:
     the caller's connection and transaction (after an applied ingest batch, on a heartbeat, and
     at boot), reads only the store, and does nothing while the collector is paused.
     """
-    paused = conn.execute("SELECT paused FROM collector_setting").fetchone()
-    if paused is not None and paused[0]:
+    if _collector_paused(conn):
         return 0
     found = [
-        _Candidate(
-            attempt_id=str(r[0]),
-            binding_id=str(r[1]),
-            kind=str(r[2]),
-            slot_key=str(r[3]),
-            started_ms=int(r[4]),
-            ended_ms=None if r[5] is None else int(r[5]),
-            ended_seq=None if r[6] is None else int(r[6]),
-            end_signal=None if r[7] is None else str(r[7]),
-            running=bool(r[8]),
-            task_id=None if r[9] is None else str(r[9]),
-            task_state=None if r[10] is None else str(r[10]),
-        )
+        _candidate(r)
         for r in conn.execute(_CANDIDATES, {"now": now_ms, "min": BOT_TURN_TASK_MIN_MS})
     ]
     if not found:
@@ -299,12 +318,57 @@ def sweep_guarded(conn: sqlite3.Connection, now_ms: int) -> None:
     conn.execute("RELEASE task_sweep")
 
 
+# A closed `waiting-at-end` task and its ended attempt. Only an attempt still in the projection
+# can be read again; a purged or rebuilt-away one keeps its stored close-out.
+_RECLOSE = """
+SELECT a.attempt_id, a.binding_id, a.kind, a.slot_key, a.started_ms, a.ended_ms, a.ended_seq,
+       a.end_signal, a.running, t.task_id, t.state
+FROM task t JOIN attempt a ON a.attempt_id = t.attempt_id
+WHERE t.state = 'not-credited' AND t.close_reason = 'waiting-at-end'
+  AND t.running = 0 AND a.running = 0 AND t.ended_ms IS a.ended_ms
+ORDER BY a.started_seq, a.attempt_id
+"""
+
+
+def reclose_waiting_at_end(conn: sqlite3.Connection, now_ms: int) -> int:
+    """Judge again every `waiting-at-end` task whose last stored row no longer shows an owed
+    answer, and credit the ones that now close `clean-end`; the number credited.
+
+    A stored `waiting-at-end` can rest on a flag that does not count (`waitingForInput`). This
+    uses only moves the task triggers already allow: `not-credited` goes
+    back to `open` (as when a worker runs again) and the single award is inserted, so no
+    migration is needed and nothing is rewritten or deleted. A task that is still waiting, or
+    that would close any other way (a coverage gap, an unknown end), is left as stored. A second
+    run finds nothing to change: the credited tasks are final.
+    """
+    if _collector_paused(conn):
+        return 0
+    found = [_candidate(r) for r in conn.execute(_RECLOSE)]
+    if not found:
+        return 0
+    cover = _Coverage(conn, min(item.started_ms for item in found), now_ms)
+    credited = 0
+    for item in found:
+        ended = _ended_ms(item)
+        if _waiting_at_end(conn, item) is not False:
+            continue
+        broken = cover.broken(item.started_ms, ended)
+        if close_reason_for(item.kind, item.end_signal, False, broken) != CLEAN_END:
+            continue
+        task_id = str(item.task_id)
+        _record_end(conn, task_id, item, ended)
+        _close_out(conn, task_id, item, ended, cover)
+        credited += 1
+    return credited
+
+
 def run_sweep(store: Store, now_ms: int) -> int:
-    """One sweep in its own write transaction (boot, and tests); the number of tasks touched."""
+    """One sweep in its own write transaction (boot, and tests); the number of tasks touched,
+    including `waiting-at-end` tasks credited again by `reclose_waiting_at_end`."""
     if not is_time_ms(now_ms):
         raise StoreUsageError("time")
     with translate_errors(), store.write() as conn:
-        return sweep_tasks(conn, now_ms)
+        return sweep_tasks(conn, now_ms) + reclose_waiting_at_end(conn, now_ms)
 
 
 # ---- reads ----------------------------------------------------------------------------------
