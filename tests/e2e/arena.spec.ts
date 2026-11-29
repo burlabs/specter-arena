@@ -908,7 +908,7 @@ test('A-19 the arena and the XP read use only the task reads and the v3 XP view,
   const xpReads = gets.filter((path) => /\/api\/xp(\?|$)/.test(path));
   expect(taskReads.length).toBeGreaterThan(0);
   expect(xpReads.length).toBeGreaterThan(0);
-  for (const path of taskReads) expect(path, path).toMatch(/[?&]state=(open|credited|not-credited)&limit=25/);
+  for (const path of taskReads) expect(path, path).toMatch(/[?&]state=(open&|(credited|not-credited)&shortTurns=exclude&)limit=25/);
   expect(taskReads.some((path) => path.includes('state=open'))).toBe(true);
   expect(taskReads.some((path) => path.includes('state=credited'))).toBe(true);
   expect(taskReads.some((path) => path.includes('state=not-credited'))).toBe(true);

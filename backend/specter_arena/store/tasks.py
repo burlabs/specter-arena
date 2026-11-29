@@ -81,8 +81,8 @@ class _Candidate:
 # would not match here either) never becomes a task. Every such attempt is one, whatever its
 # length (`xp-policy-3`), except that a short bot turn that ended long ago is not (the hourly cap
 # in `_over_short_cap` cannot be applied to it afterwards). Only attempts with no task, or whose
-# task disagrees with them on running or end time, come back: a sweep after an ordinary batch reads a
-# handful of rows.
+# task disagrees with them on running or end time, come back: a sweep after an ordinary batch
+# reads a handful of rows.
 _CANDIDATES = """
 SELECT a.attempt_id, a.binding_id, a.kind, a.slot_key, a.started_ms, a.ended_ms, a.ended_seq,
        a.end_signal, a.running, t.task_id, t.state
