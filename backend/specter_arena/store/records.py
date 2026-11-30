@@ -290,6 +290,7 @@ class RosterRow:
     workers_running: int
     workers_seen: int
     workers_unknown: int
+    turn_started_ms: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

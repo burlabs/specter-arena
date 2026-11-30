@@ -8,6 +8,14 @@ BOT_TURN = "bot-turn"
 WORKER = "worker"
 ROW_IDLE = "row-idle"
 CHAT_DONE = "chat_done"
+CHAT_STATUS = "chat_status"
+TOOL_CALL = "tool_call"
+
+# Events that show a bot turn is under way. Crew emits `chat_status` once when a turn passes its
+# dispatch gates; `tool_call` stands in when that event was missed (a start before the collector
+# connected, or an event dropped under load). A `slots` row carries `running` only when some push
+# happens to send the whole list, which can be minutes later, so the events open the attempt.
+START_EVENTS = frozenset({CHAT_STATUS, TOOL_CALL})
 
 FLAG_KEYS: Mapping[str, str] = {
     "pendingApproval": "pending_approval",
@@ -155,7 +163,8 @@ def fold_row(state: BotStateRow | None, obs: FoldObs) -> BotStateRow | None:
 def fold_event(state: BotStateRow | None, obs: FoldObs) -> tuple[BotStateRow, bool]:
     """The new bot state after a stored event, and whether a `chat_done` applies as terminal.
 
-    Events never change `running`. A `chat_done` older than the stored turn of the same
+    Events never change `running`; a start event opens an attempt (`bot_turn_start_step`) and the
+    roster reads that attempt. A `chat_done` older than the stored turn of the same
     `turn_gen` is kept as evidence but sets nothing.
     """
     current = state or _empty_state(obs)
@@ -200,6 +209,63 @@ def bot_turn_step(
         ended_seq=obs.seq,
         end_signal=signal,
         running=False,
+    )
+
+
+def bot_turn_start_step(
+    open_attempt: AttemptRow | None, last_end_ms: int | None, obs: FoldObs
+) -> AttemptRow | None:
+    """The attempt to write after a start event on a bot's DM slot, or None for no change.
+
+    No open attempt: one opens at the event's time, unless the event is not newer than the end of
+    the last attempt (an event of the turn that just ended, stored after its idle row because rows
+    are written before events within a batch). Its id comes from this event, so a `running` row
+    that arrives later finds it open and changes nothing.
+
+    An attempt a `running` row opened in the same batch has a later start than this event, which
+    is the same turn seen earlier: the start moves back to the event. The start never moves
+    later, and an attempt that started before the event is left alone.
+    """
+    if open_attempt is not None:
+        if obs.received_at_ms < open_attempt.started_ms and (
+            last_end_ms is None or obs.received_at_ms > last_end_ms
+        ):
+            return replace(open_attempt, started_ms=obs.received_at_ms)
+        return None
+    if last_end_ms is not None and obs.received_at_ms <= last_end_ms:
+        return None
+    return AttemptRow(
+        attempt_id=attempt_id_for(obs.binding_id, obs.slot_key, BOT_TURN, obs.seq),
+        binding_id=obs.binding_id,
+        kind=BOT_TURN,
+        slot_key=obs.slot_key,
+        started_ms=obs.received_at_ms,
+        started_seq=obs.seq,
+        ended_ms=None,
+        ended_seq=None,
+        end_signal=None,
+        running=True,
+    )
+
+
+def predates_event_start(
+    previous: BotStateRow | None, obs: FoldObs, running: bool | None, open_attempt: AttemptRow | None
+) -> bool:
+    """True when an idle row is older than the start event that opened `open_attempt`.
+
+    Crew counts a turn up when it starts, so a row built before the start repeats the turn the
+    bot held when the event arrived, while the row that ends the new turn carries a higher one.
+    Until a `running` row of the new turn is stored, an idle row of the same turn and generation
+    is the old state arriving late and does not end the attempt.
+    """
+    return (
+        open_attempt is not None
+        and running is False
+        and previous is not None
+        and previous.running is not True
+        and obs.turn is not None
+        and obs.turn == previous.turn
+        and obs.turn_gen == previous.turn_gen
     )
 
 
