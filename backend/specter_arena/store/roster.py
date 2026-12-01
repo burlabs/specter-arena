@@ -127,7 +127,10 @@ SELECT b.binding_seq, b.binding_id,
   (SELECT count(*) FROM attempt a LEFT JOIN slot_seen k
        ON k.binding_id = a.binding_id AND k.slot_key = a.slot_key
      WHERE a.binding_id = b.binding_id AND a.kind = 'worker' AND a.running = 1
-       AND (k.last_seen_ms IS NULL OR k.last_seen_ms < ?))
+       AND (k.last_seen_ms IS NULL OR k.last_seen_ms < ?)),
+  (SELECT a.started_ms FROM attempt a
+     WHERE a.binding_id = b.binding_id AND a.kind = 'bot-turn' AND a.running = 1
+     ORDER BY a.started_seq DESC LIMIT 1)
 FROM bot_binding b LEFT JOIN bot_state s ON s.binding_id = b.binding_id
 WHERE b.binding_seq > ? ORDER BY b.binding_seq LIMIT ?
 """
@@ -202,6 +205,7 @@ def roster_page(store: Store, *, cursor: str | None, limit: int, as_of_ms: int) 
             workers_running=int(row[22]) if feed.state == "covered" else 0,
             workers_seen=int(row[21]),
             workers_unknown=int(row[23]),
+            turn_started_ms=None if row[24] is None else int(row[24]),
         )
         for row in fetched
     ]

@@ -67,6 +67,17 @@ def condition_rules_v1(row: RosterRow, as_of_ms: int) -> Condition:
         return build("unknown", row.coverage.reason or "no-coverage")
     if facts.running:
         return build("working", "running")
+    if row.turn_started_ms is not None:
+        # A start event opened a turn that no `running` row has confirmed yet. The row is older
+        # than the turn, so the event is the newer evidence.
+        return Condition(
+            "working",
+            "running",
+            "event",
+            None,
+            facts.event_observed_ms or row.turn_started_ms,
+            signals,
+        )
     return build("settled", "not-running")
 
 
