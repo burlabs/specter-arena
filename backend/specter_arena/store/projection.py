@@ -10,13 +10,16 @@ from .fold import (
     BOT_TURN,
     CHAT_DONE,
     ROW_IDLE,
+    START_EVENTS,
     WORKER,
     AttemptRow,
     BotStateRow,
     FoldObs,
+    bot_turn_start_step,
     bot_turn_step,
     fold_event,
     fold_row,
+    predates_event_start,
     worker_step,
 )
 from .guard import translate_errors
@@ -127,6 +130,14 @@ def _open_bot_turn(conn: sqlite3.Connection, binding_id: str) -> AttemptRow | No
     return _attempt_from(None if row is None else tuple(row))
 
 
+def _last_bot_turn_end(conn: sqlite3.Connection, binding_id: str) -> int | None:
+    row = conn.execute(
+        "SELECT max(ended_ms) FROM attempt WHERE binding_id = ? AND kind = ?",
+        (binding_id, BOT_TURN),
+    ).fetchone()
+    return None if row is None or row[0] is None else int(row[0])
+
+
 def _worker_attempt(conn: sqlite3.Connection, binding_id: str, slot_key: str) -> AttemptRow | None:
     row = conn.execute(
         f"SELECT {_ATTEMPT_COLUMNS} FROM attempt"
@@ -167,11 +178,15 @@ def _apply_row(conn: sqlite3.Connection, obs: FoldObs) -> None:
     if not obs.is_bot_slot:
         _save_attempt(conn, worker_step(_worker_attempt(conn, obs.binding_id, obs.slot_key), obs))
         return
-    folded = fold_row(_load_state(conn, obs.binding_id), obs)
+    previous = _load_state(conn, obs.binding_id)
+    folded = fold_row(previous, obs)
     if folded is None:
         return
     _save_state(conn, folded)
-    step = bot_turn_step(_open_bot_turn(conn, obs.binding_id), obs, folded.running, ROW_IDLE)
+    open_attempt = _open_bot_turn(conn, obs.binding_id)
+    if predates_event_start(previous, obs, folded.running, open_attempt):
+        return
+    step = bot_turn_step(open_attempt, obs, folded.running, ROW_IDLE)
     if step is not None:
         _save_attempt(conn, step)
 
@@ -181,6 +196,12 @@ def _apply_event(conn: sqlite3.Connection, obs: FoldObs) -> None:
         return
     folded, terminal = fold_event(_load_state(conn, obs.binding_id), obs)
     _save_state(conn, folded)
+    if obs.event_type in START_EVENTS:
+        started = bot_turn_start_step(
+            _open_bot_turn(conn, obs.binding_id), _last_bot_turn_end(conn, obs.binding_id), obs
+        )
+        if started is not None:
+            _save_attempt(conn, started)
     if terminal:
         open_attempt = _open_bot_turn(conn, obs.binding_id)
         if open_attempt is not None:
