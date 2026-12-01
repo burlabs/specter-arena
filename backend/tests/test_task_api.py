@@ -13,8 +13,9 @@ import pytest
 from starlette.applications import Starlette
 from starlette.testclient import TestClient
 
-from backend.specter_arena.store import Store, export_database
+from backend.specter_arena.store import ObservationIn, Store, export_database
 from backend.specter_arena.store import lifecycle as lc
+from backend.specter_arena.store.dmkey import build_dm_key
 from backend.specter_arena.store.tasks import task_id_for
 from backend.specter_arena.store.xp import xp_summaries_v2_page
 from backend.specter_arena.work.boot import boot_tasks
@@ -25,7 +26,15 @@ from .contract_support import compile_schema, load_registry
 from .specter_fakes import FakeClock
 from .task_fakes import MIN, T0, beat, bot_turn_rows, covered_store, run_worker, tasks, worker_row
 from .work_api_fakes import SIGNING_VALUE, URN, Api
-from .work_fakes import make_work, query, submit_and_accept, worker_attempt
+from .work_fakes import (
+    dm_key_of,
+    installation,
+    make_work,
+    query,
+    send,
+    submit_and_accept,
+    worker_attempt,
+)
 
 REGISTRY = load_registry()
 START = T0 + 10
@@ -89,6 +98,41 @@ def test_short_turns_can_be_left_out_of_a_list_and_a_running_turn_never_is(
     ]
     running = api.get("/api/tasks?state=open&shortTurns=exclude").json()["items"]
     assert [i["kind"] for i in running] == ["bot-turn"]
+
+
+def test_a_bot_turn_seen_only_through_events_is_a_listed_task_within_one_poll(
+    rig: tuple[Store, list[str], Api],
+) -> None:
+    """FP-36: Crew sent no `running` row for a minute; the start event alone opens the task."""
+    store, bots, api = rig
+    slot = build_dm_key(dm_key_of(0))
+    for at_ms, event_type, call in (
+        (START, "chat_status", None),
+        (START + 3_000, "tool_call", "toolu_sleep"),
+        (START + 60_000, "context_usage", None),
+    ):
+        beat(store, at_ms)
+        send(
+            store,
+            ObservationIn(
+                installation_id=installation(store),
+                dm_key=slot,
+                slot_key=slot,
+                kind="event",
+                event_type=event_type,
+                received_at_ms=at_ms,
+                payload={"isShell": True} if call else {},
+                tool_call_id=call,
+                dedup_key=f"tool_call:{slot}:{call}" if call else None,
+            ),
+        )
+    body = api.get("/api/tasks?state=open").json()
+    check("tasks", 1, body)
+    (item,) = body["items"]
+    check("task-item", 1, item)
+    assert (item["kind"], item["state"], item["bindingId"]) == ("bot-turn", "open", bots[0])
+    assert item["startedAtMs"] == START and item["endedAtMs"] is None
+    assert item["runMs"] == NOW - START
 
 
 def test_the_task_list_and_item_match_their_contracts(rig: tuple[Store, list[str], Api]) -> None:

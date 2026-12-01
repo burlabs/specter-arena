@@ -249,7 +249,10 @@ def bot_turn_start_step(
 
 
 def predates_event_start(
-    previous: BotStateRow | None, obs: FoldObs, running: bool | None, open_attempt: AttemptRow | None
+    previous: BotStateRow | None,
+    obs: FoldObs,
+    running: bool | None,
+    open_attempt: AttemptRow | None,
 ) -> bool:
     """True when an idle row is older than the start event that opened `open_attempt`.
 
