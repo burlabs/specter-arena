@@ -3533,6 +3533,7 @@
 /* FP-37 PR 1 */
 .specter-arena-root .sa-arena-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   min-width: 0;
 }
