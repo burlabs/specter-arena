@@ -7,7 +7,7 @@ vi.mock('three', async () => (await import('../../test-support/fake-three.ts')).
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => (await import('../../test-support/fake-three.ts')).fakeGltfLoader);
 vi.mock('../mount.tsx', () => ({ default: () => <h1>release app</h1> }));
 
-const { default: SpecterArenaSpikeApp } = await import('./entry.tsx');
+const { default: SpecterArenaSpikeApp, ThreeSpikePanel } = await import('./entry.tsx');
 
 beforeEach(() => {
   fake.reset();
@@ -34,6 +34,11 @@ describe('spike entry', () => {
     window.localStorage.setItem(SPIKE_FLAG_KEY, '{"v":1,"on":true}');
     render(<SpecterArenaSpikeApp />);
     expect(screen.getByRole('heading', { name: 'release app' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: /Three\.js spike/ })).toBeTruthy();
+  });
+
+  it('exports the panel by name for the measurement harness', () => {
+    render(<ThreeSpikePanel />);
     expect(screen.getByRole('region', { name: /Three\.js spike/ })).toBeTruthy();
   });
 });

@@ -3,6 +3,9 @@ import SpecterArenaApp from '../mount.tsx';
 import { ThreeSpikePanel } from './ThreeSpikePanel.tsx';
 import { readSpikeFlag } from './spikeScene.ts';
 
+/** Named so a measurement harness can mount the panel on its own, without the release app and its host providers. */
+export { ThreeSpikePanel };
+
 /** The unchanged release app, plus the panel only while the run-time flag is on. */
 export default function SpecterArenaSpikeApp() {
   return (
