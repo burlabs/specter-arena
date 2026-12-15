@@ -80,7 +80,7 @@ export function ArenaRecapView(props: Props) {
   );
 }
 
-function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, specters, specterStatus = 'ready', xp, unassigned, onAssign }: Props & { recap: RecapV1 }) {
+function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, specters, specterStatus = 'ready', xp, unassigned, onAssign, onShowInRoster }: Props & { recap: RecapV1 }) {
   const source = useSourceMode();
   const allowed = useMotionAllowed();
   const timeFormat = useContext(TimeFormatContext);
@@ -189,6 +189,7 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
             items={items}
             open={selection !== null}
             onSelect={select}
+            onShowInRoster={onShowInRoster}
             onClose={() => setSelection(null)}
           />
         </div>

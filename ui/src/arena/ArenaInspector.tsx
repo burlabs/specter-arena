@@ -22,6 +22,7 @@ interface Props {
   /** Whether there is a selection to show; the aside stays mounted so focus can return through it. */
   open: boolean;
   onSelect: (selection: ArenaSelection) => void;
+  onShowInRoster?: (bindingId: string) => void;
   onClose: () => void;
 }
 
@@ -30,7 +31,7 @@ const keyOf = (selection: ArenaSelection | null): string => (selection === null 
 /**
  * The one place the arena shows evidence. It only reads. Opening it moves focus to its heading; Escape or Close puts focus back where the user was.
  */
-export function ArenaInspector({ selection, list, bots, collector, rosterRevision, specters, xp, items, open, onSelect, onClose }: Props) {
+export function ArenaInspector({ selection, list, bots, collector, rosterRevision, specters, xp, items, open, onSelect, onShowInRoster, onClose }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -62,7 +63,7 @@ export function ArenaInspector({ selection, list, bots, collector, rosterRevisio
     body = <p>{ARENA.selectionEmpty}</p>;
   } else if (selection.kind === 'work') {
     body = (
-      <TaskInspector key={selection.workId} taskId={selection.workId} headingRef={headingRef} list={list} bots={bots} known={items.get(selection.workId)} onClose={onClose} />
+      <TaskInspector key={selection.workId} taskId={selection.workId} headingRef={headingRef} list={list} bots={bots} known={items.get(selection.workId)} onSelect={onSelect} onClose={onClose} />
     );
   } else {
     const specter = list.specters.find((candidate) => candidate.bindingId === selection.bindingId);
@@ -91,6 +92,7 @@ export function ArenaInspector({ selection, list, bots, collector, rosterRevisio
           rosterRevision={rosterRevision}
           items={items}
           onSelect={onSelect}
+          onShowInRoster={onShowInRoster}
           onClose={onClose}
         />
       );

@@ -3658,6 +3658,60 @@
   padding: 4px 12px 12px;
 }
 
+/* FP-37 PR 2: short inspectors. The ability row names unlock levels only, and each disclosure is a native details element. */
+.specter-arena-root .sa-arena-abilities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specter-arena-root .sa-arena-ability {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.specter-arena-root .sa-arena-ability__name {
+  font-weight: 650;
+}
+
+.specter-arena-root .sa-arena-ability__level,
+.specter-arena-root .sa-arena-ability__note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.specter-arena-root .sa-arena-disclosure {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.specter-arena-root .sa-arena-disclosure > summary {
+  color: var(--muted);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.specter-arena-root .sa-arena-disclosure__body {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.specter-arena-root .sa-arena-minion-art {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
 /* FP-31: Signature Ultimates. A five-sheet sprite projectile drawn from the exchange snapshot, above the strike layer and below nothing it should cover. Frames are picked by CSS steps(); nothing here is a script clock. */
 .specter-arena-root .sa-ult-layer {
   position: absolute;

@@ -46,6 +46,8 @@ export interface ArenaProps {
   unassigned?: ReadonlySet<string>;
   /** Opens the assignment flow for a bot. Without it the rail shows no Assign button. */
   onAssign?: (bindingId: string) => void;
+  /** Opens the Roster with this bot selected. Without it the Specter inspector shows no View full profile button. */
+  onShowInRoster?: (bindingId: string) => void;
   /** The roster prose the page header no longer shows on the Arena tab; it lives in the footer. Hand-built props may omit it. */
   operational?: ArenaOperational;
 }
@@ -82,7 +84,7 @@ export const FAILURE_COPY: Readonly<Record<ArenaWorkFailure, { title: string; bo
  * The live Arena: a read-only projection of the roster, the Specters, the XP ledger and the task list. It starts
  * its own work poll while mounted, so leaving the tab stops the poll and returning is a fresh baseline.
  */
-export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', unassigned, onAssign, operational }: ArenaProps) {
+export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', unassigned, onAssign, onShowInRoster, operational }: ArenaProps) {
   const mode = useSourceMode();
   const { state, refresh } = useArenaWork();
   const motion = useArenaMotion();
@@ -228,6 +230,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
               items={items}
               open={selection !== null}
               onSelect={select}
+              onShowInRoster={onShowInRoster}
               onClose={() => setSelection(null)}
             />
           </div>
