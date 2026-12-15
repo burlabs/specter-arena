@@ -47,6 +47,21 @@ Specter Arena is a Kiro Crew app (slug `specter-arena`). It has a React UI mount
 - **Fixtures stay out of production.** Files under `ui/fixtures/` and `ui/preview/` carry `SPECTER-FIXTURE-ONLY` and are never imported from `ui/src/`. The UI bundle leaves the host modules listed in `ui/host-modules.ts` external. Files under `ui/src/diagnostic/` carry `SPECTER-DIAGNOSTIC-ONLY` and are never imported from the release entry; `app.json` never references them. Recorded real captures live in `tests/recorded/` and are never imported by release code.
 - **Tests come with the code.** New handwritten code ships with tests at ≥90% line coverage on its declared scope.
 
+## Three.js migration (FP-37 onward)
+
+The migration batches (T00 to T27) are tracked in two files. Read both before starting a batch:
+
+- [`docs/migration/MIGRATION_BASELINE.md`](docs/migration/MIGRATION_BASELINE.md): what the code did at the starting commit, with `path:line` citations.
+- [`docs/migration/MIGRATION_STATUS.md`](docs/migration/MIGRATION_STATUS.md): one row per batch with four separate verification columns (Impl, Auto, Browser, Crew). A cell may say `done` only with an evidence link in the same row.
+
+Rules that hold for every batch:
+
+- The app stays read-only. Task credit comes only from the app's own records; the UI never decides acceptance.
+- Fixtures never ship. Nothing under `ui/fixtures/` or `ui/preview/` reaches `ui/dist/`.
+- No new dependency, app permission or backend contract change without the approval path in the batch's plan.
+- Each batch reports automated, browser and installed-Crew verification separately. Agents cannot drive the installed dashboard, so Crew verification stays `pending owner` until Eric records it.
+- Update only your own batch's row in `MIGRATION_STATUS.md`.
+
 ## External tooling
 
 The implementer agent, the quality-gate agents (`gate-requirements`, `gate-fit`), the planning SOPs, and the orchestration kit are development tools installed outside this repository. They are not vendored here.
