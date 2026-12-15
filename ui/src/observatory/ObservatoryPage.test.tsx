@@ -254,6 +254,60 @@ describe('detail and announcements', () => {
   });
 });
 
+describe('the compact Arena header', () => {
+  async function openArena() {
+    setFixtureScenario('default');
+    setArenaScenario('arena');
+    render(<ObservatoryPage />);
+    await screen.findByRole('group', { name: 'Arena map' });
+  }
+  const header = () => document.querySelector('header.sa-header') as HTMLElement;
+
+  it('keeps the title, Updated, Refresh and the stale-roster banner, and drops the collector sentence, notes and legend', async () => {
+    await openArena();
+    expect(within(header()).getByRole('heading', { level: 1, name: 'Specters of the Abyss' })).toBeTruthy();
+    expect(within(header()).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    expect(within(header()).getByText(/^Updated/)).toBeTruthy();
+    expect(header().querySelector('.sa-collector')).toBeNull();
+    expect(header().querySelector('.sa-notes')).toBeNull();
+    expect(within(header()).queryByRole('button', { name: /What the states mean/ })).toBeNull();
+  });
+
+  it('moves the collector sentence, the notes and the legend into Operational details', async () => {
+    await openArena();
+    const ops = within(document.querySelector('details.sa-ops') as HTMLElement);
+    expect(ops.getByText(/^Collector is running\./)).toBeTruthy();
+    expect(ops.getByText(/Scheduled \(cron\) turns are not observable/)).toBeTruthy();
+    expect(ops.getByText('2 bots on Crew have no memory store and cannot be monitored.')).toBeTruthy();
+    expect(ops.getByRole('button', { name: /What the states mean/ })).toBeTruthy();
+  });
+
+  it('gives the other sections the same header as before', async () => {
+    await openArena();
+    for (const name of ['Roster', 'Specters', 'Data']) {
+      fireEvent.click(within(screen.getByRole('tablist', { name: 'Sections' })).getByRole('tab', { name }));
+      expect(header().querySelector('.sa-collector')?.textContent).toMatch(/^Collector is running\./);
+      expect(header().querySelector('.sa-notes')).not.toBeNull();
+      expect(within(header()).getByRole('button', { name: /What the states mean/ })).toBeTruthy();
+    }
+    fireEvent.click(within(screen.getByRole('tablist', { name: 'Sections' })).getByRole('tab', { name: 'Arena' }));
+    expect(header().querySelector('.sa-collector')).toBeNull();
+  });
+
+  it('still shows the stale-roster banner in the Arena header', async () => {
+    setFixtureScenario('default');
+    setArenaScenario('arena');
+    let fail = false;
+    const real = useAppApi().get.bind(useAppApi());
+    vi.spyOn(useAppApi(), 'get').mockImplementation((path: string) => (fail && path.includes('/roster') ? Promise.resolve(new Response('{}', { status: 500 })) : real(path)));
+    render(<ObservatoryPage />);
+    await screen.findByRole('group', { name: 'Arena map' });
+    fail = true;
+    fireEvent.click(within(header()).getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(within(header()).getByRole('alert').textContent).toMatch(/Showing data from/));
+  });
+});
+
 describe('header, collector and notes', () => {
   it('shows the collector, both notes and a legend with one not-observable state', async () => {
     await open();
@@ -635,6 +689,7 @@ describe('assigning Specters', () => {
     await openUnassigned();
     fireEvent.click(within(dialog() as HTMLElement).getByRole('button', { name: 'Close' }));
     await screen.findByRole('group', { name: 'Arena map' });
+    fireEvent.click(screen.getByRole('button', { name: 'Show Specter rail' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Assign a Specter to Ember' }));
     expect(within(dialog() as HTMLElement).getByRole('heading', { level: 2 }).textContent).toBe('Choose a Specter for Ember');
   });

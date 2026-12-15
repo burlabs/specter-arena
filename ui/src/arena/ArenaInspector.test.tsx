@@ -5,6 +5,7 @@ import type { RosterItemV1 } from '../contracts/types';
 import { ArenaInspector } from './ArenaInspector';
 import { ArenaView } from './ArenaView';
 import { clearSceneArtCache } from './sceneAssetCache';
+import type { SceneModel } from './sceneModel';
 
 const collector = { state: 'running', reasonCode: null, sinceMs: 1 };
 const bots: RosterItemV1[] = rosterBody('default').items;
@@ -19,7 +20,13 @@ function open() {
   return render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} />);
 }
 
-const settle = () => screen.findByRole('group', { name: 'Arena map' });
+/** Waits for the map, then opens the List: the list is mounted only while its toggle is open. */
+const settle = async () => {
+  const map = await screen.findByRole('group', { name: 'Arena map' });
+  const list = screen.getByRole('button', { name: 'List' });
+  if (list.getAttribute('aria-expanded') === 'false') fireEvent.click(list);
+  return map;
+};
 const inspector = () => screen.getByRole('complementary', { name: 'Encounter inspector' });
 const WAITING = 'Not credited: an approval or a question was still pending when it ended.';
 const CREDITED = 'Auto-credited when the task ended cleanly.';
@@ -192,7 +199,8 @@ describe('focus and keys', () => {
     await within(inspector()).findByRole('heading', { level: 2, name: title });
     fireEvent.keyDown(inspector(), { key: 'Escape' });
     await waitFor(() => expect(document.activeElement).toBe(row));
-    expect(within(inspector()).getByText(/Select a Specter or a minion/)).toBeTruthy();
+    expect(document.getElementById('sa-arena-inspector-body')?.hidden).toBe(true);
+    expect(inspector().className).toContain('sa-is-collapsed');
 
     fireEvent.click(row);
     await within(inspector()).findByRole('heading', { level: 2, name: title });
@@ -287,24 +295,18 @@ describe('fallbacks that clear evidence', () => {
   });
 });
 
-describe('the inspector toggle', () => {
-  it('names its state, points at the body, and hides the body when closed', async () => {
+describe('the inspector visibility', () => {
+  const EMPTY_LIST: SceneModel = { mode: 'FIXTURE', asOfMs: 1, specters: [], enemies: [], overflow: { enemies: 0, truncated: false }, coverage: { gaps: 0, unknownBots: 0 } };
+
+  it('has no toggle button and hides its panel while nothing is selected', () => {
     setArenaScenario('arena');
-    const onToggle = vi.fn();
-    const { rerender } = render(
-      <ArenaInspector selection={null} list={{ mode: 'FIXTURE', asOfMs: 1, specters: [], enemies: [], overflow: { enemies: 0, truncated: false }, coverage: { gaps: 0, unknownBots: 0 } }} bots={bots} collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} items={new Map()} open onToggle={onToggle} onSelect={vi.fn()} onClose={vi.fn()} />,
-    );
-    const hide = screen.getByRole('button', { name: 'Hide inspector' });
-    expect(hide.getAttribute('aria-expanded')).toBe('true');
-    expect(document.getElementById(hide.getAttribute('aria-controls') ?? '')?.hidden).toBe(false);
-    fireEvent.click(hide);
-    expect(onToggle).toHaveBeenCalledTimes(1);
-    rerender(
-      <ArenaInspector selection={null} list={{ mode: 'FIXTURE', asOfMs: 1, specters: [], enemies: [], overflow: { enemies: 0, truncated: false }, coverage: { gaps: 0, unknownBots: 0 } }} bots={bots} collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} items={new Map()} open={false} onToggle={onToggle} onSelect={vi.fn()} onClose={vi.fn()} />,
-    );
-    const show = screen.getByRole('button', { name: 'Show inspector' });
-    expect(show.getAttribute('aria-expanded')).toBe('false');
-    expect(document.getElementById(show.getAttribute('aria-controls') ?? '')?.hidden).toBe(true);
+    const props = { list: EMPTY_LIST, bots, collector, rosterRevision: 1, specters: new Map(), xp: new Map(), items: new Map(), onSelect: vi.fn(), onClose: vi.fn() };
+    const { rerender } = render(<ArenaInspector selection={null} open={false} {...props} />);
+    expect(screen.queryByRole('button', { name: /inspector/i })).toBeNull();
+    expect(document.getElementById('sa-arena-inspector-body')?.hidden).toBe(true);
     expect(inspector().className).toContain('sa-is-collapsed');
+    rerender(<ArenaInspector selection={null} open {...props} />);
+    expect(document.getElementById('sa-arena-inspector-body')?.hidden).toBe(false);
+    expect(inspector().className).not.toContain('sa-is-collapsed');
   });
 });

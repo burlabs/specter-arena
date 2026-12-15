@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { ObservatoryPage } from '../observatory/ObservatoryPage';
 
 const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+/** The list is mounted only while its toggle is open. */
+const openList = async () => fireEvent.click(await screen.findByRole('button', { name: 'List' }));
 
 /** FP-10-AC02: the arena list and the roster say the same thing about a bot, string for string; the XP words agree across tabs. */
 describe('operational parity', () => {
@@ -23,6 +25,7 @@ describe('operational parity', () => {
     await waitFor(() => expect(detail.textContent).toContain('115 XP'));
 
     openTab('Arena');
+    await openList();
     const specterTable = await screen.findByRole('table', { name: 'Specters' });
     const arenaRows = within(specterTable).getAllByRole('row').slice(1);
     const arenaBots = arenaRows.map((row) => [within(row).getAllByRole('button')[0]?.textContent ?? '', row.querySelector('.sa-status')?.textContent ?? '']);
@@ -36,6 +39,7 @@ describe('operational parity', () => {
     setArenaScenario('arena');
     render(<ObservatoryPage />);
     await screen.findByRole('group', { name: 'Arena map' });
+    await openList();
     const taskTable = await screen.findByRole('table', { name: 'Tasks' });
     const rows = within(taskTable).getAllByRole('row').slice(1);
     expect(rows.length).toBeGreaterThan(5);

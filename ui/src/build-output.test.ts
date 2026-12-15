@@ -5,8 +5,8 @@ import { build } from 'vite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HOST_EXTERNALS } from '../host-modules.ts';
 
-// FP-31 PR-B: the cap is 380,000, set from 368,394 characters after the Ultimate engine and the rotation, with about 3% headroom. (FP-22 PR-B: the cap was 367,000, set from 293,115 characters x 1.25 rounded up to the next 1,000, after the Work tab, its review flow and the manual-acceptance UI were deleted (it was 419,000 from FP-21 PR-A, set from 334,897 characters x 1.25 and kept after the travelling strike made the bundle 339,572; 243,430 characters before that; 235,558 after FP-16 PR-B; 223,534 after FP-16 PR-A; 243,224 at the FP-16 base cdd46a89.)
-const BUNDLE_BUDGET_CHARS = 380_000;
+// FP-37 PR 1: the cap is 401,000, set from 388,432 characters (378,768 at the FP-37 base b37753c2) after the Arena-first shell (toolbar, status chip, rail tray, Operational details), with about 3% headroom. (FP-31 PR-B: the cap was 380,000, set from 368,394 characters after the Ultimate engine and the rotation, with about 3% headroom. (FP-22 PR-B: the cap was 367,000, set from 293,115 characters x 1.25 rounded up to the next 1,000, after the Work tab, its review flow and the manual-acceptance UI were deleted (it was 419,000 from FP-21 PR-A, set from 334,897 characters x 1.25 and kept after the travelling strike made the bundle 339,572; 243,430 characters before that; 235,558 after FP-16 PR-B; 223,534 after FP-16 PR-A; 243,224 at the FP-16 base cdd46a89.))
+const BUNDLE_BUDGET_CHARS = 401_000;
 
 const CONFIG = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));

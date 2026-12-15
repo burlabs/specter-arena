@@ -83,8 +83,34 @@ export const HUD = {
   minimapHide: 'Hide overview',
   railShow: 'Show Specter rail',
   railHide: 'Hide Specter rail',
-  inspectorShow: 'Show inspector',
-  inspectorHide: 'Hide inspector',
+} as const;
+
+export const STATUS = {
+  label: 'Arena status',
+  none: 'No active warnings',
+  more: (count: number): string => `+${count} more`,
+  collectorPaused: 'Collection paused',
+  staleData: 'Showing older task data',
+  readForbidden: 'Task read not permitted',
+  coverageGap: (count: number): string => `${count} ${count === 1 ? 'bot has' : 'bots have'} a collection gap`,
+  coverageUnknown: (count: number): string => `${count} ${count === 1 ? 'bot is' : 'bots are'} unknown`,
+  rosterPartial: 'Roster is partial',
+  tasksTruncated: 'Task list is cut off',
+  tasksNotDrawn: (count: number): string => `${count} ${count === 1 ? 'task is' : 'tasks are'} not drawn`,
+  xpUnavailable: 'XP could not be read',
+  spectersUnavailable: 'Specters could not be read',
+} as const;
+
+export const TRAY = {
+  label: 'Specters on the field',
+  rowName: (name: string, condition: string): string => `${name}, ${condition}`,
+} as const;
+
+export const TOOLBAR = {
+  label: 'Arena controls',
+  list: 'List',
+  details: 'Operational details',
+  activeWarnings: 'Active warnings',
 } as const;
 
 export const MODE = {

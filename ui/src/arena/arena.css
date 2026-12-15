@@ -66,7 +66,12 @@
 }
 
 .specter-arena-root .sa-arena-layout.sa-is-inspector-collapsed {
-  --sa-inspector-width: 56px;
+  --sa-inspector-width: 0px;
+  grid-template-columns: var(--sa-rail-width) minmax(0, 1fr);
+}
+
+.specter-arena-root .sa-arena-layout.sa-is-inspector-collapsed .sa-arena-inspector {
+  display: none;
 }
 
 @media (max-width: 1100px) {
@@ -205,7 +210,7 @@
   position: relative;
   aspect-ratio: 1672 / 941;
   height: auto;
-  max-height: 78vh;
+  max-height: var(--sa-arena-max-h);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -3529,6 +3534,138 @@
 }
 
 /* FP-31: Signature Ultimates. A five-sheet sprite projectile drawn from the exchange snapshot, above the strike layer and below nothing it should cover. Frames are picked by CSS steps(); nothing here is a script clock. */
+/* FP-37 PR 1 */
+.specter-arena-root .sa-arena {
+  --sa-arena-max-h: max(360px, calc(100dvh - 250px));
+  gap: 10px;
+}
+
+@media (max-width: 1100px) {
+  .specter-arena-root .sa-arena-layout,
+  .specter-arena-root .sa-arena-layout.sa-is-inspector-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.specter-arena-root .sa-arena-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.specter-arena-root .sa-arena-toolbar__lead {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.specter-arena-root .sa-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.specter-arena-root .sa-status-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.specter-arena-root .sa-status-chip[data-severity='alert'] {
+  border-color: var(--danger);
+}
+
+.specter-arena-root .sa-status-chip[data-severity='alert'] .sa-status-chip__dot {
+  background: var(--danger);
+}
+
+.specter-arena-root .sa-status-chip[data-severity='notice'] {
+  border-color: var(--amber);
+}
+
+.specter-arena-root .sa-status-chip[data-severity='notice'] .sa-status-chip__dot {
+  background: var(--amber);
+}
+
+.specter-arena-root .sa-status-chip__more {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.specter-arena-root .sa-arena-tray {
+  display: grid;
+  gap: 6px;
+  max-height: var(--sa-arena-max-h);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.specter-arena-root .sa-arena-tray__button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  cursor: pointer;
+}
+
+.specter-arena-root .sa-arena-tray__button[aria-pressed='true'] {
+  border-color: var(--violet);
+}
+
+@media (max-width: 1100px) {
+  .specter-arena-root .sa-arena-tray {
+    display: flex;
+    flex-wrap: wrap;
+    max-height: none;
+  }
+}
+
+.specter-arena-root .sa-ops {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.specter-arena-root .sa-ops > summary {
+  padding: 8px 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.specter-arena-root .sa-ops__body {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.specter-arena-root .sa-ops__warnings {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.specter-arena-root .sa-ops__warnings li[data-severity='alert'] {
+  color: var(--danger);
+}
+
 .specter-arena-root .sa-ult-layer {
   position: absolute;
   inset: 0;

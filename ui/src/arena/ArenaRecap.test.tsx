@@ -276,19 +276,61 @@ describe('reduced motion (FP30-R08)', () => {
   });
 });
 
+describe('the Arena-first shell in a recap', () => {
+  it('keeps the controls, the scrub bar, the clock and the source label visible while Operational details is closed', async () => {
+    mount();
+    await flush();
+    await choose('Today');
+    const ops = document.querySelector('details.sa-ops') as HTMLDetailsElement;
+    expect(ops.open).toBe(false);
+    expect(ops.contains(slider())).toBe(false);
+    expect(ops.contains(screen.getByRole('button', { name: 'Play' }))).toBe(false);
+    const toolbar = screen.getByRole('group', { name: 'Arena controls' });
+    expect(within(toolbar).getByText('RECORDED — not live')).toBeTruthy();
+    expect(within(toolbar).getByText('Today')).toBeTruthy();
+    expect(document.querySelector('.sa-recap-clock')).not.toBeNull();
+    expect(screen.getByRole('status', { name: /^Arena status:/ })).toBeTruthy();
+  });
+
+  it('moves the notes, the legend and the five-count summary under Operational details with the same words', async () => {
+    mount();
+    await flush();
+    await choose('Today');
+    const ops = within(document.querySelector('details.sa-ops') as HTMLElement);
+    expect(ops.getByText(/Heroes shown as they are today\./)).toBeTruthy();
+    expect(ops.getByText(/^Attacks show live activity, not progress\./)).toBeTruthy();
+    expect(ops.getByRole('group', { name: 'Recap summary' })).toBeTruthy();
+    expect(document.querySelector('.sa-arena-header')).toBeNull();
+  });
+
+  it('keeps the list behind the List toggle and the rail folded', async () => {
+    mount();
+    await flush();
+    await choose('Today');
+    expect(screen.queryByRole('table', { name: 'Tasks' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getByRole('table', { name: 'Tasks' })).toBeTruthy();
+    expect(document.querySelector('.sa-is-rail-collapsed')).not.toBeNull();
+  });
+});
+
 describe('selection, panes and limits', () => {
   it('selects a task from the list and a Specter from the rail, announces both, and folds the panes', async () => {
     mount();
     await flush();
     await choose('Today');
+    expect(document.querySelector('.sa-is-rail-collapsed.sa-is-inspector-collapsed')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
     fireEvent.click(within(screen.getByRole('table', { name: 'Tasks' })).getAllByRole('button')[0]!);
     await flush();
     expect(screen.getAllByRole('status').map((node) => node.textContent).join('|')).toMatch(/Selected /);
+    expect(document.querySelector('.sa-is-inspector-collapsed')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show Specter rail' }));
     fireEvent.click(within(screen.getByRole('complementary', { name: 'Specters' })).getAllByRole('button')[1]!);
     await flush();
     expect(screen.getAllByRole('status').map((node) => node.textContent).join('|')).toMatch(/Selected /);
     fireEvent.click(screen.getByRole('button', { name: /Hide Specter rail/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Hide inspector/ }));
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Encounter inspector' })).getAllByRole('button', { name: 'Close inspector' })[0]!);
     expect(document.querySelector('.sa-is-rail-collapsed.sa-is-inspector-collapsed')).not.toBeNull();
   });
 
