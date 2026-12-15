@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
   DIAGNOSTIC_MARKER,
+  SPIKE_MARKER,
   FIXTURE_MARKER,
   backendRuntimeFiles,
   findFixtureContent,
@@ -33,6 +34,10 @@ function bundle(files) {
 }
 
 describe('findFixtureContent', () => {
+  it('flags the Three.js spike marker', () => {
+    assert.deepEqual(findFixtureContent(`/* ${SPIKE_MARKER} */`), [`contains ${SPIKE_MARKER}`]);
+  });
+
   it('flags the fixture marker', () => {
     assert.deepEqual(findFixtureContent(`const label = "${FIXTURE_MARKER}";`), [`contains ${FIXTURE_MARKER}`]);
   });

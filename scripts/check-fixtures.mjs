@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 export const FIXTURE_MARKER = 'SPECTER-FIXTURE-ONLY';
 export const DIAGNOSTIC_MARKER = 'SPECTER-DIAGNOSTIC-ONLY';
+export const SPIKE_MARKER = 'SPECTER-SPIKE-ONLY';
 export const OWN_API_ENTRY = '/apps/specter-arena/api/*';
 export const AGENTS_API_ENTRY = '/api/agents';
 export const RELEASE_API_ENTRIES = [OWN_API_ENTRY, AGENTS_API_ENTRY];
@@ -36,6 +37,7 @@ export function findFixtureContent(text) {
   const reasons = [];
   if (text.includes(FIXTURE_MARKER)) reasons.push(`contains ${FIXTURE_MARKER}`);
   if (text.includes(DIAGNOSTIC_MARKER)) reasons.push(`contains ${DIAGNOSTIC_MARKER}`);
+  if (text.includes(SPIKE_MARKER)) reasons.push(`contains ${SPIKE_MARKER}`);
   if (HOST_MODULES_ASSIGNMENT.test(text)) reasons.push('assigns __kirocrew_modules');
   return reasons;
 }
