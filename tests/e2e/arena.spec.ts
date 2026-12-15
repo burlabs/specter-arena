@@ -18,6 +18,20 @@ async function openArena(page: Page, scenario: string) {
   await page.goto(`./?scenario=${scenario}`);
   await expect(page.getByRole('tab', { name: 'Arena', selected: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await showList(page);
+}
+
+/** The routine prose, counts and legends are folded under "Operational details". */
+async function openOperationalDetails(page: Page) {
+  const details = page.locator('details.sa-ops');
+  if ((await details.getAttribute('open')) === null) await details.locator(':scope > summary').click();
+  await expect(details).toHaveJSProperty('open', true);
+}
+
+/** The list is mounted only while the toolbar's List toggle is open. */
+async function showList(page: Page) {
+  const toggle = page.getByRole('button', { name: 'List', exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   await expect(listView(page)).toBeVisible();
 }
 
@@ -48,6 +62,8 @@ test('A-3 every bot appears once in the scene and once in the list; concurrent a
   const names = await page.getByRole('list', { name: 'Bots' }).locator('li strong').allTextContents();
   expect(names).toHaveLength(7);
   await sectionTab(page, 'Arena').click();
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await showList(page);
   await expect(page.locator('[data-sprite="specter"]')).toHaveCount(names.length);
   await expect(rows(page, 'Specters')).toHaveCount(names.length);
   for (const name of names) await expect(listView(page).getByRole('table', { name: 'Specters' }).getByRole('button', { name, exact: true })).toHaveCount(1);
@@ -187,7 +203,8 @@ test('A-8 keyboard only: select a Specter, inspect it, open its task, reach the 
 
   await page.keyboard.press('Escape');
   await expect(token).toBeFocused();
-  await expect(inspector(page)).toContainText('Select a Specter or a minion');
+  await expect(inspector(page)).toBeHidden();
+  await expect(page.locator('.sa-arena-layout')).toHaveClass(/sa-is-inspector-collapsed/);
   expect(await writes(page)).toEqual([]);
 });
 
@@ -249,6 +266,7 @@ test('A-10 a task credited while the tab was hidden, or after a long gap, shows 
   await page.clock.runFor(15_000);
   await expect(page.locator(`[data-token="${id}"]`)).toContainText('Defeated');
   expect(await page.locator('[data-cue]').count()).toBe(0);
+  await openOperationalDetails(page);
   await expect(arena(page).getByText(/^Coverage: /)).toBeVisible();
   await expect(arena(page).getByText(/^As of/)).toBeVisible();
   expect(await writes(page)).toEqual([]);
@@ -428,6 +446,7 @@ test('A-13 arena-perf-1 measured: first render, poll update, sprite nodes, anima
 
 test('A-20 FP-21 a working hero attacks its enemy on a cadence, the enemy recoils, nothing shows damage, and the legend says so', async ({ page }) => {
   await openArena(page, 'arena');
+  await openOperationalDetails(page);
   await expect(arena(page).getByText(/^Attacks show live activity, not progress\./)).toBeVisible();
   await expect(page.locator('.sa-hero__fx')).toHaveCount(1, { timeout: 8000 });
   const attacker = page.locator('.sa-hero.sa-is-attack');
@@ -501,6 +520,7 @@ test('A-24 FP-21 a bot waiting on a Crew approval flag says so in the rail and t
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
   await expect(page.locator('[data-sprite="specter"]')).toHaveCount(0);
   const rail = page.getByRole('complementary', { name: 'Specters' });
+  await page.getByRole('button', { name: 'Show Specter rail' }).click();
   await expect(rail.getByRole('heading', { name: 'No Specter yet (6)' })).toBeVisible();
   const approval = rail.getByRole('button', { name: /^Approval/ });
   await expect(approval).toContainText('Waiting on you');
@@ -785,47 +805,57 @@ test('A-17 the minimap is open on first render and sits below the map frame at 1
   expect(Math.abs(viewport.width / viewport.height - 1672 / 941)).toBeLessThan(0.05);
 });
 
-test('A-20 at 1440 the rail and the inspector each collapse and reopen, and the map grows when they do', async ({ page }) => {
+test('A-20 at 1440 the rail starts folded to a tray and the inspector is hidden; the map shrinks when the rail opens or something is selected, and grows back when they close', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openArena(page, 'arena');
-  const viewport = () => page.locator('.sa-arena-viewport').boundingBox();
-  const open = await viewport();
-  const hideRail = page.getByRole('button', { name: 'Hide Specter rail' });
-  const hideInspector = page.getByRole('button', { name: 'Hide inspector' });
-  await expect(hideRail).toHaveAttribute('aria-expanded', 'true');
-  await expect(hideInspector).toHaveAttribute('aria-expanded', 'true');
-  expect(await hideRail.getAttribute('aria-controls')).toBe('sa-arena-rail-body');
-  expect(await hideInspector.getAttribute('aria-controls')).toBe('sa-arena-inspector-body');
-  await hideRail.click();
-  await hideInspector.click();
+  // The map box keeps its aspect ratio, so the scene column is what gives up width to a pane.
+  const width = async () => (await page.locator('.sa-arena-scene').boundingBox())?.width ?? 0;
+  const start = await width();
+  const showRail = page.getByRole('button', { name: 'Show Specter rail' });
+  await expect(showRail).toHaveAttribute('aria-expanded', 'false');
+  expect(await showRail.getAttribute('aria-controls')).toBe('sa-arena-rail-body');
+  await expect(page.getByRole('list', { name: 'Specters on the field' }).getByRole('button')).toHaveCount(7);
   await expect(page.locator('#sa-arena-rail-body')).toBeHidden();
   await expect(page.locator('#sa-arena-inspector-body')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Show Specter rail' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('button', { name: 'Show inspector' })).toHaveAttribute('aria-expanded', 'false');
-  const collapsed = await viewport();
-  expect((collapsed?.width ?? 0)).toBeGreaterThan((open?.width ?? 0) + 200);
-  await page.getByRole('button', { name: 'Show inspector' }).click();
-  await expect(page.locator('#sa-arena-inspector-body')).toBeVisible();
+  await expect(page.getByRole('button', { name: /inspector/i })).toHaveCount(0);
+
+  await showRail.click();
+  await expect(page.locator('#sa-arena-rail-body')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hide Specter rail' })).toHaveAttribute('aria-expanded', 'true');
+  const withRail = await width();
+  expect(withRail).toBeLessThan(start - 100);
+  await page.getByRole('button', { name: 'Hide Specter rail' }).click();
   await expect(page.locator('#sa-arena-rail-body')).toBeHidden();
+  expect(await width()).toBeGreaterThan(withRail + 100);
+
+  await page.getByRole('list', { name: 'Specters on the field' }).getByRole('button').first().click();
+  await expect(page.locator('#sa-arena-inspector-body')).toBeVisible();
+  expect(await width()).toBeLessThan(start - 100);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sa-arena-inspector-body')).toBeHidden();
+  expect(Math.abs((await width()) - start)).toBeLessThanOrEqual(1);
   expect(await writes(page)).toEqual([]);
 });
 
-test('A-21 at 390 px the panes start collapsed and stack below the map, and selecting a token opens the inspector', async ({ page }) => {
+test('A-21 at 390 px the rail starts as a tray under the map, the inspector is hidden, and selecting a token opens it below the map', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openArena(page, 'arena');
   await expect(page.getByRole('button', { name: 'Show Specter rail' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('button', { name: 'Show inspector' })).toHaveAttribute('aria-expanded', 'false');
-  const map = await page.locator('.sa-arena-viewport').boundingBox();
-  const rail = await page.locator('.sa-arena-rail').boundingBox();
-  const panel = await page.locator('.sa-arena-inspector').boundingBox();
-  if (map === null || rail === null || panel === null) throw new Error('a pane has no box');
+  await expect(page.locator('#sa-arena-inspector-body')).toBeHidden();
+  const pageBox = (selector: string) =>
+    page.locator(selector).first().evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return { y: box.top + window.scrollY, height: box.height, width: box.width };
+    });
+  const map = await pageBox('.sa-arena-viewport');
+  const rail = await pageBox('.sa-arena-rail');
   expect(rail.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
-  expect(panel.y).toBeGreaterThanOrEqual(rail.y + rail.height - 1);
   expect(map.width).toBeLessThanOrEqual(390);
   await page.locator('[data-sprite="specter"]').first().focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Hide inspector' })).toHaveAttribute('aria-expanded', 'true');
   await expect(inspectorHeading(page)).toBeVisible();
+  const panel = await pageBox('.sa-arena-inspector');
+  expect(panel.y).toBeGreaterThanOrEqual(rail.y + rail.height - 1);
 });
 
 test('A-22 heroes stand on lane and jungle slots apart from each other, keep their places across a tab switch and a reload', async ({ page }) => {

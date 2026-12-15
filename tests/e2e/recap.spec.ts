@@ -56,7 +56,10 @@ test('FP30-S1 the Arena opens on Live with the four choices in order', async ({ 
 
 test('FP30-S2 Today is labelled RECORDED, says the heroes are as they are today, and opens paused on the first task', async ({ page }) => {
   await openRecap(page, 'Today');
+  await expect(page.getByRole('group', { name: 'Arena controls' }).getByText('RECORDED — not live')).toHaveCount(1);
+  await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(arena(page).getByText('RECORDED — not live')).toHaveCount(3);
+  await page.locator('details.sa-ops > summary').click();
   await expect(arena(page).getByText('Heroes shown as they are today.', { exact: false })).toBeVisible();
   expect(await value(page)).toBe(0);
   await expect(slider(page)).toHaveAttribute('aria-valuetext', /Nov 25, 2026/);
@@ -136,6 +139,7 @@ test('FP30-S6 Yesterday and This week each have a recap between 30 s and 3 min (
 test('FP30-S6b on a Monday This week is the same recap as Today and says so', async ({ page }) => {
   await openRecap(page, 'Today', MONDAY);
   await mode(page, 'This week').click();
+  await page.locator('details.sa-ops > summary').click();
   await expect(page.getByText('This week started today (Monday)')).toBeVisible();
   const periods = (await calls(page)).map((call) => call.path).filter((path) => path.includes('/recap?'));
   expect(periods).toHaveLength(2);
