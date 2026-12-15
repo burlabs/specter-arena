@@ -15,6 +15,10 @@ const mode = (page: Page, name: string) => modeBar(page).getByRole('button', { n
 const slider = (page: Page) => page.getByRole('slider', { name: 'Playback position' });
 const controls = (page: Page) => page.getByRole('toolbar', { name: 'Recap controls' });
 const arena = (page: Page) => page.getByRole('region', { name: 'Arena', exact: true });
+const openFooter = async (page: Page) => {
+  const footer = page.locator('details.sa-ops');
+  if (!(await footer.evaluate((node) => (node as HTMLDetailsElement).open))) await footer.locator(':scope > summary').click();
+};
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { __specterFixtureCalls: { method: string; path: string }[] }).__specterFixtureCalls);
 const shot = async (target: Page | Locator, name: string) => {
   if (SHOTS === undefined) return;
@@ -56,8 +60,12 @@ test('FP30-S1 the Arena opens on Live with the four choices in order', async ({ 
 
 test('FP30-S2 Today is labelled RECORDED, says the heroes are as they are today, and opens paused on the first task', async ({ page }) => {
   await openRecap(page, 'Today');
-  await expect(arena(page).getByText('RECORDED — not live')).toHaveCount(3);
+  await expect(arena(page).getByText('RECORDED — not live')).toHaveCount(2);
+  await expect(arena(page).getByRole('group', { name: 'Arena toolbar' }).getByText('RECORDED — not live')).toBeVisible();
+  await expect(arena(page).getByText('Heroes shown as they are today.', { exact: false })).toBeHidden();
+  await openFooter(page);
   await expect(arena(page).getByText('Heroes shown as they are today.', { exact: false })).toBeVisible();
+  await expect(controls(page)).toBeVisible();
   expect(await value(page)).toBe(0);
   await expect(slider(page)).toHaveAttribute('aria-valuetext', /Nov 25, 2026/);
   await expect(page.locator('[data-sprite="enemy"]').first()).toBeVisible();
@@ -136,6 +144,7 @@ test('FP30-S6 Yesterday and This week each have a recap between 30 s and 3 min (
 test('FP30-S6b on a Monday This week is the same recap as Today and says so', async ({ page }) => {
   await openRecap(page, 'Today', MONDAY);
   await mode(page, 'This week').click();
+  await openFooter(page);
   await expect(page.getByText('This week started today (Monday)')).toBeVisible();
   const periods = (await calls(page)).map((call) => call.path).filter((path) => path.includes('/recap?'));
   expect(periods).toHaveLength(2);
