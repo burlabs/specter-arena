@@ -4,7 +4,6 @@ import type { ConsoleMessage, Page } from '@playwright/test';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
-const ORIGIN = 'http://127.0.0.1:4173';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 const readout = (page: Page) => page.getByTestId('spike-readout');
@@ -32,7 +31,8 @@ test('B1 flag off: no spike canvas, no spike panel, no console error', async ({ 
   expect(unexpectedErrors(messages)).toEqual([]);
 });
 
-test('B2 flag on: a non-blank frame, the texture and model load, selection works, nothing leaves the origin', async ({ page }, testInfo) => {
+test('B2 flag on: a non-blank frame, the texture and model load, selection works, nothing leaves the origin', async ({ page, baseURL }, testInfo) => {
+  const origin = new URL(baseURL ?? 'http://127.0.0.1:4173/').origin;
   test.setTimeout(30_000);
   const messages: ConsoleMessage[] = [];
   const pageErrors: string[] = [];
@@ -40,7 +40,7 @@ test('B2 flag on: a non-blank frame, the texture and model load, selection works
   page.on('console', (message) => messages.push(message));
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('request', (request) => {
-    if (!request.url().startsWith(ORIGIN) && !/^(?:data|blob):/.test(request.url())) foreign.push(request.url());
+    if (!request.url().startsWith(origin) && !/^(?:data|blob):/.test(request.url())) foreign.push(request.url());
   });
   await openSpike(page);
   await expect(readout(page)).toContainText('WebGL2yes');
