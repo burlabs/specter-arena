@@ -5,10 +5,8 @@ import {
   Color,
   ConeGeometry,
   DirectionalLight,
-  Material,
   Mesh,
   MeshStandardMaterial,
-  Object3D,
   OrthographicCamera,
   PlaneGeometry,
   Raycaster,
@@ -20,6 +18,7 @@ import {
   Vector2,
   WebGLRenderer,
 } from 'three';
+import type { Material, Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DIRECT_GLB_URL, fetchModelBytes, MODEL_URL, probeStatus, STRIP_FRAMES, TEXTURE_URL } from './spikeAssets.ts';
 import type { FetchFn } from './spikeAssets.ts';
@@ -71,21 +70,22 @@ function describeRenderer(renderer: WebGLRenderer): Pick<SpikeReport, 'webgl2' |
   return { webgl2: renderer.capabilities.isWebGL2, renderer: String(name) };
 }
 
-async function probeCsp(patch: ReportPatch, isDisposed: () => boolean): Promise<void> {
+async function probeCsp(fetchFn: FetchFn, patch: ReportPatch, isDisposed: () => boolean): Promise<void> {
   const record = (name: string, step: SpikeStep) => {
     if (!isDisposed()) patch((report) => ({ ...report, csp: [...report.csp, { ...step, detail: `${name}: ${step.detail}` }] }));
   };
-  const blobUrl = URL.createObjectURL(new Blob(['x']));
+  let blobUrl: string | null = null;
   try {
-    await fetch(blobUrl);
+    blobUrl = URL.createObjectURL(new Blob(['x']));
+    await fetchFn(blobUrl);
     record('fetch(blob:)', ok('allowed'));
   } catch (error) {
     record('fetch(blob:)', failed(`blocked (${messageOf(error)})`));
   } finally {
-    URL.revokeObjectURL(blobUrl);
+    if (blobUrl !== null) URL.revokeObjectURL(blobUrl);
   }
   try {
-    await fetch('data:text/plain,x');
+    await fetchFn('data:text/plain,x');
     record('fetch(data:)', ok('allowed'));
   } catch (error) {
     record('fetch(data:)', failed(`blocked (${messageOf(error)})`));
@@ -262,7 +262,7 @@ export function startSpike(options: SpikeOptions): SpikeHandle {
     const direct = await probeStatus(fetchFn, DIRECT_GLB_URL, abort.signal);
     update((report) => ({
       ...report,
-      directGlb: { state: direct.status === 403 ? 'ok' : 'failed', detail: `status ${direct.status ?? 'none'} ${direct.contentType}${direct.error ? ` (${direct.error})` : ''}`.trim() },
+      directGlb: { state: direct.status === 403 ? 'ok' : 'failed', detail: [`status ${direct.status ?? 'none'}`, direct.contentType, direct.error ? `(${direct.error})` : ''].filter(Boolean).join(' ') },
     }));
     const model = await fetchModelBytes(fetchFn, MODEL_URL, abort.signal);
     if (disposed) return;
@@ -286,7 +286,7 @@ export function startSpike(options: SpikeOptions): SpikeHandle {
       (error) => update((report) => ({ ...report, model: failed(`fetch ${model.status} ${model.contentType}, parse error: ${messageOf(error)}`) })),
     );
   })();
-  void probeCsp(patch, isDisposed);
+  void probeCsp(fetchFn, patch, isDisposed);
 
   if (reducedMotion) renderOnce();
   else frame = requestAnimationFrame(loop);

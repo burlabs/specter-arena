@@ -7,6 +7,8 @@ export const SPIKE_ENTITIES: readonly SpikeEntity[] = [
   { bindingId: 'spike-test-b', x: 1.4, z: 0.9 },
 ];
 
+/** Printed into the built panel so a spike bundle is recognisable (comments do not survive minification) and `check:fixtures` can refuse it. */
+export const SPIKE_MARKER = 'SPECTER-SPIKE-ONLY';
 export const SPIKE_FLAG_KEY = 'specter-arena:three-spike:v1';
 
 export function parseSpikeFlag(raw: string | null): boolean {

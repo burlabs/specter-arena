@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import css from './spike.css?inline';
 import { initialReport, startSpike, THREE_VERSION } from './spikeRenderer.ts';
 import type { SpikeHandle } from './spikeRenderer.ts';
-import { SPIKE_ENTITIES } from './spikeScene.ts';
+import { SPIKE_ENTITIES, SPIKE_MARKER } from './spikeScene.ts';
 import type { SpikeReport } from './spikeReport.ts';
 
 function useSpikeStyle(): void {
@@ -91,7 +91,7 @@ function SpikeStage() {
   }, []);
 
   return (
-    <section className="specter-arena-spike-root" aria-label="Three.js spike (developer only)">
+    <section className="specter-arena-spike-root" data-specter-spike={SPIKE_MARKER} aria-label="Three.js spike (developer only)">
       <p className="specter-arena-spike-banner">TEST FIXTURE: Three.js spike. Developer panel, not a feature. The model is generated from primitives and is not an approved asset.</p>
       <div className="specter-arena-spike-stage" ref={stageRef}>
         <canvas className="specter-arena-spike-canvas" ref={canvasRef} role="img" aria-label="Three.js test scene: a ground plane, two selectable test cubes, a cone and a test model. Pointer selection only; use the buttons below for the keyboard." />

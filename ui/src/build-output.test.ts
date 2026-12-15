@@ -78,9 +78,18 @@ describe('library build', () => {
   it('carries no fixture or diagnostic marker', () => {
     expect(bundle).not.toContain('SPECTER-FIXTURE-ONLY');
     expect(bundle).not.toContain('SPECTER-DIAGNOSTIC-ONLY');
+    expect(bundle).not.toContain('SPECTER-SPIKE-ONLY');
     expect(bundle).not.toContain('work-bodies');
     expect(bundle).not.toContain('data-bodies');
     expect(bundle).not.toContain('arena-scenarios');
     expect(bundle).not.toContain('__specterFixtureCalls');
+  });
+
+  it('carries no Three.js: the spike is behind the build mode and the default build never reaches it', () => {
+    expect(bundle).not.toContain('WebGLRenderer');
+    expect(bundle).not.toContain('GLTFLoader');
+    expect(bundle).not.toContain('OrthographicCamera');
+    expect(bundle).not.toMatch(/\bthree\b.{0,20}\bREVISION\b|specter-arena:three-spike/);
+    expect(importedSpecifiers().filter((specifier) => /three/i.test(specifier))).toEqual([]);
   });
 });
