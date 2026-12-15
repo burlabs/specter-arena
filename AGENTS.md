@@ -51,3 +51,14 @@ Specter Arena is a Kiro Crew app (slug `specter-arena`). It has a React UI mount
 ## External tooling
 
 The implementer agent, the quality-gate agents (`gate-requirements`, `gate-fit`), the planning SOPs, and the orchestration kit are development tools installed outside this repository. They are not vendored here.
+
+## Three.js migration (FP-37 onward)
+
+The migration records its starting point in `docs/migration/MIGRATION_BASELINE.md` and tracks each batch in `docs/migration/MIGRATION_STATUS.md`. Rules that hold in every batch:
+
+- The app stays read-only.
+- Fixtures never ship in production.
+- Task credit comes only from the app's recorded facts.
+- No new dependency, permission or backend contract change without the approval path.
+- Each batch reports automated, browser and installed-Crew verification separately.
+- Update only your own row in `MIGRATION_STATUS.md`; a cell may say `done` only with an evidence link in the same row.

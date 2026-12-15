@@ -23,6 +23,7 @@ describe('operational parity', () => {
     await waitFor(() => expect(detail.textContent).toContain('115 XP'));
 
     openTab('Arena');
+    fireEvent.click(await screen.findByRole('button', { name: 'List' }));
     const specterTable = await screen.findByRole('table', { name: 'Specters' });
     const arenaRows = within(specterTable).getAllByRole('row').slice(1);
     const arenaBots = arenaRows.map((row) => [within(row).getAllByRole('button')[0]?.textContent ?? '', row.querySelector('.sa-status')?.textContent ?? '']);
@@ -36,6 +37,7 @@ describe('operational parity', () => {
     setArenaScenario('arena');
     render(<ObservatoryPage />);
     await screen.findByRole('group', { name: 'Arena map' });
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
     const taskTable = await screen.findByRole('table', { name: 'Tasks' });
     const rows = within(taskTable).getAllByRole('row').slice(1);
     expect(rows.length).toBeGreaterThan(5);

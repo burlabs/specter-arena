@@ -2,11 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { RosterItemV1 } from '../contracts/types';
 import { BotDetail } from './BotDetail';
 import { OperationalLegend } from './OperationalLegend';
+import { OperationalNotes } from './OperationalNotes';
 import { RosterKpis } from './RosterKpis';
 import { RosterList } from './RosterList';
 import { Tabs } from './Tabs';
 import { Time } from './Time';
-import { FAILURE_COPY, collectorWords, noteWords, truncationWords } from './copy';
+import { FAILURE_COPY } from './copy';
 import { botCondition, isOpen, matchesQuery, nameOf } from './model';
 import { useAttempts } from './useAttempts';
 import { useInjectedStyle } from './useInjectedStyle';
@@ -206,22 +207,9 @@ export function ObservatoryPage() {
               <Button onClick={refresh}>Refresh</Button>
             </div>
           </div>
-          <p className="sa-collector" role="status">
-            {collectorWords(roster.collector.state, roster.collector.reasonCode)}
-            {roster.collector.sinceMs !== null && (
-              <>
-                {' '}
-                Since <Time ms={roster.collector.sinceMs} />.
-              </>
-            )}
-          </p>
-          <ul className="sa-notes" aria-label="Notes">
-            {roster.notes.map((note) => (
-              <li key={note.code}>{noteWords(note.code, note.count)}</li>
-            ))}
-            {roster.truncated && <li>{truncationWords(items.length)}</li>}
-            {persistFailed && <li>Selection won&apos;t be remembered in this browser</li>}
-          </ul>
+          {section !== 'arena' && (
+            <OperationalNotes collector={roster.collector} notes={roster.notes} truncated={roster.truncated} itemCount={items.length} persistFailed={persistFailed} />
+          )}
           {failure !== null && (
             <div className="sa-banner" role="alert">
               <span>
@@ -230,7 +218,7 @@ export function ObservatoryPage() {
               <Button onClick={refresh}>Retry</Button>
             </div>
           )}
-          <OperationalLegend open={legendOpen} onToggle={() => setLegendOpen((open) => !open)} />
+          {section !== 'arena' && <OperationalLegend open={legendOpen} onToggle={() => setLegendOpen((open) => !open)} />}
         </header>
 
         <Tabs label="Sections" tabs={SECTIONS} value={section} panelId={sectionPanelId} tabId={sectionTabId} onChange={setSection} />
@@ -304,6 +292,7 @@ export function ObservatoryPage() {
               xpStatus={xp.status}
               unassigned={unassignedIds}
               onAssign={assignFlow.open}
+              operational={{ notes: roster.notes, rosterTruncated: roster.truncated, itemCount: items.length, persistFailed }}
             />
           )}
         </div>

@@ -255,6 +255,26 @@ describe('detail and announcements', () => {
 });
 
 describe('header, collector and notes', () => {
+  it('keeps the collector sentence, notes and legend out of the Arena header and puts them in the Arena footer', async () => {
+    setFixtureScenario('default');
+    render(<ObservatoryPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Specters of the Abyss' });
+    await waitFor(() => expect(document.querySelector('details.sa-ops')).not.toBeNull());
+    const header = document.querySelector('header.sa-header') as HTMLElement;
+    expect(header.querySelector('.sa-collector')).toBeNull();
+    expect(header.querySelector('.sa-notes')).toBeNull();
+    expect(within(header).queryByRole('button', { name: /What the states mean/ })).toBeNull();
+    expect(within(header).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    const footer = within(document.querySelector('details.sa-ops') as HTMLElement);
+    expect(footer.getByText(/Collector is running\./)).toBeTruthy();
+    expect(footer.getByText(/Scheduled \(cron\) turns are not observable/)).toBeTruthy();
+    expect(footer.getByText('2 bots on Crew have no memory store and cannot be monitored.')).toBeTruthy();
+    expect(footer.getByRole('button', { name: /What the states mean/ })).toBeTruthy();
+    showRoster();
+    expect(header.querySelector('.sa-collector')).not.toBeNull();
+    expect(within(header).getByRole('button', { name: /What the states mean/ })).toBeTruthy();
+  });
+
   it('shows the collector, both notes and a legend with one not-observable state', async () => {
     await open();
     expect(screen.getByText(/Collector is running\./)).toBeTruthy();
@@ -635,6 +655,7 @@ describe('assigning Specters', () => {
     await openUnassigned();
     fireEvent.click(within(dialog() as HTMLElement).getByRole('button', { name: 'Close' }));
     await screen.findByRole('group', { name: 'Arena map' });
+    fireEvent.click(screen.getByRole('button', { name: 'Show Specter rail' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Assign a Specter to Ember' }));
     expect(within(dialog() as HTMLElement).getByRole('heading', { level: 2 }).textContent).toBe('Choose a Specter for Ember');
   });

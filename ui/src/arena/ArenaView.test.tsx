@@ -23,27 +23,33 @@ function view(props: { bots?: RosterItemV1[]; complete?: boolean } = {}) {
 }
 
 const settle = () => screen.findByRole('group', { name: 'Arena map' });
+const openList = () => fireEvent.click(screen.getByRole('button', { name: 'List' }));
+const expandRail = () => fireEvent.click(screen.getByRole('button', { name: 'Show Specter rail' }));
 
 describe('ready', () => {
-  it('labels the arena FIXTURE twice (header and list) and never LIVE', async () => {
+  it('labels the arena FIXTURE in the toolbar, again in the list once it is open, and never LIVE', async () => {
     setArenaScenario('arena');
     view();
     await settle();
+    expect(screen.getAllByText('FIXTURE — demo data, not Crew activity')).toHaveLength(1);
+    openList();
     expect(screen.getAllByText('FIXTURE — demo data, not Crew activity')).toHaveLength(2);
     expect(screen.queryByText('LIVE')).toBeNull();
     expect(document.body.textContent?.toLowerCase()).not.toContain('waiting on you');
     expect(document.body.textContent).not.toMatch(/\d\s?%/);
   });
 
-  it('shows as-of time, collector words, and a coverage line that says gaps and unknown bots', async () => {
+  it('shows the as-of time in the toolbar and keeps the coverage sentence and collector words in the closed footer', async () => {
     setArenaScenario('arena');
     view();
     await settle();
-    expect(screen.getByText(/^Coverage: \d+ bots? (has|have) a collection gap, \d+ bots? (is|are) unknown$/)).toBeTruthy();
-    expect(screen.getByText(/^As of/)).toBeTruthy();
+    const coverage = screen.getByText(/^Coverage: \d+ bots? (has|have) a collection gap, \d+ bots? (is|are) unknown$/);
+    expect(coverage.closest('details.sa-ops')?.hasAttribute('open')).toBe(false);
+    expect(within(document.querySelector('details.sa-ops') as HTMLElement).getByText(/^Collector is running/)).toBeTruthy();
+    expect(screen.getByText(/^As of/).closest('.sa-arena-toolbar')).not.toBeNull();
   });
 
-  it('shows the stat cards from the roster and the ledger, and a collapsed bots-on-the-field list', async () => {
+  it('shows the stat cards from the roster and the ledger inside the closed footer, with a collapsed bots-on-the-field list', async () => {
     setArenaScenario('arena');
     const first = bots[0];
     const second = bots[1];
@@ -55,9 +61,11 @@ describe('ready', () => {
     render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={new Map()} xp={xp} />);
     await settle();
     const stats = screen.getByRole('group', { name: 'Arena summary' });
+    expect(stats.closest('details.sa-ops')?.hasAttribute('open')).toBe(false);
     expect(within(stats).getByText('Bots observed').nextElementSibling?.textContent).toBe(String(bots.length));
     expect(within(stats).getByText('Committed XP').nextElementSibling?.textContent).toBe('150');
     expect(document.querySelector('details.sa-bots-on-field')?.hasAttribute('open')).toBe(false);
+    expandRail();
     expect(within(screen.getByRole('complementary', { name: 'Specters' })).getByText('120 XP')).toBeTruthy();
   });
 
@@ -73,6 +81,8 @@ describe('ready', () => {
     view();
     await settle();
     const live = () => screen.getAllByRole('status').map((node) => node.textContent).join('|');
+    openList();
+    expandRail();
     fireEvent.click(within(screen.getByRole('table', { name: 'Tasks' })).getAllByRole('button')[0]!);
     await waitFor(() => expect(live()).toMatch(/Selected /));
     const inspector = screen.getByRole('complementary', { name: 'Encounter inspector' });
@@ -99,6 +109,7 @@ describe('ready', () => {
     setArenaScenario('arena');
     const { rerender } = view();
     await settle();
+    openList();
     fireEvent.click(within(screen.getByRole('table', { name: 'Specters' })).getAllByRole('button')[0]!);
     rerender(<ArenaView bots={bots.slice(1)} complete collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} />);
     expect(screen.getByRole('heading', { name: 'This item is no longer available' })).toBeTruthy();
@@ -109,60 +120,49 @@ describe('collapsible panes', () => {
   const rail = () => screen.getByRole('complementary', { name: 'Specters' });
   const inspectorPane = () => screen.getByRole('complementary', { name: 'Encounter inspector' });
   const layout = () => document.querySelector('.sa-arena-layout') as HTMLElement;
-  const mediaMatches = (matches: boolean) =>
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: matches && query === '(max-width: 600px)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  afterEach(() => vi.unstubAllGlobals());
 
-  it('starts with both panes open when there is no matchMedia or the window is wide', async () => {
-    setArenaScenario('arena');
-    view();
-    await settle();
-    expect(layout().className).toBe('sa-arena-layout');
-    expect(within(rail()).getByRole('button', { name: 'Hide Specter rail' }).getAttribute('aria-expanded')).toBe('true');
-    expect(within(inspectorPane()).getByRole('button', { name: 'Hide inspector' }).getAttribute('aria-expanded')).toBe('true');
-  });
-
-  it('starts with both panes collapsed at phone width', async () => {
-    mediaMatches(true);
+  it('starts with the rail as a tray and the inspector closed, at every width', async () => {
     setArenaScenario('arena');
     view();
     await settle();
     expect(layout().className).toContain('sa-is-rail-collapsed');
     expect(layout().className).toContain('sa-is-inspector-collapsed');
     expect(within(rail()).getByRole('button', { name: 'Show Specter rail' }).getAttribute('aria-expanded')).toBe('false');
-    expect(within(inspectorPane()).getByRole('button', { name: 'Show inspector' }).getAttribute('aria-expanded')).toBe('false');
+    expect(inspectorPane().className).toContain('sa-is-collapsed');
+    expect(document.getElementById('sa-arena-inspector-body')?.hidden).toBe(true);
+    expect(within(rail()).getByRole('list', { name: 'Specter tray' })).toBeTruthy();
   });
 
-  it('toggles each pane on its own, points aria-controls at the body, and writes nothing to storage', async () => {
-    mediaMatches(false);
+  it('expands and collapses the rail on its own, points aria-controls at the body, and writes nothing to storage', async () => {
     setArenaScenario('arena');
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     view();
     await settle();
-    const hideRail = within(rail()).getByRole('button', { name: 'Hide Specter rail' });
-    expect(document.getElementById(hideRail.getAttribute('aria-controls') ?? '')).not.toBeNull();
-    fireEvent.click(hideRail);
-    expect(layout().className).toContain('sa-is-rail-collapsed');
-    expect(layout().className).not.toContain('sa-is-inspector-collapsed');
-    expect(document.getElementById('sa-arena-rail-body')?.hidden).toBe(true);
-    fireEvent.click(within(inspectorPane()).getByRole('button', { name: 'Hide inspector' }));
-    expect(layout().className).toContain('sa-is-inspector-collapsed');
-    expect(document.getElementById('sa-arena-inspector-body')?.hidden).toBe(true);
-    fireEvent.click(within(rail()).getByRole('button', { name: 'Show Specter rail' }));
+    const show = within(rail()).getByRole('button', { name: 'Show Specter rail' });
+    expect(document.getElementById(show.getAttribute('aria-controls') ?? '')).not.toBeNull();
+    fireEvent.click(show);
     expect(layout().className).not.toContain('sa-is-rail-collapsed');
+    expect(document.getElementById('sa-arena-rail-body')?.hidden).toBe(false);
+    expect(within(rail()).queryByRole('list', { name: 'Specter tray' })).toBeNull();
+    fireEvent.click(within(rail()).getByRole('button', { name: 'Hide Specter rail' }));
+    expect(layout().className).toContain('sa-is-rail-collapsed');
+    expect(layout().className).toContain('sa-is-inspector-collapsed');
     expect(setItem).not.toHaveBeenCalled();
   });
 
-  it('opens a collapsed inspector when something is selected', async () => {
-    mediaMatches(true);
+  it('opens the inspector when something is selected, and closes it on Close', async () => {
     setArenaScenario('arena');
     view();
     await settle();
     expect(document.getElementById('sa-arena-inspector-body')?.hidden).toBe(true);
+    openList();
     fireEvent.click(within(screen.getByRole('table', { name: 'Tasks' })).getAllByRole('button')[0]!);
     expect(document.getElementById('sa-arena-inspector-body')?.hidden).toBe(false);
     expect(layout().className).not.toContain('sa-is-inspector-collapsed');
     await within(inspectorPane()).findByRole('heading', { level: 2 });
+    fireEvent.click(within(inspectorPane()).getByRole('button', { name: 'Close inspector' }));
+    expect(document.getElementById('sa-arena-inspector-body')?.hidden).toBe(true);
+    expect(layout().className).toContain('sa-is-inspector-collapsed');
   });
 
   it('lists a bot with no Specter in the rail and forwards onAssign and unassigned', async () => {
@@ -170,6 +170,7 @@ describe('collapsible panes', () => {
     const onAssign = vi.fn();
     render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} onAssign={onAssign} unassigned={new Set([bots[0]!.bindingId])} />);
     await settle();
+    expandRail();
     expect(within(rail()).getByRole('region', { name: `No Specter yet (${bots.length})` })).toBeTruthy();
     expect(within(rail()).getAllByRole('button', { name: /^Assign a Specter to / })).toHaveLength(1);
     fireEvent.click(within(rail()).getByRole('button', { name: /^Assign a Specter to / }));
@@ -180,6 +181,7 @@ describe('collapsible panes', () => {
     setArenaScenario('arena');
     render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={new Map()} specterStatus="loading" xp={new Map()} />);
     await settle();
+    expandRail();
     expect(within(rail()).getByText('Specters are loading.')).toBeTruthy();
     expect(within(rail()).queryByText(/No Specter yet/)).toBeNull();
   });
@@ -203,6 +205,7 @@ describe('states', () => {
     setArenaScenario('arena-empty');
     view({ bots: [botOf(1)] });
     await settle();
+    openList();
     expect(screen.getByRole('table', { name: 'Tasks' })).toBeTruthy();
   });
 
