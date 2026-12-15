@@ -26,7 +26,8 @@ import type { ArenaSelection } from './selection';
 import type { ArenaSpecter } from './specterShape';
 import { useArenaExchanges } from './useArenaExchanges';
 import { useArenaMotion } from './useArenaMotion';
-import { useArenaScene } from './useArenaScene';
+import { cueModeOf, useArenaScene } from './useArenaScene';
+import { useLevelUps } from './useLevelUps';
 import { useSummoning } from './useSummoning';
 import { useArenaWork } from './useArenaWork';
 import type { ArenaWorkFailure, ArenaWorkSnapshot } from './useArenaWork';
@@ -42,6 +43,8 @@ export interface ArenaProps {
   xp: ReadonlyMap<string, XpSummaryV1>;
   /** Whether the XP ledger has been read. Without it a bot with no entry would read as Level 1 and 0 XP. Default `ready`. */
   xpStatus?: XpReading;
+  /** The XP walk hit its page cap. A bot with no summary then reads as unavailable, never Level 1. Default false. */
+  xpTruncated?: boolean;
   /** The bindings the backend says have no Specter. When given, the rail's "No Specter yet" group is exactly these roster bots. */
   unassigned?: ReadonlySet<string>;
   /** Opens the assignment flow for a bot. Without it the rail shows no Assign button. */
@@ -84,7 +87,7 @@ export const FAILURE_COPY: Readonly<Record<ArenaWorkFailure, { title: string; bo
  * The live Arena: a read-only projection of the roster, the Specters, the XP ledger and the task list. It starts
  * its own work poll while mounted, so leaving the tab stops the poll and returning is a fresh baseline.
  */
-export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', unassigned, onAssign, onShowInRoster, operational }: ArenaProps) {
+export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', xpTruncated = false, unassigned, onAssign, onShowInRoster, operational }: ArenaProps) {
   const mode = useSourceMode();
   const { state, refresh } = useArenaWork();
   const motion = useArenaMotion();
@@ -119,11 +122,15 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
       tasks: snapshot.items,
       tasksTruncated: snapshot.truncated,
       xpStatus,
+      xpTruncated,
     };
     return { scene: buildSceneModel(inputs), list: buildSceneModel(inputs, Infinity) };
-  }, [snapshot, mode, bots, specters, xp, xpStatus]);
-  const celebrations = useArenaScene(models?.scene ?? null, snapshot?.receivedAtMs ?? null, motion.animate);
+  }, [snapshot, mode, bots, specters, xp, xpStatus, xpTruncated]);
   const collectorPaused = collector.state === 'paused';
+  const owners = useMemo(() => new Map((snapshot?.items ?? []).map((item) => [item.taskId, item.bindingId])), [snapshot]);
+  const cueMode = cueModeOf({ animate: motion.animate, hidden: document.visibilityState === 'hidden', collectorPaused });
+  const celebrations = useArenaScene(models?.scene ?? null, snapshot?.receivedAtMs ?? null, cueMode, owners);
+  const levelUps = useLevelUps(models?.scene ?? null, cueMode);
   const heroKey = (models?.scene.specters ?? []).filter(isDrawn).map((specter) => specter.bindingId).sort().join(',');
   const heroIds = useMemo(() => (heroKey === '' ? [] : heroKey.split(',')), [heroKey]);
   const summoning = useSummoning(heroIds, models !== null, motion.animate && !collectorPaused);
@@ -218,7 +225,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
         <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
           <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
             <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={celebrations.cues} celebrating={celebrations.celebrating} onCueComplete={celebrations.complete} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} />
+            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={celebrations.cues} celebrating={celebrations.celebrating} onCueComplete={celebrations.complete} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} />
             <ArenaInspector
               selection={selection}
               list={models.list}

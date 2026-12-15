@@ -290,6 +290,7 @@ export function ObservatoryPage() {
               specterStatus={specters.status}
               xp={xp.byBinding}
               xpStatus={xp.status}
+              xpTruncated={xp.truncated === true}
               unassigned={unassignedIds}
               onAssign={assignFlow.open}
               onShowInRoster={showInRoster}

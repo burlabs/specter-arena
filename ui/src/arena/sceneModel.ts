@@ -21,6 +21,8 @@ export interface SceneInputs {
   tasksTruncated?: boolean;
   /** Whether the XP ledger has been read. While it has not, a bot's level and XP are unknown, never "Level 1" and "0 XP". Default `ready`. */
   xpStatus?: XpReading;
+  /** The XP walk hit its page cap, so a bot with no summary may still have XP: it reads `failed`, never Level 1. Default false. */
+  xpTruncated?: boolean;
 }
 
 export type XpReading = 'ready' | 'loading' | 'failed';
@@ -91,6 +93,11 @@ const byUpdated = (a: TaskItemV1, b: TaskItemV1): number => b.updatedAtMs - a.up
 /** The award a credited task wrote, or null. Containers do not exist for tasks. */
 export const committedXpOf = (task: Pick<TaskItemV1, 'state' | 'xpCredited'>): number | null => (task.state === 'credited' ? task.xpCredited : null);
 
+function missingXpReading(inputs: Pick<SceneInputs, 'xpStatus' | 'xpTruncated'>): XpReading {
+  const status = inputs.xpStatus ?? 'ready';
+  return status === 'ready' && inputs.xpTruncated === true ? 'failed' : status;
+}
+
 function addTo(map: Map<string, Set<string>>, key: string, value: string): void {
   const existing = map.get(key);
   if (existing === undefined) map.set(key, new Set([value]));
@@ -147,7 +154,7 @@ export function buildSceneModel(inputs: SceneInputs, enemyCap: number = ENEMY_CA
         engagedWorkIds: sorted(engagedByBot.get(bot.bindingId)),
         xpTotal: summary?.totalXp ?? 0,
         level: summary?.level ?? 1,
-        xpReading: summary === undefined ? (inputs.xpStatus ?? 'ready') : 'ready',
+        xpReading: summary === undefined ? missingXpReading(inputs) : 'ready',
         waitingReason: waitingReasonOf(bot),
       };
     });

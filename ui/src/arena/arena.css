@@ -875,46 +875,6 @@
   overflow-wrap: anywhere;
 }
 
-.specter-arena-root .sa-cue-layer {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: 8px;
-  padding-top: 16px;
-  pointer-events: none;
-}
-
-.specter-arena-root .sa-cue {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  padding: 10px 16px;
-  border: 1px solid var(--success);
-  border-radius: 10px;
-  background: var(--panel);
-}
-
-.specter-arena-root .sa-cue__eyebrow {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.specter-arena-root .sa-cue__particles i {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
-}
-
-.specter-arena-root .sa-is-animated .sa-cue {
-  animation: sa-arena-cue 1.8s ease-out 1 forwards;
-}
-
 .specter-arena-root .sa-arena-list {
   display: grid;
   gap: 10px;
@@ -1306,21 +1266,6 @@
   to {
     opacity: 0.45;
     translate: 0 6px;
-  }
-}
-
-@keyframes sa-arena-cue {
-  0% {
-    opacity: 0;
-    translate: 0 8px;
-  }
-  15%,
-  80% {
-    opacity: 1;
-    translate: 0 0;
-  }
-  100% {
-    opacity: 0;
   }
 }
 
@@ -3710,6 +3655,74 @@
   height: 64px;
   object-fit: contain;
   border-radius: 8px;
+}
+
+/* FP-37 PR 3: a small "+N XP" above the Specter the task was credited to, and a quiet accent when its level rose. Decorative: the same facts are in the rail and the inspector. */
+.specter-arena-root .sa-xp-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-xp-anchor {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-xp-cue,
+.specter-arena-root .sa-level-tag {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-xp-cue {
+  color: var(--success);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.specter-arena-root .sa-level-tag {
+  border-color: var(--violet);
+  color: var(--violet);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.specter-arena-root .sa-is-animated .sa-xp-cue {
+  animation: sa-arena-xp-float 0.9s ease-out 1 forwards;
+}
+
+.specter-arena-root .sa-xp-cue--static {
+  animation: none;
+}
+
+.specter-arena-root .sa-token--specter.sa-is-levelup {
+  border-color: var(--violet);
+  box-shadow: 0 0 10px var(--violet);
+}
+
+@keyframes sa-arena-xp-float {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -12px;
+  }
 }
 
 /* FP-31: Signature Ultimates. A five-sheet sprite projectile drawn from the exchange snapshot, above the strike layer and below nothing it should cover. Frames are picked by CSS steps(); nothing here is a script clock. */

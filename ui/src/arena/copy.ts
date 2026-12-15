@@ -128,11 +128,6 @@ export const FILTERS = [
 
 export type FilterValue = (typeof FILTERS)[number]['value'];
 
-export const CUE = {
-  eyebrow: 'Task closed',
-  title: 'Task credited',
-} as const;
-
 export const INSPECTOR = {
   region: 'Encounter inspector',
   close: 'Close inspector',

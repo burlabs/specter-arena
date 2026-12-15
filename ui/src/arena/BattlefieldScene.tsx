@@ -38,6 +38,7 @@ import { Button } from '../observatory/ui';
 
 const ZOOM_STEP = 0.25;
 const noSummonEnd = (): void => undefined;
+const NO_LEVEL_UPS: ReadonlyMap<string, number> = new Map();
 
 interface Props {
   model: SceneModel;
@@ -49,6 +50,8 @@ interface Props {
   /** Work ids whose defeat animation is playing right now. */
   celebrating: ReadonlySet<string>;
   onCueComplete: (id: string) => void;
+  /** The new level of each Specter whose level-up accent is showing, from `useLevelUps`. Absent in a recap. */
+  levelUps?: ReadonlyMap<string, number>;
   /** Hero attacks and minion recoils to draw right now, from `useArenaExchanges`. Empty when nothing is playing. */
   exchanges?: ExchangeSnapshot;
   /** The collector is paused: nothing plays and the plate says so, so the field never looks live. */
@@ -105,6 +108,7 @@ interface SpecterTokenProps {
   selected: boolean;
   roving: boolean;
   animate: boolean;
+  levelUp: boolean;
   animation: HeroAnimation;
   angle: number;
   flip: 1 | -1;
@@ -114,7 +118,7 @@ interface SpecterTokenProps {
   register: (element: HTMLButtonElement | null) => void;
 }
 
-function SpecterToken({ specter, position, selected, roving, animate, animation, angle, flip, summon, onSummonEnd, onSelect, register }: SpecterTokenProps) {
+function SpecterToken({ specter, position, selected, roving, animate, levelUp, animation, angle, flip, summon, onSummonEnd, onSelect, register }: SpecterTokenProps) {
   const stance = specterStance(specter);
   const conditionLabel =
     specter.condition === 'waiting' ? CONDITION_LABEL.waiting : stance === 'coverage-unknown' ? ARENA.unknownCondition : stance === 'engaging' ? ARENA.engaging : ARENA.atRest;
@@ -126,7 +130,7 @@ function SpecterToken({ specter, position, selected, roving, animate, animation,
     <button
       type="button"
       ref={register}
-      className={`sa-token sa-token--specter sa-is-${stance}${selected ? ' sa-is-selected' : ''}${summoning ? ' sa-is-summoning' : ''}`}
+      className={`sa-token sa-token--specter sa-is-${stance}${selected ? ' sa-is-selected' : ''}${summoning ? ' sa-is-summoning' : ''}${levelUp ? ' sa-is-levelup' : ''}`}
       style={style}
       data-sprite="specter"
       data-scene-node="specter"
@@ -239,7 +243,7 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * The map, the tokens and the camera. Everything here is presentation: camera, pause and animation live in
  * React state and CSS only, and nothing in this file calls the backend except the three read-only art fetches.
  */
-export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons }: Props) {
+export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons }: Props) {
   const model = useMemo(() => ({ ...fullModel, specters: fullModel.specters.filter(isDrawn) }), [fullModel]);
   const mapArt = useSceneAsset('arena-map');
   const patchling = useSceneAsset('minion-patchling-sprite');
@@ -371,6 +375,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
     return here !== undefined && there !== undefined ? { exchangeId: view.exchangeId, lunge: there.x < here.x ? -1 : 1 } : null;
   };
 
+  const drawnIds = useMemo(() => new Set(model.specters.map((specter) => specter.bindingId)), [model]);
   const heroIds = new Map(model.specters.map((specter) => [specter.bindingId, specter.heroId]));
   const strikes = strikeShotsOf(exchanges, (id) => heroIds.get(id) ?? null, (id) => placement.specters.get(id), (id) => placement.enemies.get(id), transform.displayed);
   const ultimates = ultimateShotsOf(exchanges, (id) => heroIds.get(id) ?? null, (id) => placement.specters.get(id), (id) => placement.enemies.get(id), transform.displayed, ULTIMATE_FRAME_SCALE * heroSizePx(transform.displayed.width, transform.displayed.height));
@@ -450,6 +455,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
                 selected={isSelected(selection, 'specter', specter.bindingId)}
                 roving={activeId === specter.bindingId}
                 animate={motion.animate}
+                levelUp={levelUps.has(specter.bindingId)}
                 {...heroFx(specter.bindingId)}
                 summon={summonSlots?.get(specter.bindingId) ?? null}
                 onSummonEnd={summons?.onEnd ?? noSummonEnd}
@@ -484,7 +490,15 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
               {collectorWords('paused', null)}
             </p>
           )}
-          <PresentationCueLayer cues={cues} onComplete={onCueComplete} />
+          <PresentationCueLayer
+            cues={cues}
+            onComplete={onCueComplete}
+            positions={placement.specters}
+            transform={transform}
+            drawn={drawnIds}
+            animate={motion.animate}
+            levelUps={levelUps}
+          />
         </div>
       </div>
       <ArenaMinimap placement={placement} view={view} hasMap={mapUrl !== null} open={minimapOpen} onToggle={() => setMinimapOpen((open) => !open)} />
