@@ -6,6 +6,7 @@ import { ArenaInspector } from './ArenaInspector';
 import { ArenaView } from './ArenaView';
 import { clearSceneArtCache } from './sceneAssetCache';
 import type { SceneModel } from './sceneModel';
+import { openSection } from './testData';
 
 const collector = { state: 'running', reasonCode: null, sinceMs: 1 };
 const bots: RosterItemV1[] = rosterBody('default').items;
@@ -41,12 +42,14 @@ const taskRow = (text: string) => {
 };
 const specterRow = (name: string) => within(screen.getByRole('table', { name: 'Specters' })).getByRole('button', { name });
 
-async function selectTask(text: string) {
+async function selectTask(text: string, { openDetails = true }: { openDetails?: boolean } = {}) {
   await settle();
   const button = taskRow(text);
   const title = button.textContent ?? '';
   fireEvent.click(button);
-  return { title, heading: await within(inspector()).findByRole('heading', { level: 2, name: title }) };
+  const heading = await within(inspector()).findByRole('heading', { level: 2, name: title });
+  if (openDetails) openSection(inspector(), 'Task details');
+  return { title, heading };
 }
 
 describe('empty and task selections', () => {
@@ -79,7 +82,7 @@ describe('empty and task selections', () => {
     await selectTask(CREDITED);
     const panel = within(inspector());
     expect(panel.getByText(CREDITED)).toBeTruthy();
-    expect(panel.getByText('Defeated')).toBeTruthy();
+    expect(panel.getAllByText('Credited').length).toBeGreaterThan(0);
     expect(panel.getAllByText(/XP credited/).length).toBeGreaterThan(0);
     expect(panel.getByText('xp-policy-3')).toBeTruthy();
     expect(panel.getByText(/It is not a check that the outcome was right/)).toBeTruthy();
@@ -129,34 +132,53 @@ describe('empty and task selections', () => {
 });
 
 describe('Specter selection', () => {
-  it('shows attempts, coverage, the XP ledger and source details, with no link from a ledger entry to a work item', async () => {
+  it('shows attempts, coverage, the XP ledger and source details once their sections are opened, with no link from a ledger entry to a work item', async () => {
     setArenaScenario('arena');
     open();
     await settle();
     fireEvent.click(specterRow('Atlas'));
     const panel = within(inspector());
     expect(await panel.findByRole('heading', { level: 2, name: 'Atlas' })).toBeTruthy();
-    expect(panel.getByRole('heading', { level: 3, name: 'Attempts' })).toBeTruthy();
-    expect(panel.getByRole('heading', { level: 3, name: 'Coverage' })).toBeTruthy();
-    expect(panel.getByRole('heading', { level: 3, name: 'Source details' })).toBeTruthy();
+    for (const name of ['About this Specter', 'Attempts', 'Coverage and activity', 'XP ledger', 'Source details', 'Diagnostics and Crew links']) {
+      expect((panel.getByText(name, { selector: 'summary' }).closest('details') as HTMLDetailsElement).open).toBe(false);
+    }
+    openSection(inspector(), 'About this Specter');
+    openSection(inspector(), 'Attempts');
+    openSection(inspector(), 'Coverage and activity');
+    openSection(inspector(), 'Source details');
+    openSection(inspector(), 'XP ledger');
     expect(panel.getByText(/^Crew reports a turn running/)).toBeTruthy();
     expect(inspector().textContent).not.toMatch(/Context in use/);
     expect(await panel.findByText(/Award \+100 XP · Reconcile the Q3 invoices/)).toBeTruthy();
     expect(panel.queryByRole('button', { name: /Open evidence/ })).toBeNull();
   });
 
-  it('lists the open tasks of the Specter as buttons that select the task', async () => {
+  it('shows the current task as a button that selects it', async () => {
     setArenaScenario('arena');
     open();
     await settle();
     fireEvent.click(specterRow('Atlas'));
-    const region = await within(inspector()).findByRole('region', { name: 'Open tasks' });
-    const buttons = within(region).getAllByRole('button');
-    expect(buttons.length).toBeGreaterThanOrEqual(4);
-    const title = buttons[0]!.textContent ?? '';
-    fireEvent.click(buttons[0]!);
+    const region = await within(inspector()).findByRole('region', { name: 'Current task' });
+    const button = within(region).getAllByRole('button')[0]!;
+    const title = button.textContent ?? '';
+    fireEvent.click(button);
     expect(await within(inspector()).findByRole('heading', { level: 2, name: title })).toBeTruthy();
+    openSection(inspector(), 'Task details');
     expect(within(inspector()).getByRole('region', { name: 'Task evidence' })).toBeTruthy();
+  });
+
+  it('lists every open task under "+N more" and selects one from there', async () => {
+    setArenaScenario('arena');
+    open();
+    await settle();
+    fireEvent.click(specterRow('Atlas'));
+    const more = (await within(inspector()).findByText(/^\+\d+ more$/, { selector: 'summary' })).closest('details') as HTMLDetailsElement;
+    const list = within(more).getByRole('list', { name: 'Open tasks' });
+    const buttons = within(list).getAllByRole('button');
+    expect(buttons.length).toBeGreaterThanOrEqual(2);
+    const title = buttons[1]!.textContent ?? '';
+    fireEvent.click(buttons[1]!);
+    expect(await within(inspector()).findByRole('heading', { level: 2, name: title })).toBeTruthy();
   });
 });
 
@@ -168,6 +190,8 @@ describe('Specter handoff and open work', () => {
     open();
     await settle();
     fireEvent.click(specterRow('Atlas'));
+    await within(inspector()).findByRole('heading', { level: 2, name: 'Atlas' });
+    openSection(inspector(), 'Diagnostics and Crew links');
     fireEvent.click(await within(inspector()).findByRole('button', { name: 'Copy diagnostic summary' }));
     await waitFor(() => expect(writeText).toHaveBeenCalled());
     const text = writeText.mock.calls[0]?.[0] as string;
@@ -183,8 +207,8 @@ describe('Specter handoff and open work', () => {
     render(<ArenaView bots={rosterBody('arena-perf-roster').items} complete collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} />);
     await settle();
     fireEvent.click(within(screen.getByRole('table', { name: 'Specters' })).getAllByRole('button')[0]!);
-    const region = await within(inspector()).findByRole('region', { name: 'Open tasks' });
-    await waitFor(() => expect(within(region).getAllByRole('button').length).toBeGreaterThan(1));
+    const more = (await within(inspector()).findByText(/^\+\d+ more$/, { selector: 'summary' })).closest('details') as HTMLDetailsElement;
+    await waitFor(() => expect(within(more).getAllByRole('button').length).toBeGreaterThan(1));
   });
 });
 

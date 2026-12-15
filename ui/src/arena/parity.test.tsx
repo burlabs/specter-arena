@@ -1,6 +1,7 @@
 import { setArenaScenario } from '@kirocrew/app-sdk';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openSection } from './testData';
 import { ObservatoryPage } from '../observatory/ObservatoryPage';
 
 const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
@@ -54,7 +55,9 @@ describe('operational parity', () => {
     }
     fireEvent.click(within(rows[0]!).getAllByRole('button')[0]!);
     const inspector = screen.getByRole('complementary', { name: 'Encounter inspector' });
-    const facts = await within(inspector).findByRole('region', { name: 'Task evidence' });
+    await within(inspector).findByRole('heading', { level: 2 });
+    openSection(inspector, 'Task details');
+    const facts = within(inspector).getByRole('region', { name: 'Task evidence' });
     expect(facts.textContent).toContain(rows[0]?.querySelectorAll('td')[1]?.textContent?.split(' · ')[0] ?? 'x');
   });
 });

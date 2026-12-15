@@ -57,9 +57,11 @@ export function TaskInspector({ taskId, headingRef, list, bots, known, onSelect,
   if (state.status !== 'ready') {
     return (
       <div className="sa-arena-inspector__body">
-        <h2 ref={headingRef} tabIndex={-1}>
-          {known === undefined ? 'Task' : taskTitle(known)}
-        </h2>
+        <div className="sa-arena-inspector__head">
+          <h2 key="title" ref={headingRef} tabIndex={-1}>
+            {known === undefined ? 'Task' : taskTitle(known)}
+          </h2>
+        </div>
         <p role="status">{INSPECTOR.loading}</p>
       </div>
     );
@@ -72,13 +74,13 @@ export function TaskInspector({ taskId, headingRef, list, bots, known, onSelect,
     <div className="sa-arena-inspector__body">
       <div className="sa-arena-inspector__head">
         {art.status === 'ready' && <img className="sa-arena-minion-art" src={art.art.url} alt="" width={64} height={64} />}
-        <h2 ref={headingRef} tabIndex={-1}>
+        <h2 key="title" ref={headingRef} tabIndex={-1}>
           {taskTitle(task)}
         </h2>
       </div>
       <p className="sa-arena-inspector__state">
         <TaskStateBadge state={task.state} />
-        {task.state === 'credited' && typeof task.xpCredited === 'number' && <span>{INSPECTOR.committedXp(task.xpCredited)}</span>}
+        {task.state === 'credited' && task.xpCredited !== null && <span>{INSPECTOR.committedXp(task.xpCredited)}</span>}
       </p>
       <p className="sa-arena-inspector__bot">
         <span>{TASK.bot}: </span>
