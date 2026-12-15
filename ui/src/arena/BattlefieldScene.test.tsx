@@ -419,20 +419,97 @@ describe('empty model', () => {
 
 describe('celebration', () => {
   const shipped = model.enemies.find((enemy) => enemy.title === 'Worker task · 10 min')!;
-  const cue: PresentationCue = { id: 'c1', workId: shipped.workId, title: 'Worker task · 10 min', committedXp: 100, durationMs: 1_800 };
+  const cue: PresentationCue = { id: 'c1', workId: shipped.workId, bindingId: atlas.bindingId, committedXp: 100, durationMs: 1_800 };
 
   it('plays the defeat animation on the celebrating enemy only, and shows the cue', () => {
     const { container } = show({ cues: [cue], celebrating: new Set([shipped.workId]) });
     expect(container.querySelectorAll('.sa-minion.sa-is-defeat.sa-is-animated')).toHaveLength(1);
     expect(container.querySelector(`[data-token="${shipped.workId}"] .sa-is-defeat`)).not.toBeNull();
-    expect(container.querySelector('[data-cue]')?.textContent).toContain('Worker task · 10 min · +100 XP');
+    expect(container.querySelector(`[data-cue-for="${atlas.bindingId}"]`)?.textContent).toBe('+100 XP');
+  });
+
+  const rectOf = (container: HTMLElement) => {
+    const stage = container.querySelector<HTMLElement>('.sa-arena-stage')!;
+    const token = container.querySelector<HTMLElement>(`[data-token="${atlas.bindingId}"]`)!;
+    const anchor = container.querySelector<HTMLElement>(`[data-cue-for="${atlas.bindingId}"]`)!;
+    const hero = parseFloat(stage.style.getPropertyValue('--sa-hero-size'));
+    const stageLeft = parseFloat(stage.style.left);
+    const stageTop = parseFloat(stage.style.top);
+    const tokenX = stageLeft + (parseFloat(token.style.left) / 100) * parseFloat(stage.style.width);
+    const tokenY = stageTop + (parseFloat(token.style.top) / 100) * parseFloat(stage.style.height);
+    return { cueX: parseFloat(anchor.style.left), cueY: parseFloat(anchor.style.top), tokenX, tokenY, hero };
+  };
+
+  it('puts the cue exactly one hero height and the gap above the recipient token, at zoom 1', () => {
+    const { container } = show({ cues: [cue] });
+    const { cueX, cueY, tokenX, tokenY, hero } = rectOf(container);
+    expect(cueX).toBeCloseTo(tokenX, 1);
+    expect(cueY).toBeCloseTo(tokenY - (hero + 12), 1);
+  });
+
+  it('keeps that alignment at the maximum zoom', () => {
+    const { container } = show({ cues: [cue] });
+    for (let step = 0; step < 6; step += 1) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByLabelText('Zoom').textContent).toBe('2.50×');
+    const { cueX, cueY, tokenX, tokenY, hero } = rectOf(container);
+    expect(cueX).toBeCloseTo(tokenX, 1);
+    expect(cueY).toBeCloseTo(tokenY - (hero + 12), 1);
+  });
+
+  it('keeps that alignment after the container is resized', () => {
+    let notify: ((entries: unknown[]) => void) | null = null;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: (entries: unknown[]) => void) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container } = show({ cues: [cue] });
+    const wide = rectOf(container);
+    act(() => notify?.([{ contentRect: { width: 500, height: 400 } }]));
+    const narrow = rectOf(container);
+    expect(narrow.cueX).not.toBeCloseTo(wide.cueX, 0);
+    expect(narrow.cueX).toBeCloseTo(narrow.tokenX, 1);
+    expect(narrow.cueY).toBeCloseTo(narrow.tokenY - (narrow.hero + 12), 1);
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the cue without float when motion is off', () => {
+    const { container } = show({ cues: [cue], animate: false });
+    expect(container.querySelector('.sa-xp-cue')?.classList.contains('sa-xp-cue--static')).toBe(true);
+    expect(container.querySelector('.sa-arena-scene.sa-is-static')).not.toBeNull();
+  });
+
+  it('draws nothing when the recipient is not on the map', () => {
+    const { container } = show({ cues: [{ ...cue, bindingId: 'bnd_unknown' }, { ...cue, id: 'c2', bindingId: null }] });
+    expect(container.querySelector('.sa-xp-cue')).toBeNull();
+  });
+
+  it('draws no cue for a recipient that has no Specter yet, because it is not drawn', () => {
+    const undrawn = buildSceneModel(inputsOf({ roster: [atlas], specters: [], tasks: work }));
+    const { container } = render(<BattlefieldScene model={undrawn} selection={null} onSelect={vi.fn()} motion={motion} cues={[cue]} celebrating={new Set()} onCueComplete={vi.fn()} />);
+    expect(container.querySelector('[data-token="' + atlas.bindingId + '"]')).toBeNull();
+    expect(container.querySelector('.sa-xp-cue')).toBeNull();
+  });
+
+  it('marks only the leveling Specter with the accent and a Level tag', () => {
+    const { container } = render(
+      <BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} levelUps={new Map([[atlas.bindingId, 5]])} />,
+    );
+    expect(container.querySelectorAll('.sa-token--specter.sa-is-levelup')).toHaveLength(1);
+    expect(container.querySelector(`[data-token="${atlas.bindingId}"]`)?.classList.contains('sa-is-levelup')).toBe(true);
+    expect(container.querySelector('.sa-level-tag')?.textContent).toBe('Level 5');
   });
 
   it('keeps every defeated enemy a still, labelled pose when nothing is celebrating', () => {
     const { container } = show();
     expect(container.querySelectorAll('.sa-is-defeat')).toHaveLength(0);
     expect(container.querySelector(`[data-token="${shipped.workId}"] .sa-is-defeated`)).not.toBeNull();
-    expect(container.querySelector('[data-cue]')).toBeNull();
+    expect(container.querySelector('.sa-xp-cue')).toBeNull();
   });
 
   it('reports completion of a cue to its owner', () => {
