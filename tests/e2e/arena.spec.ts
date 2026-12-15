@@ -143,6 +143,9 @@ test('A-7 arena-perf-1 stays inside its node budget and lists everything', async
 
 const inspector = (page: Page) => page.getByRole('complementary', { name: 'Encounter inspector' });
 const inspectorHeading = (page: Page) => inspector(page).getByRole('heading', { level: 2 });
+const sectionSummary = (page: Page, name: string) => inspector(page).locator('summary').filter({ hasText: new RegExp(`^${name}$`) });
+/** Opens one of the inspector's collapsed sections by its summary text. */
+const openSection = (page: Page, name: string) => sectionSummary(page, name).click();
 /** The select button of the first task row whose text contains `text`. */
 const taskButton = (page: Page, text: string) => listView(page).getByRole('table', { name: 'Tasks' }).locator('tbody tr', { hasText: text }).first().getByRole('button');
 const specterButton = (page: Page, name: string) => listView(page).getByRole('table', { name: 'Specters' }).getByRole('button', { name, exact: true });
@@ -174,14 +177,15 @@ test('A-8 keyboard only: select a Specter, inspect it, open its task, reach the 
   await token.focus();
   await page.keyboard.press('Enter');
   await expect(inspectorHeading(page)).toBeFocused();
-  for (const name of ['Attempts', 'Coverage', 'XP ledger', 'Source details']) await expect(inspector(page).getByRole('heading', { level: 3, name })).toBeVisible();
+  for (const name of ['About this Specter', 'Attempts', 'Coverage and activity', 'XP ledger', 'Source details', 'Diagnostics and Crew links']) await expect(sectionSummary(page, name)).toBeVisible();
 
-  const firstWork = inspector(page).getByRole('region', { name: 'Open tasks' }).getByRole('button').first();
+  const firstWork = inspector(page).getByRole('region', { name: 'Current task' }).getByRole('button').first();
   const title = (await firstWork.textContent()) ?? '';
   await tabTo(page, firstWork);
   await page.keyboard.press('Enter');
   await expect(inspectorHeading(page)).toHaveText(title);
   await expect(inspectorHeading(page)).toBeFocused();
+  await openSection(page, 'Task details');
   for (const name of ['Task evidence', 'Reward']) await expect(inspector(page).getByRole('heading', { level: 3, name })).toBeVisible();
   await expect(inspector(page).getByRole('button', { name: /accept|reject|reopen/i })).toHaveCount(0);
 
@@ -242,6 +246,7 @@ test('A-9b the inspector shows the credited task with how it closed and the XP w
   const id = await watchedId(page);
   await page.locator(`[data-token="${id}"]`).click();
   await expect(inspectorHeading(page)).toHaveText('Worker task · 6 min');
+  await openSection(page, 'Task details');
   await expect(inspector(page)).toContainText('Auto-credited when the task ended cleanly.');
   await expect(inspector(page)).toContainText('13 XP (xp-policy-3)');
   await expect(inspector(page)).toContainText('Medium, ran 2 to under 15 minutes');
@@ -298,11 +303,11 @@ test('A-11b a bot that leaves the roster clears its Specter evidence at the next
   await specterButton(page, 'Fenn').click();
   await expect(inspectorHeading(page)).toHaveText('Fenn');
   await expect(inspector(page)).toContainText('Specter: Poly');
-  await expect(inspector(page).getByRole('heading', { level: 3, name: 'XP ledger' })).toBeVisible();
+  await expect(sectionSummary(page, 'XP ledger')).toBeVisible();
   await page.clock.runFor(16_000);
   await expect(inspectorHeading(page)).toHaveText('This item is no longer available');
-  await expect(inspector(page).getByRole('heading', { level: 3, name: 'XP ledger' })).toHaveCount(0);
-  await expect(inspector(page).getByRole('heading', { level: 3, name: 'Attempts' })).toHaveCount(0);
+  await expect(sectionSummary(page, 'XP ledger')).toHaveCount(0);
+  await expect(sectionSummary(page, 'Attempts')).toHaveCount(0);
 });
 
 test('A-12 clicking every token, marker and handoff makes no write', async ({ page }) => {
@@ -314,6 +319,7 @@ test('A-12 clicking every token, marker and handoff makes no write', async ({ pa
   const markers = page.locator('.sa-token__marker');
   expect(await markers.count()).toBeGreaterThan(0);
   for (let i = 0; i < (await markers.count()); i += 1) await markers.nth(i).click({ force: true });
+  await inspector(page).locator('summary').filter({ hasText: /^(Task details|Diagnostics and Crew links)$/ }).click();
   await inspector(page).getByRole('link', { name: 'Open Bots in Crew' }).click();
   await inspector(page).getByRole('button', { name: 'Copy diagnostic summary' }).click();
   expect(await navigations(page)).toContain('/members');
@@ -521,6 +527,7 @@ test('A-24 FP-21 a bot waiting on a Crew approval flag says so in the rail and t
   const approval = rail.getByRole('button', { name: /^Approval/ });
   await expect(approval).toContainText('Waiting on you');
   await approval.click();
+  await openSection(page, 'About this Specter');
   await expect(page.getByRole('complementary', { name: 'Encounter inspector' })).toContainText("Crew's row flag says a tool approval is waiting for you");
   await page.waitForTimeout(5000);
   await expect(page.locator('.sa-hero.sa-is-attack')).toHaveCount(0);

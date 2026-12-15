@@ -81,6 +81,7 @@ test('SG-4 the arena says Waiting on you for a waiting bot and shows its reason 
   await expect(row).toContainText('Waiting on you');
   await row.click();
   const inspector = page.getByRole('complementary', { name: 'Encounter inspector' });
+  await inspector.locator('summary').filter({ hasText: /^About this Specter$/ }).click();
   await expect(inspector).toContainText("Crew's row flag says a tool approval is waiting for you");
   await expect(inspector).not.toContainText('Context in use');
   expect(await axe(page)).toEqual([]);
