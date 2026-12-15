@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useMemo, useState } from 'react';
 import type { RecapV1 } from '../contracts/types';
 import { useSourceMode } from '../host';
 import { Time, TimeFormatContext } from '../observatory/Time';
@@ -7,11 +7,14 @@ import { Button, EmptyState, ErrorState } from '../observatory/ui';
 import { useMotionAllowed } from '../specters/useMotionAllowed';
 import { ArenaInspector } from './ArenaInspector';
 import { ArenaListView } from './ArenaListView';
-import { FAILURE_COPY, startsOpen } from './ArenaLive';
+import { FAILURE_COPY, closeOnEscape } from './ArenaLive';
 import type { ArenaProps } from './ArenaLive';
 import { ArenaRail } from './ArenaRail';
 import { BattlefieldScene } from './BattlefieldScene';
+import { ArenaToolbar } from './ArenaToolbar';
+import { FooterLegend, OperationalDetails } from './OperationalDetails';
 import { ModeBadge } from './ModeBadge';
+import { criticalStatesOf } from './arenaStatus';
 import { RecapControls } from './RecapControls';
 import { RecapScrubBar } from './RecapScrubBar';
 import { ARENA } from './copy';
@@ -104,12 +107,10 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
   const celebrating = useMemo(() => new Set(cues.map((cue) => cue.workId)), [cues]);
 
   const [selection, setSelection] = useState<ArenaSelection | null>(null);
-  const [railOpen, setRailOpen] = useState(startsOpen);
-  const [inspectorOpen, setInspectorOpen] = useState(startsOpen);
-  const select = (next: ArenaSelection) => {
-    setSelection(next);
-    setInspectorOpen(true);
-  };
+  const [railOpen, setRailOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const listId = useId();
+  const select = (next: ArenaSelection) => setSelection(next);
   const items = useMemo(() => new Map(recap.tasks.map((task) => [task.taskId, task])), [recap]);
   const drawn = useMemo(() => new Set(models.scene.enemies.map((enemy) => enemy.workId)), [models]);
   const selectedSpecter = selection?.kind === 'specter' ? (models.list.specters.find((s) => s.bindingId === selection.bindingId) ?? null) : null;
@@ -125,54 +126,36 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
   const caption = frame.notCollected !== null && frame.notCollected.reason !== 'collecting' ? NOT_COLLECTED_WORDS[frame.notCollected.reason] : null;
   const announcedAt = formatTime(playToSource(timeline, frame.inputs.nowMs), { ...timeFormat, long: true });
   const emptyState = timeline.empty;
+  const status = criticalStatesOf({
+    collector: null,
+    rosterComplete: true,
+    coverage: { gaps: 0, unknownBots: 0 },
+    workFailure: null,
+    workStale: false,
+    overflow: { enemies: models.scene.overflow.enemies, truncated: recap.truncated },
+    xpStatus: 'ready',
+    specterStatus,
+  });
 
   return (
     <div className="sa-arena sa-recap" role="region" aria-label={ARENA.region} data-recap={kind}>
-      <header className="sa-arena-header">
-        <div className="sa-arena-header__top">
-          <h2>{`Arena: ${RECAP.period(kind)}`}</h2>
-          <ModeBadge mode="RECORDED" />
-          {source === 'FIXTURE' && <ModeBadge mode="FIXTURE" />}
-          <span>
+      <h2 className="sa-visually-hidden">{`Arena: ${RECAP.period(kind)}`}</h2>
+      <ArenaToolbar
+        mode="RECORDED"
+        alsoMode={source === 'FIXTURE' ? 'FIXTURE' : undefined}
+        when={
+          <>
+            {`${RECAP.period(kind)}: `}
             <Time ms={recap.fromMs} /> {'to '}
             <Time ms={recap.toMs} />
-          </span>
-        </div>
-        {mondayWeek && <p className="sa-help">{RECAP.weekToday}</p>}
-        <p className="sa-help">{`${RECAP.heroesNote} ${RECAP.tasksNote}`}</p>
-        <p className="sa-help">{ARENA.attackLegend}</p>
-        {recap.truncated && <p className="sa-help">{RECAP.truncated(recap.tasks.length, recap.tasks.length + recap.omittedCount)}</p>}
-        {frame.unrostered > 0 && <p className="sa-help">{`${frame.unrostered} ${frame.unrostered === 1 ? 'task' : 'tasks'} of bots that are not on the roster counted, not drawn.`}</p>}
-      </header>
-      <div role="group" aria-label={RECAP.statsLabel}>
-        <dl className="sa-arena-stats">
-          <div className="sa-arena-stat">
-            <dt>{RECAP.tasksSeen}</dt>
-            <dd>{recap.tasks.length}</dd>
-            <dd className="sa-help">{RECAP.tasksBreakdown(credited, recap.tasks.length - credited - open, open)}</dd>
-          </div>
-          <div className="sa-arena-stat">
-            <dt>{RECAP.xpCredited}</dt>
-            <dd>{xpTotal}</dd>
-          </div>
-          <div className="sa-arena-stat">
-            <dt>{RECAP.collected}</dt>
-            <dd>{spanWords(timeline.collectedMs)}</dd>
-          </div>
-          <div className="sa-arena-stat">
-            <dt>{RECAP.notCollectedTotal}</dt>
-            <dd>{spanWords(timeline.notCollectedMs)}</dd>
-          </div>
-          <div className="sa-arena-stat">
-            <dt>{RECAP.length}</dt>
-            <dd>{spanWords(timeline.totalMs)}</dd>
-          </div>
-        </dl>
-      </div>
+          </>
+        }
+        items={status}
+        list={{ open: listOpen, onToggle: () => setListOpen((value) => !value), controls: listId }}
+      />
       <RecapControls player={player} allowed={allowed} empty={emptyState !== null} onExit={onExit} />
       {emptyState !== null && <p role="status">{emptyWords(recap, kind, mondayWeek, emptyState)}</p>}
       <RecapScrubBar recap={recap} timeline={timeline} playMs={player.playMs} onSeek={player.seek} valueText={clockText} />
-      <p className="sa-help">{RECAP.legend}</p>
       <p className="sa-recap-clock" aria-label={RECAP.clock}>
         <Time ms={frame.sourceMs} long />
         {skip !== null && <strong className="sa-recap-caption">{` ${RECAP.skipped(skip.skippedMs)}`}</strong>}
@@ -181,7 +164,8 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
       <p className="sa-visually-hidden" role="status" aria-live="polite">
         {`${announcedAt}${caption === null ? '' : `. ${caption}`}${skip === null ? '' : `. ${RECAP.skipped(skip.skippedMs)}`}`}
       </p>
-      <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${inspectorOpen ? '' : ' sa-is-inspector-collapsed'}`}>
+      <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
+      <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
         <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
         <BattlefieldScene
           model={models.scene}
@@ -203,14 +187,48 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
           specters={specters}
           xp={xp}
           items={items}
-          open={inspectorOpen}
-          onToggle={() => setInspectorOpen((value) => !value)}
+          open={selection !== null}
           onSelect={select}
           onClose={() => setSelection(null)}
         />
       </div>
-      {models.scene.overflow.enemies > 0 && <p className="sa-help">{RECAP.notDrawn(models.scene.overflow.enemies)}</p>}
-      <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />
+      <div id={listId}>{listOpen && <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />}</div>
+      </div>
+      <OperationalDetails>
+        {mondayWeek && <p className="sa-help">{RECAP.weekToday}</p>}
+        <p className="sa-help">{`${RECAP.heroesNote} ${RECAP.tasksNote}`}</p>
+        <p className="sa-help">{ARENA.attackLegend}</p>
+        <p className="sa-help">{RECAP.legend}</p>
+        {recap.truncated && <p className="sa-help">{RECAP.truncated(recap.tasks.length, recap.tasks.length + recap.omittedCount)}</p>}
+        {frame.unrostered > 0 && <p className="sa-help">{`${frame.unrostered} ${frame.unrostered === 1 ? 'task' : 'tasks'} of bots that are not on the roster counted, not drawn.`}</p>}
+        {models.scene.overflow.enemies > 0 && <p className="sa-help">{RECAP.notDrawn(models.scene.overflow.enemies)}</p>}
+        <div role="group" aria-label={RECAP.statsLabel}>
+          <dl className="sa-arena-stats">
+            <div className="sa-arena-stat">
+              <dt>{RECAP.tasksSeen}</dt>
+              <dd>{recap.tasks.length}</dd>
+              <dd className="sa-help">{RECAP.tasksBreakdown(credited, recap.tasks.length - credited - open, open)}</dd>
+            </div>
+            <div className="sa-arena-stat">
+              <dt>{RECAP.xpCredited}</dt>
+              <dd>{xpTotal}</dd>
+            </div>
+            <div className="sa-arena-stat">
+              <dt>{RECAP.collected}</dt>
+              <dd>{spanWords(timeline.collectedMs)}</dd>
+            </div>
+            <div className="sa-arena-stat">
+              <dt>{RECAP.notCollectedTotal}</dt>
+              <dd>{spanWords(timeline.notCollectedMs)}</dd>
+            </div>
+            <div className="sa-arena-stat">
+              <dt>{RECAP.length}</dt>
+              <dd>{spanWords(timeline.totalMs)}</dd>
+            </div>
+          </dl>
+        </div>
+        <FooterLegend />
+      </OperationalDetails>
       <p className="sa-visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>

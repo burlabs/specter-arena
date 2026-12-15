@@ -2,11 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { RosterCollectorV1, RosterItemV1, TaskItemV1, XpSummaryV1 } from '../contracts/types';
 import { Button } from '../observatory/ui';
-import { CollapsedLabel } from './CollapsedLabel';
 import { SpecterInspector } from './SpecterInspector';
 import { TaskInspector } from './TaskInspector';
 import type { ArenaSpecter } from './specterShape';
-import { ARENA, HUD, INSPECTOR } from './copy';
+import { ARENA, INSPECTOR } from './copy';
 import type { SceneModel } from './sceneModel';
 import { selectionId } from './selection';
 import type { ArenaSelection } from './selection';
@@ -20,8 +19,8 @@ interface Props {
   specters: ReadonlyMap<string, ArenaSpecter>;
   xp: ReadonlyMap<string, XpSummaryV1>;
   items: ReadonlyMap<string, TaskItemV1>;
+  /** Whether there is a selection to show; the aside stays mounted so focus can return through it. */
   open: boolean;
-  onToggle: () => void;
   onSelect: (selection: ArenaSelection) => void;
   onClose: () => void;
 }
@@ -31,7 +30,7 @@ const keyOf = (selection: ArenaSelection | null): string => (selection === null 
 /**
  * The one place the arena shows evidence. It only reads. Opening it moves focus to its heading; Escape or Close puts focus back where the user was.
  */
-export function ArenaInspector({ selection, list, bots, collector, rosterRevision, specters, xp, items, open, onToggle, onSelect, onClose }: Props) {
+export function ArenaInspector({ selection, list, bots, collector, rosterRevision, specters, xp, items, open, onSelect, onClose }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -99,9 +98,6 @@ export function ArenaInspector({ selection, list, bots, collector, rosterRevisio
 
   return (
     <aside className={`sa-arena-inspector${open ? '' : ' sa-is-collapsed'}`} aria-label={INSPECTOR.region} onKeyDown={onKeyDown}>
-      <Button variant="ghost" aria-expanded={open} aria-controls="sa-arena-inspector-body" aria-label={open ? undefined : HUD.inspectorShow} onClick={onToggle}>
-        {open ? HUD.inspectorHide : <CollapsedLabel glyph="‹" text={HUD.inspectorShow} />}
-      </Button>
       <div id="sa-arena-inspector-body" className="sa-arena-inspector__panel" hidden={!open}>
         {body}
       </div>

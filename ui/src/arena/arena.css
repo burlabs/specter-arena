@@ -1,7 +1,8 @@
 .specter-arena-root .sa-arena {
+  --sa-arena-max-h: calc(100dvh - 230px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: 10px;
 }
 
 .specter-arena-root .sa-arena-header {
@@ -91,7 +92,7 @@
 .specter-arena-root .sa-arena-rail__list {
   display: grid;
   gap: 6px;
-  max-height: 520px;
+  max-height: max(320px, var(--sa-arena-max-h));
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -205,7 +206,7 @@
   position: relative;
   aspect-ratio: 1672 / 941;
   height: auto;
-  max-height: 78vh;
+  max-height: max(320px, var(--sa-arena-max-h));
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -1008,7 +1009,7 @@
 }
 
 .specter-arena-root .sa-arena-inspector__panel {
-  max-height: 720px;
+  max-height: max(320px, var(--sa-arena-max-h));
   overflow-y: auto;
 }
 
@@ -3765,6 +3766,126 @@
     opacity: 1;
     scale: 1;
   }
+}
+
+/* FP-37 PR 1 */
+.specter-arena-root .sa-arena-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.specter-arena-root .sa-arena-layout.sa-is-inspector-collapsed {
+  grid-template-columns: var(--sa-rail-width) minmax(0, 1fr);
+}
+
+.specter-arena-root .sa-arena-inspector.sa-is-collapsed {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .specter-arena-root .sa-arena-layout.sa-is-inspector-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.specter-arena-root .sa-arena-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.specter-arena-root .sa-arena-toolbar__when {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.specter-arena-root .sa-status-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.specter-arena-root .sa-status-chip--alert {
+  border-color: var(--danger);
+  color: var(--text);
+}
+
+.specter-arena-root .sa-status-chip--notice {
+  border-color: var(--amber);
+  color: var(--text);
+}
+
+.specter-arena-root .sa-status-chip__more {
+  white-space: pre;
+}
+
+.specter-arena-root .sa-arena-tray {
+  display: grid;
+  gap: 6px;
+  max-height: max(320px, var(--sa-arena-max-h));
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.specter-arena-root .sa-arena-tray__button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.specter-arena-root .sa-arena-tray__button[aria-pressed='true'] {
+  border-color: var(--violet);
+  background: var(--panel);
+}
+
+@media (max-width: 1100px) {
+  .specter-arena-root .sa-arena-tray {
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+}
+
+.specter-arena-root .sa-ops {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.specter-arena-root .sa-ops > summary {
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.specter-arena-root .sa-ops__body {
+  display: grid;
+  gap: 10px;
+  padding: 4px 12px 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
