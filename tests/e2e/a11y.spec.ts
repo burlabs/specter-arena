@@ -95,6 +95,7 @@ test('AX-4 with forced colors on, a keyboard-focused tab, button, link and searc
   }
   await sectionTab(page, 'Arena').click();
   await page.locator('[data-sprite="enemy"]').first().click();
+  await page.getByRole('complementary', { name: 'Encounter inspector' }).getByText('Task details', { exact: true }).click();
   const handoff = page.locator('a[data-handoff="open-bots"]');
   await handoff.focus();
   await page.keyboard.press('Shift+Tab');
@@ -152,6 +153,27 @@ test('AX-7 the Specter showcase and its states have no WCAG 2.1 A or AA axe viol
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.getByText('Attack, Cast and Ultimate are off because reduced motion is requested.')).toBeVisible();
   expect(await violations(page), 'reduced motion').toEqual([]);
+});
+
+test('AX-9 FP-37 the Specter and task inspectors have no WCAG 2.1 A or AA axe violation, collapsed and with every section open', async ({ page }) => {
+  await page.goto('./?scenario=arena');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await page.getByRole('button', { name: 'List' }).click();
+  const inspector = page.getByRole('complementary', { name: 'Encounter inspector' });
+  const openAll = async () => {
+    for (const summary of await inspector.locator('summary').all()) await summary.click();
+  };
+  await page.getByRole('table', { name: 'Specters' }).getByRole('button', { name: 'Atlas', exact: true }).click();
+  await expect(inspector.getByRole('heading', { level: 2, name: 'Atlas' })).toBeVisible();
+  expect(await violations(page), 'specter inspector, sections closed').toEqual([]);
+  await openAll();
+  expect(await violations(page), 'specter inspector, sections open').toEqual([]);
+  await page.getByRole('table', { name: 'Tasks' }).getByRole('button').first().click();
+  await expect(inspector.getByRole('heading', { level: 3, name: 'Task evidence' })).toHaveCount(0);
+  expect(await violations(page), 'task inspector, details closed').toEqual([]);
+  await openAll();
+  await expect(inspector.getByRole('heading', { level: 3, name: 'Task evidence' })).toBeVisible();
+  expect(await violations(page), 'task inspector, details open').toEqual([]);
 });
 
 test('AX-8 FP-32 the Arena has no WCAG 2.1 A or AA axe violation while the Specters are being summoned', async ({ page }) => {

@@ -88,7 +88,7 @@ describe('ready', () => {
     const inspector = screen.getByRole('complementary', { name: 'Encounter inspector' });
     expect(await within(inspector).findByRole('heading', { level: 2 })).toBeTruthy();
     fireEvent.click(within(screen.getByRole('complementary', { name: 'Specters' })).getAllByRole('button')[1]!);
-    expect(await within(inspector).findByText(/Open tasks/)).toBeTruthy();
+    expect(await within(inspector).findByRole('region', { name: 'Current task' })).toBeTruthy();
     expect(live()).toMatch(/open attempts?/);
   });
 

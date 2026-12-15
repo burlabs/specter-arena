@@ -1,3 +1,4 @@
+import { fireEvent, within } from '@testing-library/react';
 import { HERO_IDS } from '../contracts/types';
 import type { RosterItemV1, SpecterV2, TaskItemV1, XpSummaryV2 } from '../contracts/types';
 import { sizeClassOf } from '../tasks/model';
@@ -108,3 +109,12 @@ export const xpOf = (bot: RosterItemV1, totalXp: number, level: number): XpSumma
 });
 
 export const inputsOf = (extra: Partial<SceneInputs> = {}): SceneInputs => ({ mode: 'FIXTURE', nowMs: NOW, roster: [], specters: [], xp: [], tasks: [], ...extra });
+
+/** Opens the collapsed section whose summary reads `name`, the way a toggle event does. Returns its `<details>`. */
+export function openSection(root: HTMLElement, name: string): HTMLDetailsElement {
+  const details = within(root).getByText(name, { selector: 'summary' }).closest('details');
+  if (details === null) throw new Error(`no section named ${name}`);
+  details.open = true;
+  fireEvent(details, new Event('toggle'));
+  return details;
+}

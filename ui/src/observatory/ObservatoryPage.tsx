@@ -292,6 +292,7 @@ export function ObservatoryPage() {
               xpStatus={xp.status}
               unassigned={unassignedIds}
               onAssign={assignFlow.open}
+              onShowInRoster={showInRoster}
               operational={{ notes: roster.notes, rosterTruncated: roster.truncated, itemCount: items.length, persistFailed }}
             />
           )}
