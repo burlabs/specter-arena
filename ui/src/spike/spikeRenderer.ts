@@ -22,7 +22,7 @@ import type { Material, Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DIRECT_GLB_URL, fetchModelBytes, MODEL_URL, probeStatus, STRIP_FRAMES, TEXTURE_URL } from './spikeAssets.ts';
 import type { FetchFn } from './spikeAssets.ts';
-import { initialReport, MAX_VIOLATIONS } from './spikeReport.ts';
+import { MAX_VIOLATIONS } from './spikeReport.ts';
 import type { ReportPatch, SpikeReport, SpikeStep } from './spikeReport.ts';
 import type { OnSelect, SpikeEntity } from './spikeScene.ts';
 
@@ -43,8 +43,6 @@ export type SpikeOptions = {
 };
 
 export type SpikeHandle = { select: (bindingId: string | null) => void; dispose: () => void };
-
-export { initialReport };
 
 const failed = (detail: string): SpikeStep => ({ state: 'failed', detail });
 const ok = (detail: string): SpikeStep => ({ state: 'ok', detail });

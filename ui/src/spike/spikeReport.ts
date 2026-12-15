@@ -1,3 +1,4 @@
+// SPECTER-SPIKE-ONLY: Three.js compatibility spike (FP-38).
 export type StepState = 'pending' | 'ok' | 'failed';
 export type SpikeStep = { state: StepState; detail: string };
 

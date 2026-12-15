@@ -2,9 +2,10 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import css from './spike.css?inline';
-import { initialReport, startSpike, THREE_VERSION } from './spikeRenderer.ts';
+import { startSpike, THREE_VERSION } from './spikeRenderer.ts';
 import type { SpikeHandle } from './spikeRenderer.ts';
 import { SPIKE_ENTITIES, SPIKE_MARKER } from './spikeScene.ts';
+import { initialReport } from './spikeReport.ts';
 import type { SpikeReport } from './spikeReport.ts';
 
 function useSpikeStyle(): void {
@@ -42,7 +43,7 @@ function Readout({ report }: { report: SpikeReport }) {
   return (
     <dl className="specter-arena-spike-readout" data-testid="spike-readout">
       {rows.map(([name, value]) => (
-        <div key={name} style={{ display: 'contents' }}>
+        <div key={name} className="specter-arena-spike-row">
           <dt>{name}</dt>
           <dd>{value}</dd>
         </div>

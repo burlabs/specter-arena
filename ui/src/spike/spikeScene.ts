@@ -1,3 +1,4 @@
+// SPECTER-SPIKE-ONLY: Three.js compatibility spike (FP-38).
 export type SpikeEntity = { bindingId: string; x: number; z: number };
 export type OnSelect = (bindingId: string | null) => void;
 

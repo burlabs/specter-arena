@@ -1,3 +1,4 @@
+// SPECTER-SPIKE-ONLY: Three.js compatibility spike (FP-38).
 /**
  * Where the spike's files are served from: `ui/spike/` and `ui/summoning/` beside `ui/dist/`. The relative paths are built at run
  * time so the bundler leaves them alone instead of copying or inlining them.

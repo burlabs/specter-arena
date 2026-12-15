@@ -15,3 +15,4 @@
 .specter-arena-spike-root .specter-arena-spike-readout { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
 .specter-arena-spike-root .specter-arena-spike-readout dt { color: #9aa0b8; }
 .specter-arena-spike-root .specter-arena-spike-readout dd { margin: 0; overflow-wrap: anywhere; }
+.specter-arena-spike-root .specter-arena-spike-row { display: contents; }
