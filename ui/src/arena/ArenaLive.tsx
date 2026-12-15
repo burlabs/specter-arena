@@ -48,8 +48,6 @@ export interface ArenaProps {
   onAssign?: (bindingId: string) => void;
   /** The roster prose the page header no longer shows on the Arena tab; it lives in the footer. Hand-built props may omit it. */
   operational?: ArenaOperational;
-  /** Opens the Roster with this bot selected. Not used by the shell itself. */
-  onShowInRoster?: (bindingId: string) => void;
 }
 
 export interface ArenaOperational {
@@ -216,24 +214,24 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
           </div>
         )}
         <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
-        <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
-          <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-          <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={celebrations.cues} celebrating={celebrations.celebrating} onCueComplete={celebrations.complete} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} />
-          <ArenaInspector
-            selection={selection}
-            list={models.list}
-            bots={bots}
-            collector={collector}
-            rosterRevision={rosterRevision}
-            specters={specters}
-            xp={xp}
-            items={items}
-            open={selection !== null}
-            onSelect={select}
-            onClose={() => setSelection(null)}
-          />
-        </div>
-        <div id={listId}>{listOpen && <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />}</div>
+          <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
+            <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
+            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={celebrations.cues} celebrating={celebrations.celebrating} onCueComplete={celebrations.complete} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} />
+            <ArenaInspector
+              selection={selection}
+              list={models.list}
+              bots={bots}
+              collector={collector}
+              rosterRevision={rosterRevision}
+              specters={specters}
+              xp={xp}
+              items={items}
+              open={selection !== null}
+              onSelect={select}
+              onClose={() => setSelection(null)}
+            />
+          </div>
+          <div id={listId}>{listOpen && <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />}</div>
         </div>
       </>
     );

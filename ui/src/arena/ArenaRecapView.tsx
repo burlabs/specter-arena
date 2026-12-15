@@ -165,34 +165,34 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
         {`${announcedAt}${caption === null ? '' : `. ${caption}`}${skip === null ? '' : `. ${RECAP.skipped(skip.skippedMs)}`}`}
       </p>
       <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
-      <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
-        <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-        <BattlefieldScene
-          model={models.scene}
-          selection={selection}
-          onSelect={select}
-          motion={{ animate, paused: !player.playing, togglePause: player.playing ? player.pause : player.play }}
-          cues={cues}
-          celebrating={celebrating}
-          onCueComplete={completeCue}
-          exchanges={exchanges}
-          collectorPaused={false}
-        />
-        <ArenaInspector
-          selection={selection}
-          list={models.list}
-          bots={bots}
-          collector={collector}
-          rosterRevision={rosterRevision}
-          specters={specters}
-          xp={xp}
-          items={items}
-          open={selection !== null}
-          onSelect={select}
-          onClose={() => setSelection(null)}
-        />
-      </div>
-      <div id={listId}>{listOpen && <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />}</div>
+        <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
+          <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
+          <BattlefieldScene
+            model={models.scene}
+            selection={selection}
+            onSelect={select}
+            motion={{ animate, paused: !player.playing, togglePause: player.playing ? player.pause : player.play }}
+            cues={cues}
+            celebrating={celebrating}
+            onCueComplete={completeCue}
+            exchanges={exchanges}
+            collectorPaused={false}
+          />
+          <ArenaInspector
+            selection={selection}
+            list={models.list}
+            bots={bots}
+            collector={collector}
+            rosterRevision={rosterRevision}
+            specters={specters}
+            xp={xp}
+            items={items}
+            open={selection !== null}
+            onSelect={select}
+            onClose={() => setSelection(null)}
+          />
+        </div>
+        <div id={listId}>{listOpen && <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />}</div>
       </div>
       <OperationalDetails>
         {mondayWeek && <p className="sa-help">{RECAP.weekToday}</p>}

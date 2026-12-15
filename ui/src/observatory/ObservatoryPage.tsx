@@ -293,7 +293,6 @@ export function ObservatoryPage() {
               unassigned={unassignedIds}
               onAssign={assignFlow.open}
               operational={{ notes: roster.notes, rosterTruncated: roster.truncated, itemCount: items.length, persistFailed }}
-              onShowInRoster={showInRoster}
             />
           )}
         </div>

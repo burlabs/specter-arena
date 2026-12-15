@@ -1,7 +1,7 @@
 # FP-37 Roadmap status, T00 to T27
 
 **Date:** 2026-12-14. **Repo:** `burlabs/specter-arena`, `main` = `b37753c2822e85ccba9729c959258107c71dff5b` (read live; the clone is clean).
-**Use:** this is the migration status file. Each batch updates only its own row. The four verification columns are separate on purpose and are all empty today because nothing past this plan has been built.
+**Use:** this is the migration status file. Each batch updates only its own row. The four verification columns are separate on purpose. A cell is `-` until its own evidence exists.
 
 ## Status vocabulary
 
@@ -23,10 +23,10 @@ Four verification columns (`MIGRATION_STATUS.md` format). Each is `-` (not start
 | Status | Count | Batches |
 |---|---|---|
 | implemented | 0 | none |
-| partial | 4 | T01, T02, T05, T24 |
-| missing | 24 | T00, T03, T04, T06, T07, T08, T09, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20, T21, T22, T23, T25, T26, T27 |
+| partial | 5 | T00, T01, T02, T05, T24 |
+| missing | 23 | T03, T04, T06, T07, T08, T09, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20, T21, T22, T23, T25, T26, T27 |
 
-Total 28. `T00` is "missing" because no `MIGRATION_BASELINE.md` or `MIGRATION_STATUS.md` exists in the repo (`git ls-files` shows none); FP-37 PR 1 creates them.
+Total 28. `T00` is "partial": FP-37 PR 1 adds `MIGRATION_BASELINE.md`, `MIGRATION_STATUS.md` and the `AGENTS.md` section, and the row stays partial until the batch records its own merged evidence.
 
 ## The table
 
@@ -34,8 +34,8 @@ Dependencies are the T prompt's own "Prerequisite" line. Proposed FP numbers are
 
 | T | Title | Status and evidence | Depends on | Proposed FP | Asset contracts | Impl | Auto | Browser | Crew |
 |---|---|---|---|---|---|---|---|---|---|
-| T00 | Existing-project baseline | **partial.** `MIGRATION_BASELINE.md`, `MIGRATION_STATUS.md` and the `AGENTS.md` section are in draft PR https://github.com/burlabs/specter-arena/pull/251; not merged | none | **FP-37** (PR 1) | none | - | done: https://github.com/burlabs/specter-arena/pull/251 (checks section) | - | - |
-| T01 | Arena-first shell, quiet operational footer | **partial.** Arena is the first and default tab (`ui/src/observatory/ObservatoryPage.tsx:90`, `SECTIONS` `:39-44`). Rail and inspector panes already collapse (`ArenaLive.tsx:69-70`, `ArenaRail.tsx:74-77`). Missing: header/legend prose is on screen above the Arena (`ObservatoryPage.tsx:196-237`) and again inside it (`ArenaLive.tsx:130-142`); `ArenaListView` always expanded (`ArenaLive.tsx:193`); no portrait tray (collapsed rail is a label button, `ArenaRail.tsx:74-76`); inspector open on desktop with nothing selected (`ArenaLive.tsx:70`); map height capped by `78vh` aspect-ratio, not the host area (`arena.css:204-214`) | T00 | **FP-37** (PR 1) | none (hero thumbnails EXISTING) | - | done: https://github.com/burlabs/specter-arena/pull/251 (checks section) | done: https://github.com/burlabs/specter-arena/pull/251 (Browser section; FIXTURE data; map-area ratio 36.5%, 80% target not reached) | - |
+| T00 | Existing-project baseline | **partial.** `MIGRATION_BASELINE.md`, `MIGRATION_STATUS.md` and the `AGENTS.md` section are in draft PR https://github.com/burlabs/specter-arena/pull/251; not merged | none | **FP-37** (PR 1) | none | - | done: CI green on the PR head, before merge (https://github.com/burlabs/specter-arena/pull/251) | - | - |
+| T01 | Arena-first shell, quiet operational footer | **partial.** Arena is the first and default tab (`ui/src/observatory/ObservatoryPage.tsx:90`, `SECTIONS` `:39-44`). Rail and inspector panes already collapse (`ArenaLive.tsx:69-70`, `ArenaRail.tsx:74-77`). Missing: header/legend prose is on screen above the Arena (`ObservatoryPage.tsx:196-237`) and again inside it (`ArenaLive.tsx:130-142`); `ArenaListView` always expanded (`ArenaLive.tsx:193`); no portrait tray (collapsed rail is a label button, `ArenaRail.tsx:74-76`); inspector open on desktop with nothing selected (`ArenaLive.tsx:70`); map height capped by `78vh` aspect-ratio, not the host area (`arena.css:204-214`) | T00 | **FP-37** (PR 1) | none (hero thumbnails EXISTING) | - | done: CI green on the PR head, before merge (https://github.com/burlabs/specter-arena/pull/251) | - (screenshots were captured locally from the FIXTURE preview but are not attached to the repo or the PR; map-area ratio 36.5%, 80% target not reached) | - |
 | T02 | Compact inspectors, above-Specter XP | **partial.** Inspectors exist but their first screen is long (`SpecterInspector.tsx:53-143`, `TaskInspector.tsx:65-118`); XP cue exists as a centered card with no recipient (`PresentationCueLayer.tsx:9-15,60-72`; producers `useArenaScene.ts:61-64`, `recapCues.ts:18`); dedup and first-load baseline rules already exist (`celebrations.ts:19`, `useArenaScene.ts:51-55`). Missing: recipient (`bindingId`), static reduced-motion cue, level-up detection (none in code, `grep` clean), compact ability slots | T01 | **FP-37** (PR 2 inspectors, PR 3 cue and level-up) | none | - | - | - | - |
 | T03 | Showcase merged into hero-first Roster | **missing.** `Specters` is still a top-level section (`ObservatoryPage.tsx:37-44,293-308`); the showcase lives in `SpectersView.tsx:35-237`; BotDetail has a Specter tab but not a hero stage (`BotDetail.tsx:17-25`) | T02 | FP-39 | none | - | - | - | - |
 | T04 | Level-gated abilities and safe rotation | **missing.** Every working Specter with a timing row rotates attack/attack/cast/attack/attack/ultimate regardless of level (`exchangePlanner.ts:11-12,124-135,180-188`); `Pair` carries no level (`:35-41`); no `exalted` kind (`:29`). Level thresholds exist backend-side (`xp_policy.py:46-48`: L2 100 XP, L5 700, L10 3200) | T03 | FP-40 | none (Exalted art arrives T20+) | - | - | - | - |
