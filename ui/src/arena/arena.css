@@ -3620,6 +3620,17 @@
   background: var(--panel);
 }
 
+.specter-arena-root .sa-arena-rail,
+.specter-arena-root .sa-arena-inspector,
+.specter-arena-root .sa-arena-scene {
+  min-width: 0;
+}
+
+.specter-arena-root .sa-arena-tray {
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (max-width: 1100px) {
   .specter-arena-root .sa-arena-tray {
     grid-auto-flow: column;
