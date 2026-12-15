@@ -284,3 +284,7 @@ Notes:
 ## Third-party dependencies
 
 See `DEPENDENCIES.md`.
+
+## Three.js spike test fixture (FP-38)
+
+`ui/spike/test-fixture.glb.json` is a TEST FIXTURE, not an approved asset and not a character. `scripts/gen-spike-fixture.mjs` generates it deterministically from a box and a cone (plain colours, no texture, no external buffer, no animation, about 3.4 KB). No third-party content is in it. The file carries a `.json` extension only because the Crew host refuses `.glb` (HTTP 403). The release artifact excludes `ui/spike/`. The spike's texture is the existing approved `ui/summoning/abyssal-summoning-strip.png`.
