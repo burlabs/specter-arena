@@ -195,11 +195,9 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
           onClose={() => setSelection(null)}
         />
       </div>
-      {listOpen && (
-        <div id={listId}>
-          <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />
-        </div>
-      )}
+      <div id={listId} hidden={!listOpen}>
+        {listOpen && <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />}
+      </div>
       <OperationalDetails status={status}>
         {mondayWeek && <p className="sa-help">{RECAP.weekToday}</p>}
         <p className="sa-help">{`${RECAP.heroesNote} ${RECAP.tasksNote}`}</p>

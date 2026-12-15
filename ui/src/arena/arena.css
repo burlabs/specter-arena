@@ -3533,8 +3533,6 @@
   }
 }
 
-/* FP-31: Signature Ultimates. A five-sheet sprite projectile drawn from the exchange snapshot, above the strike layer and below nothing it should cover. Frames are picked by CSS steps(); nothing here is a script clock. */
-/* FP-37 PR 1 */
 .specter-arena-root .sa-arena {
   --sa-arena-max-h: max(360px, calc(100dvh - 250px));
   gap: 10px;
@@ -3666,6 +3664,7 @@
   color: var(--danger);
 }
 
+/* FP-31: Signature Ultimates. A five-sheet sprite projectile drawn from the exchange snapshot, above the strike layer and below nothing it should cover. Frames are picked by CSS steps(); nothing here is a script clock. */
 .specter-arena-root .sa-ult-layer {
   position: absolute;
   inset: 0;

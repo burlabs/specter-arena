@@ -202,11 +202,9 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
             onClose={() => setSelection(null)}
           />
         </div>
-        {listOpen && (
-          <div id={listId}>
-            <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />
-          </div>
-        )}
+        <div id={listId} hidden={!listOpen}>
+          {listOpen && <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />}
+        </div>
       </>
     );
   }

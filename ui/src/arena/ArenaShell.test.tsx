@@ -139,6 +139,7 @@ describe('the List toggle', () => {
     const toggle = screen.getByRole('button', { name: 'List' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('region', { name: 'Arena list' })).toBeNull();
+    expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')?.hidden).toBe(true);
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     const list = screen.getByRole('region', { name: 'Arena list' });

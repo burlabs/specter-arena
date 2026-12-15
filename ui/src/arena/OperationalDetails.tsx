@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { OperationalLegend } from '../observatory/OperationalLegend';
 import { STATUS, TOOLBAR } from './copy';
@@ -15,13 +15,14 @@ interface Props {
  * always mounted, so opening it reads nothing new and restarts nothing.
  */
 export function OperationalDetails({ status, children }: Props) {
+  const warningsId = useId();
   return (
     <details className="sa-ops">
       <summary>{TOOLBAR.details}</summary>
       <div className="sa-ops__body">
         {status.length > 0 && (
-          <section aria-label={TOOLBAR.activeWarnings}>
-            <h3>{TOOLBAR.activeWarnings}</h3>
+          <section aria-labelledby={warningsId}>
+            <h3 id={warningsId}>{TOOLBAR.activeWarnings}</h3>
             <ul className="sa-ops__warnings">
               {status.map((item) => (
                 <li key={item.code} data-severity={item.severity}>
