@@ -468,14 +468,13 @@ test('A-25 FP-24 an exchange plays hero strike, minion hit, minion strike, hero 
   await page.evaluate(() => {
     const seen: Record<string, number> = {};
     const probes: Record<string, string> = { strike: '.sa-hero.sa-is-attack, .sa-hero.sa-is-cast', hit: '.sa-minion.sa-is-hit', counter: '.sa-minion.sa-is-attack', flinch: '.sa-hero.sa-is-flinch' };
-    const tick = () => {
+    const look = () => {
       for (const [name, selector] of Object.entries(probes)) if (seen[name] === undefined && document.querySelector(selector) !== null) seen[name] = performance.now();
-      requestAnimationFrame(tick);
     };
+    new MutationObserver(look).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class'] });
     (window as unknown as { __fp24Seen: Record<string, number> }).__fp24Seen = seen;
-    requestAnimationFrame(tick);
   });
-  await expect(page.locator('.sa-hero.sa-is-flinch')).toHaveCount(1, { timeout: 9000 });
+  await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as { __fp24Seen: Record<string, number> }).__fp24Seen).length), { timeout: 9000 }).toBe(4);
   const seen = await page.evaluate(() => (window as unknown as { __fp24Seen: Record<string, number> }).__fp24Seen);
   expect(Object.keys(seen).sort()).toEqual(['counter', 'flinch', 'hit', 'strike']);
   expect(seen.strike).toBeLessThan(seen.hit!);
