@@ -208,23 +208,35 @@ test('A-8 keyboard only: select a Specter, inspect it, open its task, reach the 
   expect(await writes(page)).toEqual([]);
 });
 
+async function expectCueAboveRecipient(page: Page) {
+  const anchor = page.locator('[data-cue-for]');
+  await expect(anchor).toHaveCount(1);
+  const recipient = (await anchor.getAttribute('data-cue-for')) ?? '';
+  const cue = await page.locator('.sa-xp-cue').boundingBox();
+  const token = await page.locator(`.sa-token--specter[data-token="${recipient}"]`).boundingBox();
+  if (cue === null || token === null) throw new Error('the cue and its recipient token must both be on screen');
+  expect(Math.abs(cue.x + cue.width / 2 - (token.x + token.width / 2))).toBeLessThanOrEqual(token.width);
+  expect(cue.y + cue.height).toBeLessThanOrEqual(token.y + 1);
+  expect(token.y - (cue.y + cue.height)).toBeLessThanOrEqual(40);
+}
+
 test('A-9 a task that ends cleanly is credited by itself: no click, no write, one defeat cue with its XP once, and a return shows the pose without a cue', async ({ page }) => {
   await page.clock.install();
   await openArena(page, 'arena');
   const id = await watchedId(page);
   const token = page.locator(`[data-token="${id}"]`);
   await expect(token).toContainText('Running');
-  expect(await page.locator('[data-cue]').count()).toBe(0);
+  expect(await page.locator('.sa-xp-cue').count()).toBe(0);
   await closeWatchedTask(page);
   await page.clock.runFor(16_000);
-  await expect(page.locator('[data-cue]')).toHaveCount(1);
-  const cueText = (await page.locator('[data-cue]').textContent()) ?? '';
-  expect(cueText).toContain('Task credited');
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(1);
+  const cueText = (await page.locator('.sa-xp-cue').textContent()) ?? '';
   expect(cueText).not.toContain('Outcome accepted');
   const xp = Number(/\+(\d+) XP/.exec(cueText)?.[1]);
   expect(xp).toBe(13);
+  await expectCueAboveRecipient(page);
   await page.clock.runFor(6000);
-  await expect(page.locator('[data-cue]')).toHaveCount(0);
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(0);
   await expect(token).toContainText('Defeated');
   await expect(token).toContainText(`+${xp} XP`);
   await expect(listView(page)).toContainText('Credited');
@@ -234,7 +246,7 @@ test('A-9 a task that ends cleanly is credited by itself: no click, no write, on
   await sectionTab(page, 'Arena').click();
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
   await expect(page.locator(`[data-token="${id}"]`)).toContainText('Defeated');
-  expect(await page.locator('[data-cue]').count()).toBe(0);
+  expect(await page.locator('.sa-xp-cue').count()).toBe(0);
   expect(await writes(page)).toEqual([]);
 });
 
@@ -266,14 +278,14 @@ test('A-10 a task credited while the tab was hidden, or after a long gap, shows 
   await setVisibility(page, 'visible');
   await page.clock.runFor(15_000);
   await expect(page.locator(`[data-token="${id}"]`)).toContainText('Defeated');
-  expect(await page.locator('[data-cue]').count()).toBe(0);
+  expect(await page.locator('.sa-xp-cue').count()).toBe(0);
   await openFooter(page);
   await expect(arena(page).getByText(/^Coverage: /)).toBeVisible();
   await expect(arena(page).getByText(/^As of/)).toBeVisible();
   expect(await writes(page)).toEqual([]);
 });
 
-test('A-10b with reduced motion a credited task is a static label: no cue, no running animation', async ({ page }) => {
+test('A-10b with reduced motion a credited task shows a static +N XP label above its Specter and a static defeated pose: no float, no running animation', async ({ page }) => {
   await page.clock.install();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openArena(page, 'arena');
@@ -283,8 +295,12 @@ test('A-10b with reduced motion a credited task is a static label: no cue, no ru
   const defeated = page.locator(`[data-token="${id}"]`);
   await expect(defeated).toContainText('Defeated');
   await expect(defeated).toContainText(/\+\d+ XP/);
-  expect(await page.locator('[data-cue]').count()).toBe(0);
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(1);
+  await expect(page.locator('.sa-xp-cue')).toHaveClass(/sa-xp-cue--static/);
+  await expectCueAboveRecipient(page);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await page.clock.runFor(2_000);
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(0);
 });
 
 test('A-11 a vanished task and a vanished bot show a fallback and keep none of the earlier evidence', async ({ page }) => {

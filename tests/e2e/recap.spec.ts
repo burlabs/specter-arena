@@ -48,7 +48,7 @@ const setSlider = (page: Page, value: number) =>
   }, value);
 const max = async (page: Page) => Number(await slider(page).getAttribute('max'));
 const value = async (page: Page) => Number(await slider(page).inputValue());
-const cues = (page: Page) => page.locator('[data-cue]');
+const cues = (page: Page) => page.locator('.sa-xp-cue');
 const defeated = (page: Page) => page.locator('[data-sprite="enemy"][aria-label*="Defeated"]');
 
 test('FP30-S1 the Arena opens on Live with the four choices in order', async ({ page }) => {

@@ -5,6 +5,7 @@ import type { RosterItemV1 } from '../contracts/types';
 import { rosterBody } from '@kirocrew/app-sdk';
 import { ArenaView } from './ArenaView';
 import { clearSceneArtCache } from './sceneAssetCache';
+import { specterOf } from './testData';
 
 const collector = { state: 'running', reasonCode: null, sinceMs: 1 };
 const bots: RosterItemV1[] = rosterBody('default').items;
@@ -17,7 +18,8 @@ const flush = async () => {
 const run = async (ms: number, step = 50) => {
   for (let elapsed = 0; elapsed < ms; elapsed += step) await act(async () => void (await vi.advanceTimersByTimeAsync(step)));
 };
-const mount = () => render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} />);
+const heroesForAll = () => new Map(bots.map((bot) => [bot.bindingId, specterOf(bot, 'Vesper')]));
+const mount = (specters: ReturnType<typeof heroesForAll> = new Map()) => render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={specters} xp={new Map()} />);
 const choose = async (name: string) => {
   fireEvent.click(within(screen.getByRole('group', { name: 'Arena view' })).getByRole('button', { name }));
   await flush();
@@ -154,7 +156,7 @@ describe('a recap', () => {
 
   it('celebrates a defeat the playhead walks across, and Exit to live shows no celebration at all', async () => {
     const get = vi.spyOn(useAppApi(), 'get');
-    mount();
+    mount(heroesForAll());
     await flush();
     await choose('Today');
     fireEvent.click(screen.getByRole('button', { name: '4x' }));
@@ -162,17 +164,19 @@ describe('a recap', () => {
     let cue = false;
     for (let step = 0; step < 400 && !cue; step += 1) {
       await run(50);
-      cue = document.querySelector('[data-cue]') !== null;
+      cue = document.querySelector('.sa-xp-cue') !== null;
     }
     expect(cue).toBe(true);
+    expect(document.querySelector('.sa-xp-cue')?.closest('[data-cue-for]')?.getAttribute('data-cue-for')).toMatch(/^bnd_/);
+    expect(document.querySelector('.sa-level-tag')).toBeNull();
     const before = get.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Exit to live' }));
     await flush();
-    expect(document.querySelector('[data-cue]')).toBeNull();
+    expect(document.querySelector('.sa-xp-cue')).toBeNull();
     expect(screen.queryByText('RECORDED — not live')).toBeNull();
     expect(screen.getByRole('button', { name: 'Live' }).getAttribute('aria-pressed')).toBe('true');
     await run(500);
-    expect(document.querySelector('[data-cue]')).toBeNull();
+    expect(document.querySelector('.sa-xp-cue')).toBeNull();
     expect(get.mock.calls.length).toBeGreaterThan(before);
   });
 
@@ -184,7 +188,7 @@ describe('a recap', () => {
     await run(100);
     fireEvent.change(slider(), { target: { value: String(slider().max) } });
     await run(100);
-    expect(document.querySelector('[data-cue]')).toBeNull();
+    expect(document.querySelector('.sa-xp-cue')).toBeNull();
   });
 });
 
@@ -294,7 +298,7 @@ describe('reduced motion (FP30-R08)', () => {
     expect(Number(slider().value)).toBeGreaterThan(0);
     fireEvent.change(slider(), { target: { value: '4000' } });
     expect(slider().value).toBe('4000');
-    expect(document.querySelector('[data-cue]')).toBeNull();
+    expect(document.querySelector('.sa-xp-cue')).toBeNull();
   });
 });
 

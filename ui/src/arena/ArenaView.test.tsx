@@ -288,7 +288,7 @@ describe('celebrations', () => {
     setArenaScenario('arena');
     const { container } = view();
     await settle();
-    expect(container.querySelectorAll('[data-cue]')).toHaveLength(0);
+    expect(container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
     expect(container.querySelectorAll('.sa-is-defeat')).toHaveLength(0);
     expect(document.querySelectorAll('.sa-token--enemy.sa-is-defeated').length).toBeGreaterThan(0);
   });
@@ -306,24 +306,123 @@ describe('celebrations', () => {
       const body = state === 'open' ? (done ? [] : [running]) : state === 'credited' ? (done ? [watched] : []) : [];
       return Promise.resolve(new Response(JSON.stringify({ contractVersion: 1, items: body, nextCursor: null, asOfMs: 1794916800000 })));
     });
-    const first = view();
+    const withSpecters = new Map(bots.slice(0, 2).map((bot, index) => [bot.bindingId, specterOf(bot, index === 0 ? 'Vesper' : 'Wisp')]));
+    const first = render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={withSpecters} xp={new Map()} />);
     for (let i = 0; i < 12; i += 1) await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-    expect(first.container.querySelectorAll('[data-cue]')).toHaveLength(0);
+    expect(first.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
     done = true;
     await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
     for (let i = 0; i < 12; i += 1) await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-    expect(first.container.querySelectorAll('[data-cue]')).toHaveLength(1);
-    const cue = first.container.querySelector('[data-cue]');
-    expect(cue?.textContent).toMatch(/Task credited/);
-    expect(cue?.textContent).not.toMatch(/Outcome accepted/);
-    expect(cue?.textContent).toMatch(/Worker task · 5 min · \+17 XP/);
+    expect(first.container.querySelectorAll('.sa-xp-cue')).toHaveLength(1);
+    const cue = first.container.querySelector('.sa-xp-cue');
+    expect(cue?.textContent).toBe('+17 XP');
+    expect(cue?.closest('[data-cue-for]')?.getAttribute('data-cue-for')).toBe(bots[0]!.bindingId);
+    expect(first.container.querySelector(`[data-cue-for="${bots[1]!.bindingId}"]`)).toBeNull();
     expect(first.container.querySelectorAll('.sa-minion.sa-is-defeat')).toHaveLength(1);
 
     first.unmount();
-    const again = view();
+    const again = render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={withSpecters} xp={new Map()} />);
     for (let i = 0; i < 12; i += 1) await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-    expect(again.container.querySelectorAll('[data-cue]')).toHaveLength(0);
+    expect(again.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
     expect(document.querySelectorAll('.sa-token--enemy.sa-is-defeated').length).toBeGreaterThan(0);
+  });
+
+  describe('recipient cue and level-up accent', () => {
+    const flush = async () => {
+      for (let i = 0; i < 12; i += 1) await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+    };
+    const heroes = () => new Map(bots.slice(0, 2).map((bot, index) => [bot.bindingId, specterOf(bot, index === 0 ? 'Vesper' : 'Wisp')]));
+
+    async function creditedBetweenPolls(owner = bots[0]!, xpCredited = 17) {
+      setArenaScenario('arena');
+      vi.useFakeTimers();
+      const real = useAppApi().get.bind(useAppApi());
+      const watched = creditedOf(77, owner, { xpCredited, runMs: 300_000, kind: 'worker' });
+      const running = { ...watched, state: 'open', attemptState: 'working', closeReason: null, endedAtMs: null, closedAtMs: null, xpCredited: null } as const;
+      let done = false;
+      vi.spyOn(useAppApi(), 'get').mockImplementation((path: string) => {
+        const state = new URL(path, 'http://x').searchParams.get('state');
+        if (!path.includes('/tasks?')) return real(path);
+        const body = state === 'open' ? (done ? [] : [running]) : state === 'credited' ? (done ? [watched] : []) : [];
+        return Promise.resolve(new Response(JSON.stringify({ contractVersion: 1, items: body, nextCursor: null, asOfMs: 1794916800000 })));
+      });
+      const shown = render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={heroes()} xp={new Map()} />);
+      await flush();
+      done = true;
+      await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
+      await flush();
+      return shown;
+    }
+
+    it('shows the cue above the task owner when the owner is the second bot, and nowhere else', async () => {
+      const shown = await creditedBetweenPolls(bots[1]!, 9);
+      expect([...shown.container.querySelectorAll('[data-cue-for]')].map((node) => [node.getAttribute('data-cue-for'), node.textContent])).toEqual([[bots[1]!.bindingId, '+9 XP']]);
+    });
+
+    it('draws no cue when the task owner has no Specter drawn', async () => {
+      const shown = await creditedBetweenPolls(bots[3]!, 9);
+      expect(shown.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
+    });
+
+    it('shows a static cue with no defeat animation under reduced motion', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+      const shown = await creditedBetweenPolls();
+      vi.unstubAllGlobals();
+      const cue = shown.container.querySelector('.sa-xp-cue');
+      expect(cue?.textContent).toBe('+17 XP');
+      expect(cue?.classList.contains('sa-xp-cue--static')).toBe(true);
+      expect(shown.container.querySelectorAll('.sa-is-defeat')).toHaveLength(0);
+      expect(shown.container.querySelector('.sa-arena-scene.sa-is-static')).not.toBeNull();
+    });
+
+    it('draws no cue while the collector is paused', async () => {
+      setArenaScenario('arena');
+      const shown = render(<ArenaView bots={bots} complete collector={{ state: 'paused', reasonCode: null, sinceMs: 1 }} rosterRevision={1} specters={heroes()} xp={new Map()} />);
+      await settle();
+      expect(shown.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
+    });
+
+    it('accents a Specter once when its level goes from 4 to 5, both readings ready, and clears it', async () => {
+      setArenaScenario('arena');
+      vi.useFakeTimers();
+      const first = bots[0]!;
+      const at = (level: number) => new Map([[first.bindingId, xpOf(first, level * 100, level)]]);
+      const shown = render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={heroes()} xp={at(4)} xpStatus="ready" />);
+      await flush();
+      expect(shown.container.querySelectorAll('.sa-is-levelup')).toHaveLength(0);
+      shown.rerender(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={heroes()} xp={at(5)} xpStatus="ready" />);
+      await flush();
+      expect([...shown.container.querySelectorAll('.sa-token--specter.sa-is-levelup')].map((node) => node.getAttribute('data-token'))).toEqual([first.bindingId]);
+      expect(shown.container.querySelector('.sa-level-tag')?.textContent).toBe('Level 5');
+      await act(async () => void (await vi.advanceTimersByTimeAsync(1_200)));
+      expect(shown.container.querySelectorAll('.sa-is-levelup')).toHaveLength(0);
+      expect(shown.container.querySelector('.sa-level-tag')).toBeNull();
+    });
+
+    it('shows no accent for a level that was loading and then arrives', async () => {
+      setArenaScenario('arena');
+      vi.useFakeTimers();
+      const first = bots[0]!;
+      const shown = render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={heroes()} xp={new Map()} xpStatus="loading" />);
+      await flush();
+      shown.rerender(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={heroes()} xp={new Map([[first.bindingId, xpOf(first, 500, 5)]])} xpStatus="ready" />);
+      await flush();
+      expect(shown.container.querySelectorAll('.sa-is-levelup')).toHaveLength(0);
+    });
+
+    it('reads a bot missing after a truncated XP walk as unavailable, so its later appearance at a higher level is no level-up', async () => {
+      setArenaScenario('arena');
+      vi.useFakeTimers();
+      const first = bots[0]!;
+      const shown = render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={heroes()} xp={new Map()} xpStatus="ready" xpTruncated />);
+      await flush();
+      const token = shown.container.querySelector(`[data-token="${first.bindingId}"]`);
+      expect(token?.getAttribute('aria-label')).not.toMatch(/Level/);
+      shown.rerender(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={heroes()} xp={new Map([[first.bindingId, xpOf(first, 900, 9)]])} xpStatus="ready" xpTruncated />);
+      await flush();
+      expect(shown.container.querySelectorAll('.sa-is-levelup')).toHaveLength(0);
+      expect(shown.container.querySelector(`[data-token="${first.bindingId}"]`)?.getAttribute('aria-label')).toMatch(/Level 9/);
+    });
   });
 
   it('says plainly that a minion size is not progress and that a task closes by itself', async () => {
