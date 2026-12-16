@@ -1,4 +1,6 @@
 import { useEffect, useMemo } from 'react';
+import { XP } from '../work/copy';
+import { ARENA } from './copy';
 import { normalizedToDisplay } from './geometry';
 import type { SceneTransform } from './geometry';
 import { heroSizePx } from './minionSize';
@@ -109,12 +111,12 @@ export function PresentationCueLayer({ cues, onComplete, positions, transform, d
         const level = levelUps.get(bindingId);
         return (
           <div key={bindingId} className="sa-xp-anchor" data-cue-for={bindingId} style={{ left: display.x, top: display.y - (heroPx + CUE_HEAD_GAP_PX) }}>
-            {level !== undefined && <span className="sa-level-tag">{`Level ${level}`}</span>}
+            {level !== undefined && <span className="sa-level-tag">{XP.levelWord(level)}</span>}
             {groups
               .filter((group) => group.bindingId === bindingId)
               .map((group) => (
                 <span key={group.key} className={`sa-xp-cue${animate ? '' : ' sa-xp-cue--static'}`}>
-                  {`+${group.amount} XP`}
+                  {ARENA.xpAward(group.amount)}
                 </span>
               ))}
           </div>

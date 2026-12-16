@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { POLL_MS } from '../observatory/usePolled';
-import { levelSnapshotsOf, nextLevelUps } from './levelUps';
+import { NO_LEVEL_UPS, levelSnapshotsOf, nextLevelUps } from './levelUps';
 import type { LevelSnapshot } from './levelUps';
 import type { SceneModel } from './sceneModel';
 import type { CueMode } from './useArenaScene';
 
 export const LEVEL_UP_MS = 1_200;
-
-const NONE: ReadonlyMap<string, number> = new Map();
 
 interface Seen {
   levels: ReadonlyMap<string, LevelSnapshot>;
@@ -24,7 +22,7 @@ export function useLevelUps(scene: SceneModel | null, mode: CueMode): ReadonlyMa
   const hiddenSincePrevious = useRef(false);
   const modeNow = useRef(mode);
   modeNow.current = mode;
-  const [active, setActive] = useState<ReadonlyMap<string, number>>(NONE);
+  const [active, setActive] = useState<ReadonlyMap<string, number>>(NO_LEVEL_UPS);
 
   useEffect(() => {
     const onChange = () => {
@@ -51,13 +49,13 @@ export function useLevelUps(scene: SceneModel | null, mode: CueMode): ReadonlyMa
 
   useEffect(() => {
     if (active.size === 0) return undefined;
-    const timer = window.setTimeout(() => setActive(NONE), LEVEL_UP_MS);
+    const timer = window.setTimeout(() => setActive(NO_LEVEL_UPS), LEVEL_UP_MS);
     return () => window.clearTimeout(timer);
   }, [active]);
 
   useEffect(() => {
-    if (mode === 'off') setActive(NONE);
+    if (mode === 'off') setActive(NO_LEVEL_UPS);
   }, [mode]);
 
-  return mode === 'off' ? NONE : active;
+  return mode === 'off' ? NO_LEVEL_UPS : active;
 }

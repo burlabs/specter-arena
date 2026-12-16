@@ -15,6 +15,7 @@ import type { PresentationCue } from './PresentationCueLayer';
 import { UltimateLayer, ultimateShotsOf } from './UltimateLayer';
 import { MarkerAssistanceSvg, MarkerAwaitingApprovalSvg, MarkerBlockedSvg, MarkerCoverageUnknownSvg, MarkerEvidenceSvg, MarkerOutcomeAcceptedSvg } from './SceneSvgs';
 import { ARENA, HUD } from './copy';
+import { NO_LEVEL_UPS } from './levelUps';
 import { CONDITION_LABEL, collectorWords } from '../observatory/copy';
 import { enemyEffect, specterStance } from './effectMap';
 import { EMPTY_SNAPSHOT } from './exchangePlanner';
@@ -38,7 +39,6 @@ import { Button } from '../observatory/ui';
 
 const ZOOM_STEP = 0.25;
 const noSummonEnd = (): void => undefined;
-const NO_LEVEL_UPS: ReadonlyMap<string, number> = new Map();
 
 interface Props {
   model: SceneModel;

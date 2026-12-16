@@ -1,5 +1,8 @@
 import type { SceneModel, XpReading } from './sceneModel';
 
+/** The shared empty result: no Specter has a level-up accent. */
+export const NO_LEVEL_UPS: ReadonlyMap<string, number> = new Map();
+
 export interface LevelSnapshot {
   level: number;
   reading: XpReading;
