@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
@@ -540,7 +540,7 @@ interface UltimateRecord {
   mountedAt: number;
   expectedAt: number;
   removedAt: number | null;
-  /** When the impact sheet's animation really began, from the document timeline; null when it could not be read. */
+  /** When the page scheduled the impact sheet's animation to begin; null when it could not be read. */
   visualAt: number | null;
 }
 interface HitRecord {
@@ -557,20 +557,19 @@ interface RotationWatch {
   stalls: Array<[number, number]>;
 }
 
-/** Records, from every DOM change, which moves each Specter token plays, and for each Ultimate layer and each Ultimate minion hit when its animation really started. */
+/** Records, from every DOM change, which moves each Specter token plays, and for each Ultimate layer and each Ultimate minion hit when the page scheduled its animation to start. */
 async function watchRotation(page: Page) {
   await page.evaluate(() => {
     const watch: RotationWatch = { kinds: {}, maxUltimates: 0, maxLayers: 0, ultimates: [], hits: [], stalls: [] };
     (window as unknown as { __rotation: RotationWatch }).__rotation = watch;
     const layerRecords = new WeakMap<Element, UltimateRecord>();
     const seenHits = new WeakSet<Element>();
-    const visualStart = (animation: Animation | undefined): number | null => {
-      const start = animation?.startTime;
-      return start === null || start === undefined ? null : Number(start) + Number(animation?.effect?.getTiming().delay ?? 0);
-    };
-    const onceStarted = (animation: Animation | undefined, read: (start: number | null) => void) => {
+    // The page's own schedule for an animation: the moment its element was committed plus its CSS delay. Chromium resolves `startTime` only
+    // when the compositor reports the animation started, which on a loaded runner lags by a different amount for each animation (50 to 180 ms
+    // with no main-thread frame gap), so `startTime` would measure the browser's latency rather than when the app planned the two to start.
+    const onceStarted = (animation: Animation | undefined, committedAt: number, read: (start: number) => void) => {
       if (animation === undefined) return;
-      animation.ready.then(() => read(visualStart(animation)), () => undefined);
+      animation.ready.then(() => read(committedAt + Number(animation.effect?.getTiming().delay ?? 0)), () => undefined);
     };
     const look = () => {
       const now = performance.now();
@@ -589,7 +588,7 @@ async function watchRotation(page: Page) {
         const record: UltimateRecord = { mountedAt: now, expectedAt: now + Number.parseFloat(impact?.style.getPropertyValue('--sa-ult-delay') ?? '0'), removedAt: null, visualAt: null };
         layerRecords.set(layer, record);
         watch.ultimates.push(record);
-        onceStarted(impact?.getAnimations().find((animation) => (animation as CSSAnimation).animationName === 'sa-arena-ult-window'), (start) => {
+        onceStarted(impact?.getAnimations().find((animation) => (animation as CSSAnimation).animationName === 'sa-arena-ult-window'), now, (start) => {
           record.visualAt = start;
         });
       }
@@ -599,7 +598,7 @@ async function watchRotation(page: Page) {
         const record: HitRecord = { committedAt: now, visualAt: null };
         watch.hits.push(record);
         const minion = flash.closest('.sa-minion');
-        onceStarted(minion?.getAnimations().find((animation) => (animation as CSSAnimation).animationName.includes('hit')), (start) => {
+        onceStarted(minion?.getAnimations().find((animation) => (animation as CSSAnimation).animationName.includes('hit')), now, (start) => {
           record.visualAt = start;
         });
       }
@@ -983,24 +982,44 @@ const summonSamples = (page: Page) =>
     (window as unknown as { __summonStop: () => void }).__summonStop();
     return (window as unknown as { __summonSamples: { t: number; summons: string[]; present: number; animations: Record<string, string> }[] }).__summonSamples;
   });
+
+const SUMMON_MS = 1280;
+
+/**
+ * The most summons whose scheduled windows overlap. A summon is scheduled from the moment its element is committed plus its CSS delay,
+ * which is how the app places it on the planner clock. The sampled `currentTime` is not used for this bound: Chromium starts a CSS
+ * animation some time after its commit, and on a loaded runner that lag differs between commits by 40 to 100 ms, so the first commit's
+ * summons can still be on screen when the fifth, committed later, begins `holdGuardMs` after them.
+ */
+function maxOverlap(starts: number[], durationMs: number): number {
+  return Math.max(0, ...starts.map((start) => starts.filter((other) => other <= start && start < other + durationMs).length));
+}
 const summonCount = (page: Page) => page.locator('.sa-hero__summon').count();
 
 test('A-29 FP-32 the live Arena summons every Specter at its entrance, at most four at once, and nothing is left five seconds after load', async ({ page }) => {
   test.setTimeout(60_000);
-  const requests: string[] = [];
-  page.on('request', (request) => void (STRIP.test(request.url()) && requests.push(request.url())));
+  const requests: Request[] = [];
+  page.on('request', (request) => void (STRIP.test(request.url()) && requests.push(request)));
   await page.addInitScript(() => {
     const t0 = performance.now();
     const seen = { first: -1, last: -1 };
+    const scheduled: Record<string, [number, number]> = {};
     new MutationObserver(() => {
       const now = performance.now() - t0;
+      for (const element of document.querySelectorAll<HTMLElement>('.sa-hero__summon')) {
+        const id = element.getAttribute('data-summon') ?? '';
+        if (scheduled[id] === undefined) scheduled[id] = [now, Number.parseFloat(element.style.getPropertyValue('--sa-summon-delay'))];
+      }
       if (document.querySelector('.sa-hero__summon') !== null) {
         if (seen.first < 0) seen.first = now;
         seen.last = now;
       }
     }).observe(document, { subtree: true, childList: true });
-    Object.assign(window, { __summonSeen: seen });
+    Object.assign(window, { __summonSeen: seen, __summonScheduled: scheduled });
   });
+  // E2E_CPU_THROTTLE=6 reproduces a slow runner, as in A-26.
+  const throttle = Number(process.env.E2E_CPU_THROTTLE ?? 1);
+  if (throttle > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: throttle });
   await page.goto('./?scenario=arena');
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
   await startSummonSampler(page);
@@ -1012,14 +1031,19 @@ test('A-29 FP-32 the live Arena summons every Specter at its entrance, at most f
   const maxConcurrent = Math.max(...samples.map((sample) => sample.summons.length));
   const seen = await page.evaluate(() => (window as unknown as { __summonSeen: { first: number; last: number } }).__summonSeen);
   const maxPresent = Math.max(...samples.map((sample) => sample.present));
-  console.log(`A-29 drawn ${drawnCount}, summoned ${everSummoned.size}, max playing at one sampled instant ${maxConcurrent}, max summon elements in the DOM ${maxPresent}, first summon element ${seen.first.toFixed(0)} ms after navigation, last ${seen.last.toFixed(0)} ms; strip requests ${requests.length}`);
+  const scheduled = await page.evaluate(() => (window as unknown as { __summonScheduled: Record<string, [number, number]> }).__summonScheduled);
+  const maxScheduled = maxOverlap(Object.values(scheduled).map(([committedAt, delayMs]) => committedAt + delayMs), SUMMON_MS);
+  console.log(`A-29 drawn ${drawnCount}, summoned ${everSummoned.size}, max playing at one sampled instant ${maxConcurrent}, max scheduled at once ${maxScheduled}, max summon elements in the DOM ${maxPresent}, first summon element ${seen.first.toFixed(0)} ms after navigation, last ${seen.last.toFixed(0)} ms; strip requests ${requests.length}`);
   expect(everSummoned.size).toBe(drawnCount);
   expect(maxConcurrent).toBeGreaterThan(0);
-  expect(maxConcurrent).toBeLessThanOrEqual(4);
+  expect(Object.keys(scheduled).sort()).toEqual([...everSummoned].sort());
+  expect(maxScheduled, 'summons the page schedules to play at the same time').toBeLessThanOrEqual(4);
   expect(maxPresent).toBeLessThanOrEqual(drawnCount);
   await expect(page.locator('.sa-hero__summon')).toHaveCount(0);
   expect(await page.locator('.sa-is-summoning').count()).toBe(0);
-  expect(requests.length).toBe(1);
+  const conditional = await Promise.all(requests.map(async (request) => (await request.allHeaders())['if-none-match'] !== undefined));
+  expect(conditional.filter((revalidation) => !revalidation), 'the strip is fetched once').toHaveLength(1);
+  expect(requests.length, 'besides the fetch, at most one revalidation of the no-cache strip').toBeLessThanOrEqual(2);
   expect(await writes(page)).toEqual([]);
 });
 

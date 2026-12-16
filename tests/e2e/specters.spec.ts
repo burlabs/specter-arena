@@ -147,6 +147,7 @@ test.describe('the walkthrough', () => {
     await page.goto('./?scenario=specters-all-unassigned');
     const radio = dialog(page).getByRole('radio').first();
     await expect(dialog(page).getByRole('heading', { level: 2 })).toBeFocused();
+    await expect(radio).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(radio).toBeFocused();
     const outline = await radio.locator('xpath=ancestor::label[1]').evaluate((node) => ({ style: getComputedStyle(node).outlineStyle, width: getComputedStyle(node).outlineWidth }));
@@ -468,15 +469,14 @@ test.describe('the showcase', () => {
     await page.evaluate(() => {
       const seen: Record<string, number> = {};
       const probes: Record<string, string> = { strike: '.sa-showcase__stage .sa-hero.sa-is-attack', hit: '.sa-showcase__stage .sa-minion.sa-is-hit', counter: '.sa-showcase__stage .sa-minion.sa-is-attack', flinch: '.sa-showcase__stage .sa-hero.sa-is-flinch' };
-      const tick = () => {
+      const look = () => {
         for (const [name, selector] of Object.entries(probes)) if (seen[name] === undefined && document.querySelector(selector) !== null) seen[name] = performance.now();
-        requestAnimationFrame(tick);
       };
+      new MutationObserver(look).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class'] });
       (window as unknown as { __seen: Record<string, number> }).__seen = seen;
-      requestAnimationFrame(tick);
     });
     await showcase(page).getByRole('button', { name: 'Attack' }).click();
-    await expect(showcase(page).locator('.sa-hero.sa-is-flinch')).toHaveCount(1, { timeout: 3000 });
+    await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as { __seen: Record<string, number> }).__seen).length), { timeout: 3000 }).toBe(4);
     await expect(showcase(page).locator('[data-animation]')).toHaveAttribute('data-animation', 'idle');
     const seen = await page.evaluate(() => (window as unknown as { __seen: Record<string, number> }).__seen);
     expect(Object.keys(seen).sort()).toEqual(['counter', 'flinch', 'hit', 'strike']);
