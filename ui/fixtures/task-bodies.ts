@@ -140,7 +140,26 @@ export function closeWatchedTask(): void {
   watchedClosed = true;
 }
 
-if (typeof window !== 'undefined') (window as unknown as { __specterFixtureTasks: { close: () => void; watchedTaskId: string } }).__specterFixtureTasks = { close: closeWatchedTask, watchedTaskId: WATCHED_TASK_ID };
+let shortTurnCredits = 0;
+
+/** One bot turn of Atlas that ended cleanly in 40 s: it earns 3 XP and, like every short turn, is left out of the closed task streams. */
+const shortTurnPlan = (index: number): Plan => ({
+  bot: 1,
+  attemptId: syntheticAttemptId(1, 50 + index),
+  kind: 'bot-turn',
+  startedAgoMs: 100_000 + index * 1_000,
+  endedAgoMs: 60_000 + index * 1_000,
+  attemptState: 'ended',
+  closeReason: 'clean-end',
+});
+
+/** Test and preview seam: Atlas records one more short-turn credit at the next read. */
+export function recordShortTurnCredit(): void {
+  shortTurnCredits += 1;
+}
+
+if (typeof window !== 'undefined')
+  (window as unknown as { __specterFixtureTasks: { close: () => void; watchedTaskId: string; shortTurn: () => void } }).__specterFixtureTasks = { close: closeWatchedTask, watchedTaskId: WATCHED_TASK_ID, shortTurn: recordShortTurnCredit };
 
 function perfPlans(): Plan[] {
   const monitoring = activeScenario();
@@ -190,6 +209,7 @@ export function activeTaskScenario(): TaskScenarioName {
 export function resetTaskFixtures(): void {
   override = null;
   watchedClosed = false;
+  shortTurnCredits = 0;
 }
 
 const byUpdated = (a: TaskItemV1, b: TaskItemV1): number => b.updatedAtMs - a.updatedAtMs || (a.taskId < b.taskId ? 1 : a.taskId > b.taskId ? -1 : 0);
@@ -197,7 +217,7 @@ const byUpdated = (a: TaskItemV1, b: TaskItemV1): number => b.updatedAtMs - a.up
 /** Every task of one scenario, newest update first. */
 export function tasksOf(scenario: TaskScenarioName): TaskItemV1[] {
   let plans: Plan[];
-  if (scenario === 'tasks' || scenario === 'arena-stale-tasks') plans = [...observedPlans(), ...EXTRA_PLANS, watchedPlan()];
+  if (scenario === 'tasks' || scenario === 'arena-stale-tasks') plans = [...observedPlans(), ...EXTRA_PLANS, watchedPlan(), ...Array.from({ length: shortTurnCredits }, (_, index) => shortTurnPlan(index))];
   else if (scenario === 'arena-perf-tasks') plans = perfPlans();
   else if (scenario === 'tasks-many') plans = [...observedPlans(), ...manyPlans()];
   else plans = [];

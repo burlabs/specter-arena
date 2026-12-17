@@ -220,6 +220,63 @@ async function expectCueAboveRecipient(page: Page) {
   expect(token.y - (cue.y + cue.height)).toBeLessThanOrEqual(40);
 }
 
+async function recordShortTurn(page: Page) {
+  await page.evaluate(() => (window as unknown as { __specterFixtureTasks: { shortTurn: () => void } }).__specterFixtureTasks.shortTurn());
+}
+
+/** Steps the clock one second at a time until the next poll draws a cue, so the 1.8 s cue is still on screen when read. */
+async function untilCue(page: Page) {
+  for (let elapsed = 0; elapsed < 16_000 && (await page.locator('.sa-xp-cue').count()) === 0; elapsed += 1_000) await page.clock.runFor(1_000);
+}
+
+test('A-9c a short turn (3 XP) the closed task streams leave out still shows one +3 XP cue above its recipient Specter, once, with no write', async ({ page }) => {
+  await page.clock.install();
+  await openArena(page, 'arena');
+  expect(await page.locator('.sa-xp-cue').count()).toBe(0);
+  await recordShortTurn(page);
+  await untilCue(page);
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(1);
+  await expect(page.locator('.sa-xp-cue')).toHaveText('+3 XP');
+  await expectCueAboveRecipient(page);
+  await expect(page.locator('[data-cue-for]')).toHaveAttribute('data-cue-for', /^bnd_a{20}0001$/);
+  await page.clock.runFor(6_000);
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(0);
+  await page.clock.runFor(16_000);
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(0);
+  expect(await writes(page)).toEqual([]);
+});
+
+test('A-9d a short-turn credit recorded while the tab was hidden shows no cue, and the next visible credit does', async ({ page }) => {
+  await page.clock.install();
+  await openArena(page, 'arena');
+  await setVisibility(page, 'hidden');
+  await recordShortTurn(page);
+  await page.clock.runFor(16_000);
+  await setVisibility(page, 'visible');
+  for (let second = 0; second < 16; second += 1) {
+    await page.clock.runFor(1_000);
+    expect(await page.locator('.sa-xp-cue').count()).toBe(0);
+  }
+  await recordShortTurn(page);
+  await untilCue(page);
+  await expect(page.locator('.sa-xp-cue')).toHaveText('+3 XP');
+});
+
+test('A-9e with reduced motion a short-turn credit shows a static +3 XP label above its Specter and no animation', async ({ page }) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openArena(page, 'arena');
+  await recordShortTurn(page);
+  await untilCue(page);
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(1);
+  await expect(page.locator('.sa-xp-cue')).toHaveText('+3 XP');
+  await expect(page.locator('.sa-xp-cue')).toHaveClass(/sa-xp-cue--static/);
+  await expectCueAboveRecipient(page);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await page.clock.runFor(2_000);
+  await expect(page.locator('.sa-xp-cue')).toHaveCount(0);
+});
+
 test('A-9 a task that ends cleanly is credited by itself: no click, no write, one defeat cue with its XP once, and a return shows the pose without a cue', async ({ page }) => {
   await page.clock.install();
   await openArena(page, 'arena');

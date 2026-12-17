@@ -382,6 +382,70 @@ describe('celebrations', () => {
       expect(shown.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
     });
 
+    describe('short-turn credit', () => {
+      const ledger = (bot: RosterItemV1, totalXp: number, creditedTaskCount: number) => new Map([[bot.bindingId, { ...xpOf(bot, totalXp, 1), creditedTaskCount }]]);
+      const props = { bots, complete: true, collector, rosterRevision: 1 } as const;
+
+      async function shortTurnBetweenPolls(owner = bots[0]!, steps = 1) {
+        setArenaScenario('arena');
+        vi.useFakeTimers();
+        const shown = render(<ArenaView {...props} specters={heroes()} xp={ledger(owner, 100, 4)} xpStatus="ready" />);
+        await flush();
+        await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
+        shown.rerender(<ArenaView {...props} specters={heroes()} xp={ledger(owner, 100 + 3 * steps, 4 + steps)} xpStatus="ready" />);
+        await flush();
+        return shown;
+      }
+      const cuesOf = (root: HTMLElement) => [...root.querySelectorAll('[data-cue-for]')].map((node) => [node.getAttribute('data-cue-for'), node.textContent]);
+
+      it('shows +3 XP above the Specter of the bot that earned the credit, once, and nowhere else', async () => {
+        const shown = await shortTurnBetweenPolls(bots[1]!);
+        expect(cuesOf(shown.container)).toEqual([[bots[1]!.bindingId, '+3 XP']]);
+        expect(shown.container.querySelector('.sa-xp-cue')?.classList.contains('sa-xp-cue--static')).toBe(false);
+        await act(async () => void (await vi.advanceTimersByTimeAsync(1_800)));
+        expect(shown.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
+      });
+
+      it('sums several short turns recorded in one poll to one cue above the same Specter', async () => {
+        const shown = await shortTurnBetweenPolls(bots[0]!, 2);
+        expect(cuesOf(shown.container)).toEqual([[bots[0]!.bindingId, '+6 XP']]);
+      });
+
+      it('draws no cue when the recipient has no Specter drawn', async () => {
+        const shown = await shortTurnBetweenPolls(bots[3]!);
+        expect(shown.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
+      });
+
+      it('draws the cue static under reduced motion', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+        const shown = await shortTurnBetweenPolls();
+        vi.unstubAllGlobals();
+        const cue = shown.container.querySelector('.sa-xp-cue');
+        expect(cue?.textContent).toBe('+3 XP');
+        expect(cue?.classList.contains('sa-xp-cue--static')).toBe(true);
+      });
+
+      it('draws no cue on first load, however many short turns the ledger already holds', async () => {
+        setArenaScenario('arena');
+        vi.useFakeTimers();
+        const shown = render(<ArenaView {...props} specters={heroes()} xp={ledger(bots[0]!, 300, 100)} xpStatus="ready" />);
+        await flush();
+        expect(shown.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
+      });
+
+      it('draws no cue while the collector is paused', async () => {
+        setArenaScenario('arena');
+        vi.useFakeTimers();
+        const paused = { state: 'paused', reasonCode: null, sinceMs: 1 };
+        const shown = render(<ArenaView {...props} collector={paused} specters={heroes()} xp={ledger(bots[0]!, 100, 4)} xpStatus="ready" />);
+        await flush();
+        await act(async () => void (await vi.advanceTimersByTimeAsync(15_000)));
+        shown.rerender(<ArenaView {...props} collector={paused} specters={heroes()} xp={ledger(bots[0]!, 103, 5)} xpStatus="ready" />);
+        await flush();
+        expect(shown.container.querySelectorAll('.sa-xp-cue')).toHaveLength(0);
+      });
+    });
+
     it('accents a Specter once when its level goes from 4 to 5, both readings ready, and clears it', async () => {
       setArenaScenario('arena');
       vi.useFakeTimers();
