@@ -89,6 +89,7 @@ export function ObservatoryPage() {
   const panelId = `${tabsId}-panel`;
   const tabId = (name: ViewName) => `${tabsId}-tab-${name}`;
   const [section, setSection] = useState<SectionName>('arena');
+  const [modesHost, setModesHost] = useState<HTMLElement | null>(null);
   const sectionsId = useId();
   const sectionPanelId = `${sectionsId}-panel`;
   const sectionTabId = (name: SectionName) => `${sectionsId}-tab-${name}`;
@@ -200,6 +201,7 @@ export function ObservatoryPage() {
         <header className="sa-header">
           <div className="sa-header__top">
             <h1>Specters of the Abyss</h1>
+            {section === 'arena' && <div className="sa-header__modes" ref={setModesHost} />}
             <div className="sa-header__actions">
               <span>
                 Updated <Time ms={roster.fetchedAtMs} />
@@ -282,6 +284,7 @@ export function ObservatoryPage() {
           {section === 'data' && <DataView />}
           {section === 'arena' && (
             <ArenaView
+              modesHost={modesHost}
               bots={items}
               complete={roster.complete}
               collector={roster.collector}

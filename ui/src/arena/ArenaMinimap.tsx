@@ -12,6 +12,8 @@ interface Props {
   /** False while the map is missing or too long for a CSS variable: the frame then shows its plain colour. */
   hasMap: boolean;
   open: boolean;
+  /** The overview was asked for but every corner has a token under it, so only the button is drawn. */
+  covered?: boolean;
   onToggle: () => void;
 }
 
@@ -24,12 +26,12 @@ const STRUCTURES = [
 ] as const;
 
 /** A small overview: one dot per placed Specter and enemy and a frame for what the main view shows. */
-export function ArenaMinimap({ placement, view, hasMap, open, onToggle }: Props) {
+export function ArenaMinimap({ placement, view, hasMap, open, covered = false, onToggle }: Props) {
   const panelId = useId();
   return (
     <div className="sa-arena-minimap">
-      <Button variant="ghost" aria-expanded={open} aria-controls={panelId} onClick={onToggle}>
-        {open ? HUD.minimapHide : HUD.minimapShow}
+      <Button variant="ghost" aria-expanded={open} aria-controls={panelId} disabled={covered} onClick={onToggle}>
+        {covered ? HUD.minimapCovered : open ? HUD.minimapHide : HUD.minimapShow}
       </Button>
       <div id={panelId} hidden={!open}>
         <div className={`sa-arena-minimap__frame${hasMap ? ' sa-has-art' : ''}`} role="img" aria-label={ARENA.minimapLabel}>

@@ -22,10 +22,12 @@ interface Props {
   items: readonly ArenaStatusItem[];
   /** Omitted while there is no list to show. */
   list?: ListControl;
+  /** Receives the element the scene draws its zoom and pause controls into, so they share this row. */
+  hudHostRef?: (element: HTMLElement | null) => void;
 }
 
-/** The one row above the map: where the data comes from, how fresh it is, what is wrong, and the List control. */
-export function ArenaToolbar({ mode, alsoMode, when, items, list }: Props) {
+/** The one row above the map: where the data comes from, how fresh it is, what is wrong, the List control and the map's zoom controls. */
+export function ArenaToolbar({ mode, alsoMode, when, items, list, hudHostRef }: Props) {
   return (
     <div className="sa-arena-toolbar" role="group" aria-label={TOOLBAR.label}>
       <ModeBadge mode={mode} />
@@ -37,6 +39,7 @@ export function ArenaToolbar({ mode, alsoMode, when, items, list }: Props) {
           {list.open ? TOOLBAR.listHide : TOOLBAR.listShow}
         </Button>
       )}
+      {hudHostRef !== undefined && <div className="sa-arena-toolbar__hud" ref={hudHostRef} />}
     </div>
   );
 }

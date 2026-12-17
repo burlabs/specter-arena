@@ -223,13 +223,27 @@ describe('hero placement and minion size', () => {
     expect(container.querySelector<HTMLElement>('.sa-arena-stage')?.style.getPropertyValue('--sa-minion-base')).toBe('36.40px');
   });
 
-  it('puts the overview after the map frame, not inside it', () => {
+  it('draws the overview on a corner of the map frame, beside the viewport and not inside the pan area', () => {
     const { container } = render(<BattlefieldScene model={model} {...props} />);
     const minimap = container.querySelector('.sa-arena-minimap');
+    const overlay = container.querySelector<HTMLElement>('.sa-arena-overlay');
     expect(minimap).not.toBeNull();
-    expect(container.querySelector('.sa-arena-frame')?.contains(minimap)).toBe(false);
-    expect(minimap?.parentElement).toBe(container.querySelector('.sa-arena-scene'));
-    expect(container.querySelector('.sa-arena-frame')?.nextElementSibling).toBe(minimap);
+    expect(container.querySelector('.sa-arena-frame')?.contains(minimap)).toBe(true);
+    expect(container.querySelector('.sa-arena-viewport')?.contains(minimap)).toBe(false);
+    expect(overlay?.dataset.corner).toBe('bottom-right');
+    expect(overlay?.className).toContain('sa-arena-overlay--bottom-right');
+  });
+
+  it('draws the zoom and pause controls in the host it is given, and above the map without one', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const inline = render(<BattlefieldScene model={model} {...props} />);
+    expect(inline.container.querySelector('.sa-arena-scene > .sa-arena-hud')).not.toBeNull();
+    inline.unmount();
+    const hosted = render(<BattlefieldScene model={model} {...props} hudHost={host} />);
+    expect(host.querySelector('.sa-arena-hud')).not.toBeNull();
+    expect(hosted.container.querySelector('.sa-arena-hud')).toBeNull();
+    host.remove();
   });
 });
 
