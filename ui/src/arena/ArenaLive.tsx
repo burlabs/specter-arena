@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { RosterCollectorV1, RosterItemV1, RosterNoteV1, XpSummaryV1 } from '../contracts/types';
 import { useSourceMode } from '../host';
@@ -28,6 +28,7 @@ import { useArenaExchanges } from './useArenaExchanges';
 import { useArenaMotion } from './useArenaMotion';
 import { cueModeOf, useArenaScene } from './useArenaScene';
 import { useLevelUps } from './useLevelUps';
+import { useShortTurnCues } from './useShortTurnCues';
 import { useSummoning } from './useSummoning';
 import { useArenaWork } from './useArenaWork';
 import type { ArenaWorkFailure, ArenaWorkSnapshot } from './useArenaWork';
@@ -130,6 +131,15 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
   const owners = useMemo(() => new Map((snapshot?.items ?? []).map((item) => [item.taskId, item.bindingId])), [snapshot]);
   const cueMode = cueModeOf({ animate: motion.animate, hidden: document.visibilityState === 'hidden', collectorPaused });
   const celebrations = useArenaScene(models?.scene ?? null, snapshot?.receivedAtMs ?? null, cueMode, owners);
+  const shortTurns = useShortTurnCues(xp, xpStatus === 'ready' && !xpTruncated, cueMode);
+  const cues = useMemo(() => [...celebrations.cues, ...shortTurns.cues], [celebrations.cues, shortTurns.cues]);
+  const completeCue = useCallback(
+    (id: string) => {
+      celebrations.complete(id);
+      shortTurns.complete(id);
+    },
+    [celebrations.complete, shortTurns.complete],
+  );
   const levelUps = useLevelUps(models?.scene ?? null, cueMode);
   const heroKey = (models?.scene.specters ?? []).filter(isDrawn).map((specter) => specter.bindingId).sort().join(',');
   const heroIds = useMemo(() => (heroKey === '' ? [] : heroKey.split(',')), [heroKey]);
@@ -225,7 +235,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
         <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
           <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
             <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={celebrations.cues} celebrating={celebrations.celebrating} onCueComplete={celebrations.complete} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} />
+            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} />
             <ArenaInspector
               selection={selection}
               list={models.list}
