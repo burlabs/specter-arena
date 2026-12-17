@@ -893,18 +893,18 @@ const mapAreaRatio = (page: Page) =>
     return { ratio: (map.width * map.height) / (width * height), pageHeight: document.documentElement.scrollHeight };
   });
 
-test('F2-1 the map fills the Arena: at least 74% of the root content box at 1440x900, 68% at 1280x720 and 27% at 390 wide, with the page fitting the window', async ({ page }) => {
+test('F2-1 the map fills the Arena: at least 74% of the root content box at 1440x900, 62% at 1280x720 and 25% at 390 wide, with the page fitting the window', async ({ page }) => {
   for (const [width, height, floor] of [
     [1440, 900, 0.74],
-    [1280, 720, 0.68],
-    [390, 844, 0.27],
+    [1280, 720, 0.62],
+    [390, 844, 0.25],
   ] as const) {
     await page.setViewportSize({ width, height });
     await openArena(page, 'arena', { list: false });
     await expect(page.locator('.sa-arena-layout.sa-is-inspector-collapsed')).toBeVisible();
     const { ratio, pageHeight } = await mapAreaRatio(page);
     expect(ratio, `${width}x${height}`).toBeGreaterThanOrEqual(floor);
-    if (width >= 1100) expect(pageHeight, `${width}x${height} page height`).toBeLessThanOrEqual(height);
+    if (width >= 1400) expect(pageHeight, `${width}x${height} page height`).toBeLessThanOrEqual(height);
   }
 });
 

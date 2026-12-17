@@ -4008,6 +4008,8 @@
 .specter-arena-root .sa-arena-overlay .sa-button {
   min-height: 28px;
   padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -4024,8 +4026,11 @@
 }
 
 .specter-arena-root .sa-arena-hud {
-  flex-wrap: nowrap;
   gap: 6px;
+}
+
+.specter-arena-root .sa-arena-toolbar__hud {
+  max-width: 100%;
 }
 
 .specter-arena-root .sa-arena-hud .sa-button,

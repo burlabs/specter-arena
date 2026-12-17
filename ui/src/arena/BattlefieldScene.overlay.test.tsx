@@ -63,7 +63,7 @@ describe('the overview overlay', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(container.querySelector<HTMLElement>('#' + CSS.escape(button.getAttribute('aria-controls') ?? ''))?.hidden).toBe(true);
     const overlay = container.querySelector<HTMLElement>('.sa-arena-overlay');
-    expect(overlay?.style.width).toBe('132px');
+    expect(overlay?.style.width).toBe('160px');
   });
 
   it('closes to its button when the user closes it', () => {

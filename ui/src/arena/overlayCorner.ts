@@ -30,7 +30,7 @@ export function minimapBox(frameWidth: number): BoxSize {
 }
 
 /** The size of the overview's one button when the overview is closed. */
-export const MINIMAP_CLOSED_BOX: BoxSize = { width: 132, height: 36 };
+export const MINIMAP_CLOSED_BOX: BoxSize = { width: 160, height: 36 };
 
 export function cornerRect(corner: Corner, frame: BoxSize, box: BoxSize): Rect {
   const x = corner.endsWith('left') ? OVERLAY_GAP : frame.width - box.width - OVERLAY_GAP;
