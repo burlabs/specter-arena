@@ -1,7 +1,7 @@
 .specter-arena-root .sa-arena-modes {
   display: grid;
   gap: 6px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .specter-arena-root .sa-arena-modes__group,

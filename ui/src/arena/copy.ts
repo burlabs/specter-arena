@@ -81,6 +81,7 @@ export const HUD = {
   resume: 'Resume animation',
   minimapShow: 'Show overview',
   minimapHide: 'Hide overview',
+  minimapCovered: 'Overview hidden',
   railShow: 'Show Specter rail',
   railHide: 'Hide Specter rail',
 } as const;

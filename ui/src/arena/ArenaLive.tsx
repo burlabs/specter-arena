@@ -95,6 +95,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
   const [selection, setSelection] = useState<ArenaSelection | null>(null);
   const [railOpen, setRailOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
+  const [hudHost, setHudHost] = useState<HTMLElement | null>(null);
   const listId = useId();
   const select = (next: ArenaSelection) => setSelection(next);
   const snapshot: ArenaWorkSnapshot | null = state.snapshot;
@@ -185,6 +186,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
       }
       items={status}
       list={models === null ? undefined : { open: listOpen, onToggle: () => setListOpen((value) => !value), controls: listId }}
+      hudHostRef={setHudHost}
     />
   );
   const details = (
@@ -235,7 +237,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
         <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
           <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
             <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} />
+            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} />
             <ArenaInspector
               selection={selection}
               list={models.list}

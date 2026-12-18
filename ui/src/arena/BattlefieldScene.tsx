@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 import type { HeroId } from '../contracts/types';
 import { tokenInitials } from '../specters/model';
@@ -25,6 +26,8 @@ import { ULTIMATE_FRAME_SCALE } from './ultimateTiming';
 import type { MarkerKind } from './effectMap';
 import { MAX_ZOOM, MIN_ZOOM, clamp, createSceneTransform, visibleNormalizedRect } from './geometry';
 import { ARENA_INTRINSIC } from './mapLayout';
+import { MINIMAP_CLOSED_BOX, chooseCorner, minimapBox } from './overlayCorner';
+import { useTokenObstacles } from './useTokenObstacles';
 import { MINION_SCALE, heroSizePx, minionBasePx } from './minionSize';
 import { placeHeroes } from './heroPlacement';
 import { assignFans, assignSlots, blockedSlots, fanTaskPoints, placeScene, slotIdsOf } from './sceneLayout';
@@ -58,6 +61,8 @@ interface Props {
   collectorPaused?: boolean;
   /** The entrance to draw, from `useSummoning`. Absent in a recap and when nothing is summoning. */
   summons?: SceneSummons;
+  /** Where the zoom and pause controls are drawn: the Arena toolbar's row. Without a host they sit above the map. */
+  hudHost?: HTMLElement | null;
 }
 
 export interface SceneSummons {
@@ -243,7 +248,7 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * The map, the tokens and the camera. Everything here is presentation: camera, pause and animation live in
  * React state and CSS only, and nothing in this file calls the backend except the three read-only art fetches.
  */
-export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons }: Props) {
+export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null }: Props) {
   const model = useMemo(() => ({ ...fullModel, specters: fullModel.specters.filter(isDrawn) }), [fullModel]);
   const mapArt = useSceneAsset('arena-map');
   const patchling = useSceneAsset('minion-patchling-sprite');
@@ -285,6 +290,13 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
   }, [slotIds, heroPoints, model, fans]);
   const placement = useMemo(() => placeScene(model, slots, heroPoints, fans), [model, slots, heroPoints, fans]);
   const view = useMemo(() => visibleNormalizedRect(transform), [transform]);
+  const obstacles = useTokenObstacles(viewportRef, [transform, placement, model, selection]);
+  const overview = useMemo(() => {
+    const open = chooseCorner(size, minimapBox(size.width), obstacles);
+    if (minimapOpen && !open.covered) return { ...open, open: true, box: minimapBox(size.width) };
+    return { ...chooseCorner(size, MINIMAP_CLOSED_BOX, obstacles), open: false, box: MINIMAP_CLOSED_BOX };
+  }, [size, obstacles, minimapOpen]);
+  const overviewCovered = minimapOpen && !overview.open;
 
   const order = useMemo(() => [...model.specters.map((s) => s.bindingId), ...model.enemies.map((e) => e.workId)], [model]);
   const [rovingId, setRovingId] = useState<string | null>(null);
@@ -400,24 +412,28 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
     '--sa-hero-size': `${heroSizePx(transform.displayed.width, transform.displayed.height).toFixed(2)}px`,
   } as CSSProperties;
 
+  const hudNode = (
+    <div className="sa-arena-hud" role="toolbar" aria-label={HUD.label}>
+      <Button onClick={fit}>{HUD.fit}</Button>
+      <Button onClick={() => setPan({ x: 0, y: 0 })}>{HUD.reset}</Button>
+      <Button onClick={() => zoomBy(-ZOOM_STEP)} disabled={transform.zoom <= MIN_ZOOM} aria-label={HUD.zoomOut}>
+        −
+      </Button>
+      <output className="sa-arena-zoom" aria-live="polite" aria-label={HUD.zoom}>
+        {`${transform.zoom.toFixed(2)}×`}
+      </output>
+      <Button onClick={() => zoomBy(ZOOM_STEP)} disabled={transform.zoom >= MAX_ZOOM} aria-label={HUD.zoomIn}>
+        +
+      </Button>
+      <Button aria-pressed={motion.paused} onClick={motion.togglePause}>
+        {motion.paused ? HUD.resume : HUD.pause}
+      </Button>
+    </div>
+  );
+
   return (
     <section className={`sa-arena-scene ${motion.animate ? 'sa-is-animated' : 'sa-is-static'}`} aria-label="Arena scene" style={sceneStyle}>
-      <div className="sa-arena-hud" role="toolbar" aria-label={HUD.label}>
-        <Button onClick={fit}>{HUD.fit}</Button>
-        <Button onClick={() => setPan({ x: 0, y: 0 })}>{HUD.reset}</Button>
-        <Button onClick={() => zoomBy(-ZOOM_STEP)} disabled={transform.zoom <= MIN_ZOOM} aria-label={HUD.zoomOut}>
-          −
-        </Button>
-        <output className="sa-arena-zoom" aria-live="polite" aria-label={HUD.zoom}>
-          {`${transform.zoom.toFixed(2)}×`}
-        </output>
-        <Button onClick={() => zoomBy(ZOOM_STEP)} disabled={transform.zoom >= MAX_ZOOM} aria-label={HUD.zoomIn}>
-          +
-        </Button>
-        <Button aria-pressed={motion.paused} onClick={motion.togglePause}>
-          {motion.paused ? HUD.resume : HUD.pause}
-        </Button>
-      </div>
+      {hudHost === null ? hudNode : createPortal(hudNode, hudHost)}
       <div className="sa-arena-frame">
         <div
           ref={viewportRef}
@@ -500,8 +516,10 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
             levelUps={levelUps}
           />
         </div>
+        <div className={`sa-arena-overlay sa-arena-overlay--${overview.corner}`} data-corner={overview.corner} style={{ width: overview.box.width }}>
+          <ArenaMinimap placement={placement} view={view} hasMap={mapUrl !== null} open={overview.open} covered={overviewCovered} onToggle={() => setMinimapOpen((open) => !open)} />
+        </div>
       </div>
-      <ArenaMinimap placement={placement} view={view} hasMap={mapUrl !== null} open={minimapOpen} onToggle={() => setMinimapOpen((open) => !open)} />
     </section>
   );
 }

@@ -1,8 +1,8 @@
 .specter-arena-root .sa-arena {
-  --sa-arena-max-h: calc(100dvh - 330px);
+  --sa-arena-max-h: calc(100dvh - 238px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 6px;
 }
 
 .specter-arena-root .sa-arena-header {
@@ -199,14 +199,14 @@
 
 .specter-arena-root .sa-arena-frame {
   position: relative;
+  container-type: inline-size;
   min-width: 0;
 }
 
 .specter-arena-root .sa-arena-viewport {
   position: relative;
-  aspect-ratio: 1672 / 941;
-  height: auto;
-  max-height: max(320px, var(--sa-arena-max-h));
+  width: 100%;
+  height: min(calc(100cqw * 941 / 1672), max(320px, var(--sa-arena-max-h)));
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -747,7 +747,8 @@
   display: grid;
   gap: 6px;
   justify-items: stretch;
-  width: min(100%, 320px);
+  width: 100%;
+  box-sizing: border-box;
   padding: 6px;
   border: 1px solid rgba(180, 154, 255, 0.35);
   border-radius: 9px;
@@ -3478,7 +3479,7 @@
 .specter-arena-root .sa-arena-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -3971,4 +3972,107 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* FP-37 F2: the map takes the width of its column and the height the window leaves, and the overview sits on one of its corners. */
+.specter-arena-root .sa-arena-overlay {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+}
+
+.specter-arena-root .sa-arena-overlay--bottom-right {
+  right: 8px;
+  bottom: 8px;
+}
+
+.specter-arena-root .sa-arena-overlay--bottom-left {
+  bottom: 8px;
+  left: 8px;
+}
+
+.specter-arena-root .sa-arena-overlay--top-right {
+  top: 8px;
+  right: 8px;
+}
+
+.specter-arena-root .sa-arena-overlay--top-left {
+  top: 8px;
+  left: 8px;
+}
+
+.specter-arena-root .sa-arena-overlay .sa-arena-minimap {
+  padding: 4px;
+}
+
+.specter-arena-root .sa-arena-overlay .sa-button {
+  min-height: 28px;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.specter-arena-root .sa-arena-body > div:empty {
+  display: none;
+}
+
+.specter-arena-root .sa-arena-toolbar__hud:empty {
+  display: none;
+}
+
+.specter-arena-root .sa-arena-toolbar__hud {
+  margin-inline-start: auto;
+}
+
+.specter-arena-root .sa-arena-hud {
+  gap: 6px;
+}
+
+.specter-arena-root .sa-arena-toolbar__hud {
+  max-width: 100%;
+}
+
+.specter-arena-root .sa-arena-hud .sa-button,
+.specter-arena-root .sa-arena-toolbar .sa-button,
+.specter-arena-root .sa-arena-modes .sa-button {
+  min-height: 34px;
+  padding: 0 11px;
+}
+
+.specter-arena-root .sa-arena-modes {
+  margin-bottom: 0;
+}
+
+.specter-arena-root .sa-ops > summary {
+  padding: 5px 12px;
+}
+
+.specter-arena-root .sa-page:has(.sa-arena) {
+  gap: 6px;
+}
+
+.specter-arena-root .sa-page:has(.sa-arena) .sa-tab {
+  min-height: 30px;
+}
+
+.specter-arena-root .sa-page:has(.sa-arena) .sa-header {
+  gap: 6px;
+}
+
+.specter-arena-root .sa-page:has(.sa-arena) .sa-header .sa-button {
+  min-height: 34px;
+}
+
+.specter-arena-root .sa-header__modes:empty {
+  display: none;
+}
+
+.specter-arena-root .sa-header__modes {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.specter-arena-root .sa-header__modes .sa-arena-modes {
+  margin: 0;
 }

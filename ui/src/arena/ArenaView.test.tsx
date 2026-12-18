@@ -524,3 +524,30 @@ describe('FP-21 fold-ins', () => {
     expect(document.querySelector('.sa-hero__fx')).toBeNull();
   });
 });
+
+describe('the page-supplied host slots', () => {
+  it('draws the mode bar in the modes host when the page gives one, and in place without one', async () => {
+    setArenaScenario('arena');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const { container, unmount } = render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} modesHost={host} />);
+    await settle();
+    expect(host.querySelector('.sa-arena-modes')).not.toBeNull();
+    expect(container.querySelector('.sa-arena-modes')).toBeNull();
+    unmount();
+    host.remove();
+    view();
+    await settle();
+    expect(document.querySelector('.sa-arena-modes')).not.toBeNull();
+  });
+
+  it('draws the zoom and pause controls in the toolbar row, and leaves nothing above the map', async () => {
+    setArenaScenario('arena');
+    view();
+    await settle();
+    const toolbar = document.querySelector('.sa-arena-toolbar');
+    expect(toolbar?.querySelector('.sa-arena-toolbar__hud .sa-arena-hud')).not.toBeNull();
+    expect(document.querySelector('.sa-arena-scene > .sa-arena-hud')).toBeNull();
+    expect(within(toolbar as HTMLElement).getByRole('toolbar', { name: 'Map controls' })).toBeTruthy();
+  });
+});

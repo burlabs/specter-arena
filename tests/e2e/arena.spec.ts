@@ -861,7 +861,7 @@ test('A-16 hero sprites idle-animate, and stop under reduced motion', async ({ b
   await still.close();
 });
 
-test('A-17 the minimap is open on first render and sits below the map frame at 1440, and the map is bigger', async ({ page }) => {
+test('A-17 the minimap is open on first render and overlays a corner of the map frame at 1440, and the map fills its column', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openArena(page, 'arena');
   const minimap = page.locator('.sa-arena-minimap');
@@ -871,12 +871,131 @@ test('A-17 the minimap is open on first render and sits below the map frame at 1
   const box = await minimap.boundingBox();
   const viewport = await page.locator('.sa-arena-viewport').boundingBox();
   if (frame === null || box === null || viewport === null) throw new Error('the frame or the minimap has no box');
-  expect(box.y).toBeGreaterThanOrEqual(frame.y + frame.height - 1);
+  expect(box.y).toBeGreaterThanOrEqual(frame.y - 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height + 1);
   expect(box.x).toBeGreaterThanOrEqual(frame.x - 1);
   expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
-  expect(viewport.width).toBeGreaterThanOrEqual(728);
-  expect(viewport.height).toBeLessThanOrEqual(0.78 * 900 + 1);
-  expect(Math.abs(viewport.width / viewport.height - 1672 / 941)).toBeLessThan(0.05);
+  expect(Math.abs(viewport.width - frame.width)).toBeLessThan(1);
+  expect(viewport.width).toBeGreaterThanOrEqual(1300);
+  expect(viewport.height).toBeGreaterThanOrEqual(600);
+});
+
+/** The `.sa-arena-viewport` box over the `.specter-arena-root` content box: the method issue #257 measures with. */
+const mapAreaRatio = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('.specter-arena-root') as HTMLElement;
+    const style = getComputedStyle(root);
+    const box = root.getBoundingClientRect();
+    const px = (name: string) => Number.parseFloat(style.getPropertyValue(name));
+    const width = box.width - px('padding-left') - px('padding-right') - px('border-left-width') - px('border-right-width');
+    const height = box.height - px('padding-top') - px('padding-bottom') - px('border-top-width') - px('border-bottom-width');
+    const map = (document.querySelector('.sa-arena-viewport') as HTMLElement).getBoundingClientRect();
+    return { ratio: (map.width * map.height) / (width * height), pageHeight: document.documentElement.scrollHeight };
+  });
+
+test('F2-1 the map fills the Arena: at least 74% of the root content box at 1440x900, 62% at 1280x720 and 25% at 390 wide, with the page fitting the window', async ({ page }) => {
+  for (const [width, height, floor] of [
+    [1440, 900, 0.74],
+    [1280, 720, 0.62],
+    [390, 844, 0.25],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await openArena(page, 'arena', { list: false });
+    await expect(page.locator('.sa-arena-layout.sa-is-inspector-collapsed')).toBeVisible();
+    const { ratio, pageHeight } = await mapAreaRatio(page);
+    expect(ratio, `${width}x${height}`).toBeGreaterThanOrEqual(floor);
+    if (width >= 1400) expect(pageHeight, `${width}x${height} page height`).toBeLessThanOrEqual(height);
+  }
+});
+
+/** Every token, with its label, that is inside the map viewport right now. */
+const visibleTokenBoxes = (page: Page) =>
+  page.evaluate(() => {
+    const view = (document.querySelector('.sa-arena-viewport') as HTMLElement).getBoundingClientRect();
+    const boxes: { name: string; x: number; y: number; width: number; height: number }[] = [];
+    for (const node of document.querySelectorAll<HTMLElement>('.sa-arena-viewport [data-scene-node]')) {
+      for (const part of [node, ...node.querySelectorAll<HTMLElement>('.sa-token__label, .sa-token__meta, .sa-token__badge, .sa-token__xp')]) {
+        const box = part.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) continue;
+        if (box.right <= view.left || box.left >= view.right || box.bottom <= view.top || box.top >= view.bottom) continue;
+        boxes.push({ name: node.getAttribute('data-token') ?? '', x: box.left, y: box.top, width: box.width, height: box.height });
+      }
+    }
+    return boxes;
+  });
+
+async function expectOverviewClearOfTokens(page: Page, label: string) {
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  const overlay = page.locator('.sa-arena-overlay');
+  const covered = await overlay.getByRole('button', { name: 'Overview hidden' }).count();
+  const frame = await page.locator('.sa-arena-frame').boundingBox();
+  const mine = await overlay.locator(covered === 1 ? 'button' : '.sa-arena-minimap').boundingBox();
+  if (frame === null || mine === null) throw new Error(`${label}: no frame or overview box`);
+  expect(mine.x, label).toBeGreaterThanOrEqual(frame.x - 1);
+  expect(mine.y, label).toBeGreaterThanOrEqual(frame.y - 1);
+  expect(mine.x + mine.width, label).toBeLessThanOrEqual(frame.x + frame.width + 1);
+  expect(mine.y + mine.height, label).toBeLessThanOrEqual(frame.y + frame.height + 1);
+  if (covered === 1) return;
+  for (const token of await visibleTokenBoxes(page)) {
+    const apart = token.x + token.width <= mine.x || mine.x + mine.width <= token.x || token.y + token.height <= mine.y || mine.y + mine.height <= token.y;
+    expect(apart, `${label}: token ${token.name} is under the overview`).toBe(true);
+  }
+}
+
+test('F2-2 the overview never covers a token, at every zoom step, after a pan, and after a resize; every token at fit is inside the map and clickable', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openArena(page, 'arena', { list: false });
+  const tokens = page.locator('.sa-arena-viewport [data-scene-node]');
+  const count = await tokens.count();
+  expect(count).toBeGreaterThan(0);
+  const view = await page.locator('.sa-arena-viewport').boundingBox();
+  if (view === null) throw new Error('no viewport box');
+  for (let i = 0; i < count; i += 1) {
+    const box = await tokens.nth(i).boundingBox();
+    if (box === null) throw new Error('a token has no box');
+    expect(box.x).toBeGreaterThanOrEqual(view.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(view.x + view.width);
+    expect(box.y).toBeGreaterThanOrEqual(view.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(view.y + view.height);
+    const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x as number, y as number) as HTMLElement | null)?.closest('[data-scene-node]')?.getAttribute('data-token') ?? null, [box.x + box.width / 2, box.y + box.height / 2]);
+    expect(hit, `token ${i} is clickable at its centre`).toBe(await tokens.nth(i).getAttribute('data-token'));
+  }
+  await expectOverviewClearOfTokens(page, 'fit');
+  const zoomIn = page.getByRole('button', { name: 'Zoom in' });
+  for (let step = 1; step <= 6; step += 1) {
+    await zoomIn.click();
+    await expectOverviewClearOfTokens(page, `zoom step ${step}`);
+  }
+  const viewport = page.locator('.sa-arena-viewport');
+  const box = await viewport.boundingBox();
+  if (box === null) throw new Error('no viewport box');
+  for (const [dx, dy] of [[-300, -150], [600, 200], [-200, 300]] as const) {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 6 });
+    await page.mouse.up();
+    await expectOverviewClearOfTokens(page, `pan ${dx},${dy}`);
+  }
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await expectOverviewClearOfTokens(page, 'resize 1100x700');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Fit map' }).click();
+  await expectOverviewClearOfTokens(page, 'resize back and fit');
+});
+
+test('F2-3 the map frame keeps the whole map at fit: the stage is inside the viewport at every size the Arena shows', async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [1280, 720], [1100, 800], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await openArena(page, 'arena', { list: false });
+    const stage = await page.locator('.sa-arena-stage').boundingBox();
+    const view = await page.locator('.sa-arena-viewport').boundingBox();
+    if (stage === null || view === null) throw new Error('no stage or viewport box');
+    expect(stage.x, `${width}`).toBeGreaterThanOrEqual(view.x - 1);
+    expect(stage.y, `${width}`).toBeGreaterThanOrEqual(view.y - 1);
+    expect(stage.x + stage.width, `${width}`).toBeLessThanOrEqual(view.x + view.width + 1);
+    expect(stage.y + stage.height, `${width}`).toBeLessThanOrEqual(view.y + view.height + 1);
+    expect(Math.abs(stage.width / stage.height - 1672 / 941), `${width}`).toBeLessThan(0.02);
+  }
 });
 
 test('A-20 at 1440 the rail starts as a tray and the inspector is closed; the rail expands, a selection opens the inspector, Escape closes it, and the map gives up width for each', async ({ page }) => {
