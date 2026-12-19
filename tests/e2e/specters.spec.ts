@@ -19,7 +19,6 @@ async function open(page: Page, scenario: string, tab: 'Roster' | 'Specters' | '
   await page.goto(`./?scenario=${scenario}`);
   await expect(sectionTab(page, tab === 'Specters' ? 'Roster' : tab)).toBeVisible();
   await sectionTab(page, tab === 'Specters' ? 'Roster' : tab).click();
-  // The Specters tab is gone; its designs live in the Roster.
   if (tab === 'Specters') await page.getByRole('button', { name: 'Browse Specter designs' }).click();
 }
 
@@ -109,7 +108,7 @@ test.describe('the walkthrough', () => {
     await page.waitForTimeout(400);
     await expect(dialog(page)).toHaveCount(0);
     await sectionTab(page, 'Roster').click();
-  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+    await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(page.getByRole('button', { name: 'Assign Specters (4)' })).toBeVisible();
     await page.getByRole('button', { name: 'Assign Specters (4)' }).click();
     await expect(dialog(page).getByText('Step 1 of 4')).toBeVisible();
@@ -407,7 +406,7 @@ test.describe('the showcase', () => {
     await page.waitForTimeout(500);
     expect(requested).toEqual([]);
     await sectionTab(page, 'Roster').click();
-  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+    await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(showcase(page).getByRole('button', { name: 'Ultimate', exact: true })).toBeEnabled({ timeout: 5000 });
     expect(requested.sort()).toEqual(['charge', 'dissipate', 'flight', 'impact', 'launch'].map((phase) => `vell-${phase}.webp`).sort());
   });
@@ -510,7 +509,7 @@ test.describe('the showcase', () => {
     await page.goto('./?scenario=specters-unassigned');
     await dialog(page).getByRole('button', { name: 'Close' }).click();
     await sectionTab(page, 'Roster').click();
-  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+    await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(showcase(page).getByRole('radio', { name: 'Vell held by 1' })).toBeChecked();
     await showcase(page).getByRole('button', { name: 'Assign Specters (4)' }).click();
     await dialog(page).getByRole('button', { name: 'Randomize all unassigned' }).click();

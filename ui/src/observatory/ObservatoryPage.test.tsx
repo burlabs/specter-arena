@@ -33,7 +33,6 @@ const rowNames = () => {
   const list = screen.queryByRole('list', { name: 'Bots' });
   return list === null ? [] : within(list).getAllByRole('listitem').map((row) => row.querySelector('strong')?.textContent);
 };
-/** The former Specters tab: the designs view inside the Roster. */
 function showDesigns() {
   fireEvent.click(within(screen.getByRole('tablist', { name: 'Sections' })).getByRole('tab', { name: 'Roster' }));
   fireEvent.click(screen.getByRole('button', { name: 'Browse Specter designs' }));
@@ -651,7 +650,7 @@ describe('assigning Specters', () => {
     }
   });
 
-  it('reopens from the Specters tab, and a finished walkthrough empties the button and gives the Roster its heroes', async () => {
+  it('reopens from the designs view, and a finished walkthrough empties the button and gives the Roster its heroes', async () => {
     await openUnassigned();
     fireEvent.click(within(dialog() as HTMLElement).getByRole('button', { name: 'Randomize all unassigned' }));
     await waitFor(() => expect(within(dialog() as HTMLElement).getByRole('heading', { level: 2 }).textContent).toBe('Specters assigned'));

@@ -98,7 +98,6 @@ export function ObservatoryPage() {
   const browseRef = useRef<HTMLButtonElement>(null);
   const designsHeadingRef = useRef<HTMLHeadingElement>(null);
   const [designsFocus, setDesignsFocus] = useState<'designs' | 'browse' | null>(null);
-  /** Where the former Specters tab's navigation lands: the designs view inside the Roster. */
   const showDesigns = () => {
     setSection('roster');
     setRosterView('designs');
@@ -114,7 +113,7 @@ export function ObservatoryPage() {
     if (target === null) return;
     target.focus();
     setDesignsFocus(null);
-  });
+  }, [designsFocus, specters.status, heroes.items]);
   const [modesHost, setModesHost] = useState<HTMLElement | null>(null);
   const sectionsId = useId();
   const sectionPanelId = `${sectionsId}-panel`;
