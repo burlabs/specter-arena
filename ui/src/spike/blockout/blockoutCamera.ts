@@ -54,7 +54,7 @@ export function viewHalfExtents(state: CameraState, viewport: Viewport): { halfW
 
 export const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 
-/** Keeps the target on the ground rectangle, shrunk to nothing at zoom 1 so the fitted view cannot drift. */
+/** Keeps the target on the ground rectangle, shrunk to nothing at zoom 1 so the fitted view cannot drift. `+ 0` turns a clamped -0 into 0 so equal states compare equal. */
 export function clampCamera(state: CameraState): CameraState {
   const zoom = clampZoom(state.zoom);
   const room = 1 - 1 / zoom;
