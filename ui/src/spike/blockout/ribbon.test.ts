@@ -5,7 +5,7 @@ describe('ribbonData', () => {
   it('builds a strip of the given width centred on the path, lifted above the height function', () => {
     const { positions, indices } = ribbonData([{ x: 0, z: 0 }, { x: 10, z: 0 }], 4, 10, () => 1, 0.5);
     expect(positions).toEqual([0, 1.5, -2, 0, 1.5, 2, 10, 1.5, -2, 10, 1.5, 2]);
-    expect(indices).toEqual([0, 2, 1, 1, 2, 3]);
+    expect(indices).toEqual([0, 1, 2, 1, 3, 2]);
   });
 
   it('cuts long segments into steps that follow the height', () => {

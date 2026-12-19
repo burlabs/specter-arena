@@ -28,7 +28,7 @@ export function ribbonData(points: readonly WorldPoint[], width: number, step: n
       }
       if (piece > 0) {
         const base = positions.length / 3 - 4;
-        indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+        indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
       }
     }
   }

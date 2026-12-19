@@ -125,30 +125,32 @@ export function BlockoutPanel({ createRenderer }: Props) {
         TEST FIXTURE: T07 blockout. Developer panel, not a feature. Markers are fixtures, not Bots. Geometry is procedural.
       </p>
       <div className="specter-arena-blockout-body">
-        <div className="specter-arena-blockout-stage" ref={stageRef} data-testid="blockout-stage">
-          <canvas
-            ref={canvasRef}
-            className="specter-arena-blockout-canvas"
-            data-testid="blockout-canvas"
-            role="img"
-            aria-label="Blockout scene: the middle lane, a river with a bridge, a jungle branch and four fixture markers. Use the camera buttons for the keyboard."
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={endDrag}
-            onPointerCancel={endDrag}
-          />
-          <div className="specter-arena-blockout-hud">
-            <div className="specter-arena-blockout-toolbar" role="toolbar" aria-label="Blockout camera">
-              <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, PAN_STEP_PX, 0))}>Pan left</button>
-              <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, -PAN_STEP_PX, 0))}>Pan right</button>
-              <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, 0, PAN_STEP_PX))}>Pan up</button>
-              <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, 0, -PAN_STEP_PX))}>Pan down</button>
-              <button type="button" onClick={() => edit((state) => zoomBy(state, ZOOM_STEP))}>Zoom in</button>
-              <button type="button" onClick={() => edit((state) => zoomBy(state, 1 / ZOOM_STEP))}>Zoom out</button>
-              <button type="button" onClick={() => setCamera(FIT_CAMERA)}>Fit</button>
-              <button type="button" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen((open) => !open)}>Inspector</button>
+        <div className="specter-arena-blockout-main">
+          <div className="specter-arena-blockout-toolbar" role="toolbar" aria-label="Blockout camera">
+            <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, PAN_STEP_PX, 0))}>Pan left</button>
+            <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, -PAN_STEP_PX, 0))}>Pan right</button>
+            <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, 0, PAN_STEP_PX))}>Pan up</button>
+            <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, 0, -PAN_STEP_PX))}>Pan down</button>
+            <button type="button" onClick={() => edit((state) => zoomBy(state, ZOOM_STEP))}>Zoom in</button>
+            <button type="button" onClick={() => edit((state) => zoomBy(state, 1 / ZOOM_STEP))}>Zoom out</button>
+            <button type="button" onClick={() => setCamera(FIT_CAMERA)}>Fit</button>
+            <button type="button" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen((open) => !open)}>Inspector</button>
+          </div>
+          <div className="specter-arena-blockout-stage" ref={stageRef} data-testid="blockout-stage">
+            <canvas
+              ref={canvasRef}
+              className="specter-arena-blockout-canvas"
+              data-testid="blockout-canvas"
+              role="img"
+              aria-label="Blockout scene: the middle lane, a river with a bridge, a jungle branch and four fixture markers. Use the camera buttons for the keyboard."
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+            />
+            <div className="specter-arena-blockout-hud">
+              {viewport.width > 0 ? <BlockoutMinimap camera={camera} viewport={viewport} onRecenter={recenter} /> : null}
             </div>
-            {viewport.width > 0 ? <BlockoutMinimap camera={camera} viewport={viewport} onRecenter={recenter} /> : null}
           </div>
         </div>
         {inspectorOpen ? (

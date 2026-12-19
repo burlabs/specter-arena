@@ -60,7 +60,7 @@ describe('buildBlockoutScene', () => {
       (mesh.material as { addEventListener: (type: string, listener: () => void) => void }).addEventListener('dispose', () => disposed.push('material'));
     });
     disposeTree(fresh.scene);
-    const count = [...fresh.markers.keys()].length + 4 + 3 + 4;
+    const count = [...fresh.markers.keys()].length + 5 + 3 + 4;
     expect(disposed.filter((kind) => kind === 'geometry')).toHaveLength(count);
     expect(disposed.filter((kind) => kind === 'material')).toHaveLength(count);
   });

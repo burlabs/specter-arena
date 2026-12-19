@@ -4,6 +4,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   Color,
+  DoubleSide,
   ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
@@ -24,6 +25,7 @@ import type { MarkerKind } from './worldConfig.ts';
 export const PALETTE = {
   background: 0x14101f,
   ground: 0x2a2140,
+  river: 0x0f0b1c,
   lane: 0x5d4a8a,
   branch: 0x4a3b73,
   bridge: 0x7a64b0,
@@ -59,7 +61,7 @@ function ribbonGeometry(points: readonly { x: number; z: number }[], width: numb
   return geometry;
 }
 
-const material = (color: number) => new MeshStandardMaterial({ color, flatShading: true, roughness: 1, metalness: 0 });
+const material = (color: number) => new MeshStandardMaterial({ color, flatShading: true, roughness: 1, metalness: 0, side: DoubleSide });
 
 function outlined(mesh: Mesh): LineSegments {
   const lines = new LineSegments(new EdgesGeometry(mesh.geometry), new LineBasicMaterial({ color: PALETTE.edge }));
@@ -94,6 +96,7 @@ export function buildBlockoutScene(): BlockoutScene {
   const world = new Group();
   world.name = 'blockout';
   world.add(new Mesh(groundGeometry(), material(PALETTE.ground)));
+  world.add(new Mesh(ribbonGeometry(PILOT.river, PILOT.riverHalfWidth * 2), material(PALETTE.river)));
   world.add(new Mesh(ribbonGeometry(PILOT.lane, PILOT.laneWidth), material(PALETTE.lane)));
   world.add(new Mesh(ribbonGeometry(PILOT.branch, PILOT.branchWidth), material(PALETTE.branch)));
   const clearing = new Mesh(new CylinderGeometry(PILOT.clearingRadius, PILOT.clearingRadius, 0.12, 24), material(PALETTE.branch));
