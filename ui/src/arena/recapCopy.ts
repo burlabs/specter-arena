@@ -36,6 +36,7 @@ export const RECAP = {
   unsupported: 'Recaps need a newer app backend. Update the app to use Today, Yesterday and This week.',
   loading: 'Loading the recap…',
   heroesNote: 'Heroes shown as they are today.',
+  attackOnlyNote: 'Recorded combat uses Attack only. A recap keeps no historical level, so it never borrows a Bot’s level from today.',
   tasksNote: 'Every task the app observed, short bot turns included.',
   weekToday: 'This week started today (Monday)',
   noTasksToday: 'No tasks yet today',

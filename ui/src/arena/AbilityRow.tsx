@@ -1,17 +1,47 @@
 import { ABILITY_SLOTS } from '../specters/abilitySlots';
-import { ARENA, INSPECTOR } from './copy';
+import { resolveAbilities } from './abilityEligibility';
+import type { AbilityStatus, EligibilityMode } from './abilityEligibility';
+import { INSPECTOR } from './copy';
+import type { XpReading } from './sceneModel';
 
-/** The four ability slots with the level each is named for. It makes no claim about what a Specter can cast today. */
-export function AbilityRow() {
+interface Props {
+  level: number;
+  xpReading: XpReading;
+  bindingId: string;
+  mode: Exclude<EligibilityMode, 'practice'>;
+}
+
+function noteOf(status: AbilityStatus, mode: Props['mode']): string {
+  if (status.state === 'available') return INSPECTOR.unlocked;
+  if (status.state === 'locked') return INSPECTOR.unlocksAt(status.unlockLevel);
+  if (status.state === 'not-implemented') return INSPECTOR.exaltedNotAvailable;
+  return mode === 'recap' ? INSPECTOR.recapAttackOnly : INSPECTOR.levelNotKnown;
+}
+
+/**
+ * The four ability slots for one Bot, from the one resolver. A slot the Bot cannot play shows as a disabled button that says
+ * why; an unknown level is never shown as Level 1.
+ */
+export function AbilityRow({ level, xpReading, bindingId, mode }: Props) {
+  const { statuses } = resolveAbilities({ bindingId, level, xpReading, mode });
   return (
     <ul className="sa-arena-abilities" aria-label={INSPECTOR.abilities}>
-      {ABILITY_SLOTS.map((slot) => (
-        <li key={slot.id} className="sa-arena-ability" data-ability={slot.id}>
-          <span className="sa-arena-ability__name">{slot.label}</span>
-          <span className="sa-arena-ability__level">{ARENA.level(slot.unlockLevel)}</span>
-          {slot.id === 'exalted' && <span className="sa-arena-ability__note">{INSPECTOR.exaltedNotAvailable}</span>}
-        </li>
-      ))}
+      {ABILITY_SLOTS.map((slot) => {
+        const status = statuses.find((entry) => entry.id === slot.id);
+        if (status === undefined) return null;
+        return (
+          <li key={slot.id} className="sa-arena-ability" data-ability={slot.id} data-state={status.state}>
+            {status.state === 'available' ? (
+              <span className="sa-arena-ability__name">{slot.label}</span>
+            ) : (
+              <button type="button" className="sa-arena-ability__name sa-arena-ability__locked" disabled>
+                {slot.label}
+              </button>
+            )}
+            <span className="sa-arena-ability__level">{noteOf(status, mode)}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

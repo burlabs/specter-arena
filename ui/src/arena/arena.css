@@ -3633,6 +3633,17 @@
   font-size: 12px;
 }
 
+.specter-arena-root .sa-arena-ability__locked {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: not-allowed;
+}
+
 .specter-arena-root .sa-arena-disclosure {
   border-top: 1px solid var(--line);
   padding-top: 8px;

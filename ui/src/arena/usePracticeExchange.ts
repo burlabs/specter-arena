@@ -3,12 +3,15 @@ import { EMPTY_SNAPSHOT, build, initialPlanner, snapshotOf } from './exchangePla
 import type { Exchange, ExchangeSnapshot } from './exchangePlanner';
 import type { MinionType } from './AnimatedMinion';
 import { combatTimingOf } from './heroCombat';
-import { resolveAbilities } from './abilityEligibility';
+import { canPlay, resolveAbilities } from './abilityEligibility';
 import { ultimateStatusOf } from './ultimateAssets';
 
 /** The ids the practice exchange uses for its hero and its target. They are local to the page and never sent anywhere. */
 export const PRACTICE_HERO = 'practice-hero';
 export const PRACTICE_TARGET = 'practice-target';
+
+/** The showcase is unbound: every implemented ability is open, and no Bot's level or unlock is read or changed. */
+export const PRACTICE_ABILITIES = resolveAbilities({ bindingId: PRACTICE_HERO, level: 1, xpReading: 'loading', mode: 'practice' });
 
 export interface PracticeExchange {
   snapshot: ExchangeSnapshot;
@@ -54,11 +57,11 @@ export function usePracticeExchange(heroId: string | undefined, minionType: Mini
 
   const play = useCallback(
     (kind: 'attack' | 'cast' | 'ultimate') => {
-      if (!enabled || heroId === undefined || exchange !== null || combatTimingOf(heroId) === null) return;
+      if (!enabled || heroId === undefined || exchange !== null || combatTimingOf(heroId) === null || !canPlay(PRACTICE_ABILITIES, kind)) return;
       if (kind === 'ultimate' && ultimateStatusOf(heroId) !== 'ready') return;
       const id = nextId.current;
       nextId.current += 1;
-      setExchange(build(id, kind, { key: `${PRACTICE_HERO}:${PRACTICE_TARGET}`, bindingId: PRACTICE_HERO, heroId, workId: PRACTICE_TARGET, minionType, abilities: resolveAbilities({ bindingId: PRACTICE_HERO, level: 1, xpReading: 'loading', mode: 'practice' }) }, PRACTICE_TARGET, minionType, Date.now(), kind === 'cast'));
+      setExchange(build(id, kind, { key: `${PRACTICE_HERO}:${PRACTICE_TARGET}`, bindingId: PRACTICE_HERO, heroId, workId: PRACTICE_TARGET, minionType, abilities: PRACTICE_ABILITIES }, PRACTICE_TARGET, minionType, Date.now(), kind === 'cast'));
     },
     [enabled, heroId, exchange, minionType],
   );

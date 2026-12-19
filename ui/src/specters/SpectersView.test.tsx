@@ -239,6 +239,14 @@ describe('the Ultimate button', () => {
   const minion = () => stage().querySelector('.sa-minion') as HTMLElement;
   const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
+  it('labels the practice stage Preview only, says it touches no Bot’s level or unlocks, and names Exalted as coming later', async () => {
+    await open('specters');
+    expect(screen.getByText('Preview only')).toBeTruthy();
+    expect(screen.getByText('Shows every implemented ability. It does not read or change any bot’s level or unlocks.')).toBeTruthy();
+    expect(screen.getByText('Exalted Ultimate: coming later.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Exalted/ })).toBeNull();
+  });
+
   it('names the Ultimate under the epithet and offers a third button beside Attack and Cast', async () => {
     await open('specters');
     expect(screen.getByText('Ultimate: Veil Lance')).toBeTruthy();

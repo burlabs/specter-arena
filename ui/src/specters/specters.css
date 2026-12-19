@@ -585,3 +585,14 @@
 .specter-arena-root .sa-progression--compact small {
   grid-column: 1 / -1;
 }
+
+.specter-arena-root .sa-showcase__preview-only {
+  margin: 0;
+}
+
+.specter-arena-root .sa-showcase__preview-only strong {
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 12px;
+}
