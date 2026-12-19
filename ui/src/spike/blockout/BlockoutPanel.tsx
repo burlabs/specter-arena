@@ -1,0 +1,200 @@
+// SPECTER-SPIKE-ONLY: T07 blockout panel (FP-39). React HUD and inspector sit outside the canvas; the canvas only draws the scene.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import css from './blockout.css?inline';
+import { clampCamera, FIT_CAMERA, panByPixels, worldToScreen, zoomAtPoint, zoomBy } from './blockoutCamera.ts';
+import type { CameraState, Viewport } from './blockoutCamera.ts';
+import { BlockoutMinimap } from './BlockoutMinimap.tsx';
+import { startBlockout } from './blockoutRenderer.ts';
+import type { BlockoutHandle, BlockoutOptions, FrameStats } from './blockoutRenderer.ts';
+import { MARKERS, worldToNormalized } from './worldConfig.ts';
+import type { WorldPoint } from './worldConfig.ts';
+
+const PAN_STEP_PX = 60;
+const ZOOM_STEP = 1.25;
+const MEASURE_FRAMES = 120;
+const WHEEL_ZOOM_PER_NOTCH = 1.1;
+
+function useBlockoutStyle(): void {
+  useLayoutEffect(() => {
+    const element = document.createElement('style');
+    element.setAttribute('data-specter-arena-blockout', '');
+    element.textContent = css;
+    document.head.appendChild(element);
+    return () => element.remove();
+  }, []);
+}
+
+const format = (value: number | null) => (value === null ? 'n/a' : value.toFixed(2));
+const px = (value: number) => Math.round(value);
+
+type Props = { createRenderer?: BlockoutOptions['createRenderer'] };
+
+export function BlockoutPanel({ createRenderer }: Props) {
+  useBlockoutStyle();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const handleRef = useRef<BlockoutHandle | null>(null);
+  const viewportRef = useRef<Viewport>({ width: 0, height: 0 });
+  const cameraRef = useRef<CameraState>(FIT_CAMERA);
+  const [camera, setCameraState] = useState<CameraState>(FIT_CAMERA);
+  const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0 });
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [info, setInfo] = useState<{ webgl2: boolean | null; renderer: string | null }>({ webgl2: null, renderer: null });
+  const [stats, setStats] = useState<FrameStats | null>(null);
+
+  const setCamera = (next: CameraState) => {
+    cameraRef.current = next;
+    setCameraState(next);
+  };
+  const edit = (change: (state: CameraState, size: Viewport) => CameraState) => setCamera(change(cameraRef.current, viewportRef.current));
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (canvas === null) return undefined;
+    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo });
+    if ('failure' in started) {
+      setFailure(started.failure);
+      return undefined;
+    }
+    handleRef.current = started.handle;
+    return () => {
+      handleRef.current = null;
+      started.handle.dispose();
+    };
+  }, [createRenderer]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (stage === null) return undefined;
+    const measure = (width: number, height: number) => {
+      const next = { width: Math.max(1, Math.floor(width)), height: Math.max(1, Math.floor(height)) };
+      viewportRef.current = next;
+      setViewport(next);
+    };
+    measure(stage.clientWidth, stage.clientHeight);
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (box !== undefined) measure(box.width, box.height);
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (viewport.width > 0) handleRef.current?.update(camera, viewport);
+  }, [camera, viewport, failure]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (stage === null) return undefined;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const box = stage.getBoundingClientRect();
+      const factor = WHEEL_ZOOM_PER_NOTCH ** (-Math.sign(event.deltaY));
+      edit((state, size) => zoomAtPoint(state, size, { x: event.clientX - box.left, y: event.clientY - box.top }, factor));
+    };
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    return () => stage.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    drag.current = { x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const last = drag.current;
+    if (last === null) return;
+    drag.current = { x: event.clientX, y: event.clientY };
+    edit((state, size) => panByPixels(state, size, event.clientX - last.x, event.clientY - last.y));
+  };
+  const endDrag = () => {
+    drag.current = null;
+  };
+
+  const recenter = (point: WorldPoint) => edit((state) => clampCamera({ ...state, centerX: point.x, centerZ: point.z }));
+  const measureFrames = () => {
+    void handleRef.current?.measure(MEASURE_FRAMES).then(setStats);
+  };
+
+  return (
+    <section className="specter-arena-blockout-root" data-specter-spike="SPECTER-SPIKE-ONLY" aria-label="Three.js blockout (developer only)">
+      <p className="specter-arena-blockout-banner">
+        TEST FIXTURE: T07 blockout. Developer panel, not a feature. Markers are fixtures, not Bots. Geometry is procedural.
+      </p>
+      <div className="specter-arena-blockout-body">
+        <div className="specter-arena-blockout-main">
+          <div className="specter-arena-blockout-toolbar" role="toolbar" aria-label="Blockout camera">
+            <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, PAN_STEP_PX, 0))}>Pan left</button>
+            <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, -PAN_STEP_PX, 0))}>Pan right</button>
+            <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, 0, PAN_STEP_PX))}>Pan up</button>
+            <button type="button" onClick={() => edit((state, size) => panByPixels(state, size, 0, -PAN_STEP_PX))}>Pan down</button>
+            <button type="button" onClick={() => edit((state) => zoomBy(state, ZOOM_STEP))}>Zoom in</button>
+            <button type="button" onClick={() => edit((state) => zoomBy(state, 1 / ZOOM_STEP))}>Zoom out</button>
+            <button type="button" onClick={() => setCamera(FIT_CAMERA)}>Fit</button>
+            <button type="button" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen((open) => !open)}>Inspector</button>
+          </div>
+          <div className="specter-arena-blockout-stage" ref={stageRef} data-testid="blockout-stage">
+            <canvas
+              ref={canvasRef}
+              className="specter-arena-blockout-canvas"
+              data-testid="blockout-canvas"
+              role="img"
+              aria-label="Blockout scene: the middle lane, a river with a bridge, a jungle branch and four fixture markers. Use the camera buttons for the keyboard."
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+            />
+            <div className="specter-arena-blockout-hud">
+              {viewport.width > 0 ? <BlockoutMinimap camera={camera} viewport={viewport} onRecenter={recenter} /> : null}
+            </div>
+          </div>
+        </div>
+        {inspectorOpen ? (
+          <aside className="specter-arena-blockout-inspector" aria-label="Blockout inspector" data-testid="blockout-inspector">
+            <h3>Fixture markers</h3>
+            <ul>
+              {MARKERS.map((marker) => {
+                const uv = worldToNormalized(marker);
+                return (
+                  <li key={marker.id}>
+                    {marker.label}: u {uv.x.toFixed(3)}, v {uv.y.toFixed(3)}
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
+        ) : null}
+      </div>
+      {failure !== null ? <p role="status" className="specter-arena-blockout-failure">{failure}. The 2D Arena above is unchanged.</p> : null}
+      <dl className="specter-arena-blockout-readout" data-testid="blockout-readout">
+        <dt>camera</dt>
+        <dd data-testid="blockout-camera">{`center ${camera.centerX.toFixed(2)}, ${camera.centerZ.toFixed(2)}; zoom ${camera.zoom.toFixed(3)}`}</dd>
+        <dt>container</dt>
+        <dd data-testid="blockout-viewport">{`${viewport.width} x ${viewport.height}`}</dd>
+        <dt>WebGL2</dt>
+        <dd>{info.webgl2 === null ? 'unknown' : info.webgl2 ? 'yes' : 'no'}</dd>
+        <dt>renderer</dt>
+        <dd>{info.renderer ?? 'none'}</dd>
+        <dt>markers (px)</dt>
+        <dd data-testid="blockout-markers">
+          {viewport.width === 0
+            ? 'n/a'
+            : MARKERS.map((marker) => {
+                const screen = worldToScreen(camera, viewport, { x: marker.x, y: 1.2, z: marker.z });
+                return `${marker.id} ${px(screen.x)},${px(screen.y)}`;
+              }).join('; ')}
+        </dd>
+        <dt>frame time</dt>
+        <dd data-testid="blockout-frame">
+          {stats === null ? 'not measured' : `${stats.frames} frames, interval avg ${format(stats.avgFrameMs)} ms, max ${format(stats.maxFrameMs)} ms, render avg ${format(stats.avgRenderMs)} ms`}
+          {' '}
+          <button type="button" onClick={measureFrames}>Measure frame time</button>
+        </dd>
+      </dl>
+    </section>
+  );
+}

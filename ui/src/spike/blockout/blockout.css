@@ -1,0 +1,41 @@
+/* SPECTER-SPIKE-ONLY: T07 blockout panel styles, scoped under the blockout root. */
+.specter-arena-blockout-root {
+  margin: 16px 0 0;
+  padding: 12px;
+  border: 1px dashed #8d6fe0;
+  border-radius: 6px;
+  color: #e8e8f0;
+  background: #14161f;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.specter-arena-blockout-root .specter-arena-blockout-banner { margin: 0 0 8px; font-weight: 600; color: #cbb8ff; }
+.specter-arena-blockout-root .specter-arena-blockout-body { display: flex; gap: 8px; align-items: stretch; }
+.specter-arena-blockout-root .specter-arena-blockout-main { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; gap: 6px; }
+.specter-arena-blockout-root .specter-arena-blockout-stage { position: relative; width: 100%; height: 420px; background: #14101f; overflow: hidden; }
+.specter-arena-blockout-root .specter-arena-blockout-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; position: relative; z-index: 0; }
+.specter-arena-blockout-root .specter-arena-blockout-hud { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.specter-arena-blockout-root .specter-arena-blockout-toolbar { display: flex; flex-wrap: wrap; gap: 4px; }
+.specter-arena-blockout-root .specter-arena-blockout-minimap { position: absolute; right: 6px; bottom: 6px; width: 160px; pointer-events: auto; cursor: crosshair; border: 1px solid #5d4a8a; background: #14101f; }
+.specter-arena-blockout-root .specter-arena-blockout-inspector { flex: 0 0 220px; padding: 8px; border: 1px solid #5d4a8a; overflow: auto; }
+.specter-arena-blockout-root .specter-arena-blockout-inspector h3 { margin: 0 0 6px; font-size: 13px; }
+.specter-arena-blockout-root .specter-arena-blockout-inspector ul { margin: 0; padding-left: 16px; }
+.specter-arena-blockout-root .specter-arena-blockout-failure { margin: 8px 0 0; color: #ffb4b4; }
+.specter-arena-blockout-root .specter-arena-blockout-readout { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0 0; }
+.specter-arena-blockout-root .specter-arena-blockout-readout dt { color: #9aa0b8; }
+.specter-arena-blockout-root .specter-arena-blockout-readout dd { margin: 0; overflow-wrap: anywhere; }
+.specter-arena-blockout-root .minimap-ground { fill: #2a2140; }
+.specter-arena-blockout-root .minimap-river { fill: none; stroke: #0f0b1c; stroke-linejoin: round; }
+.specter-arena-blockout-root .minimap-lane { fill: none; stroke: #5d4a8a; stroke-linejoin: round; }
+.specter-arena-blockout-root .minimap-branch { fill: #4a3b73; stroke: #4a3b73; stroke-linejoin: round; }
+.specter-arena-blockout-root .minimap-bridge { fill: #7a64b0; }
+.specter-arena-blockout-root .minimap-marker.ally-entry,
+.specter-arena-blockout-root .minimap-marker.encounter-ally { fill: #4ad1c4; }
+.specter-arena-blockout-root .minimap-marker.foe-entry,
+.specter-arena-blockout-root .minimap-marker.encounter-foe { fill: #e86a92; }
+.specter-arena-blockout-root .minimap-viewport { fill: rgba(255, 209, 102, 0.12); stroke: #ffd166; stroke-width: 0.8; }
+@media (max-width: 520px) {
+  .specter-arena-blockout-root .specter-arena-blockout-stage { height: 340px; }
+  .specter-arena-blockout-root .specter-arena-blockout-body { flex-direction: column; }
+  .specter-arena-blockout-root .specter-arena-blockout-inspector { flex-basis: auto; }
+  .specter-arena-blockout-root .specter-arena-blockout-minimap { width: 110px; }
+}

@@ -61,7 +61,7 @@ export function disposeTree(root: Object3D): void {
   });
 }
 
-function describeRenderer(renderer: WebGLRenderer): Pick<SpikeReport, 'webgl2' | 'renderer'> {
+export function describeRenderer(renderer: WebGLRenderer): Pick<SpikeReport, 'webgl2' | 'renderer'> {
   const gl = renderer.getContext();
   const debug = gl.getExtension('WEBGL_debug_renderer_info');
   const name = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
