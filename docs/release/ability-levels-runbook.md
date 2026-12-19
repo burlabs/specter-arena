@@ -11,5 +11,17 @@ Give each step's result as pass or fail plus anything odd.
 5. Two Bots wearing the same Specter at different levels. Expected: each follows its own level.
 6. If you can make the XP read fail (for example by going offline), reload. Expected: Attack only, advanced slots read "Unavailable until the level is read", never "Level 1".
 7. Open Today in the recap and press Play. Expected: Attack only. Open the footer's Operational details. Expected: "Recorded combat uses Attack only." Select a Bot. Expected: Cast, Ultimate and Exalted read "Not used in recorded combat".
-8. Open Specters. Expected: a "Preview only" label, Attack, Cast and Ultimate all play, and "Exalted Ultimate: coming later." Level or unlocks of no Bot change.
+8. Open Roster, then Browse Specter designs (the Specters tab is gone since FP-41). Expected: a "Practice preview" label, Attack, Cast and Ultimate all play, and "Exalted Ultimate: coming later." Level or unlocks of no Bot change.
 9. Raise a Bot across a level during a poll. Expected: no unlock notification on the first load of the page.
+
+## FP-41: hero-first Roster (owner)
+
+Status: PENDING (owner). The browser checks in `tests/e2e/roster-profile.spec.ts` ran on the fixture preview, not on the installed app.
+
+10. The section tabs read Arena, Roster, Data. Expected: no Specters tab.
+11. Roster: select a Bot with a Specter. Expected: its hero large at the top with the Bot and Specter names, its own level and XP, the personality and the ability bar with that Bot's locks; then Current work; then the Attempts, Activity, Progression, Specter and Source details tabs. Press Attack: it plays at the practice target, and the Bot's XP and tasks do not change.
+12. Two Bots wearing the same Specter at different levels. Expected: each profile shows its own level and unlocks.
+13. Crew avatar: press it. Expected: the pack link and address appear only then. Nothing installs and no avatar changes.
+14. Browse Specter designs. Expected: all 11 designs, a "Practice preview" label, no level or XP for a design, and "Bots with this Specter" opens that Bot's profile. Back to bots returns focus to Browse Specter designs.
+15. Arena: open a Specter's inspector and the rail, choose View full profile, then return to the Arena. Expected: the inspector and the rail are still open.
+

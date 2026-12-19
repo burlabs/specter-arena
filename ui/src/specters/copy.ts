@@ -69,7 +69,7 @@ export const ASSIGN = {
   done: 'Done',
   summaryTitle: 'Specters assigned',
   summary: (assigned: number, skipped: number, failed: number): string => `${assigned} assigned, ${skipped} skipped${failed > 0 ? `, ${failed} could not be assigned` : ''}`,
-  skippedHint: 'Skipped bots can be assigned later from the Specters tab or the Roster.',
+  skippedHint: 'Skipped bots can be assigned later from the Roster.',
   heroesLoading: 'Loading heroes…',
   heroesFailed: 'The heroes could not be loaded. You can still randomize.',
   botGone: 'This bot is no longer on the roster.',
@@ -77,9 +77,11 @@ export const ASSIGN = {
 } as const;
 
 export const SHOWCASE = {
-  label: 'Specter showcase',
-  heading: 'Specters',
-  intro: 'The 11 heroes. Their names and personalities are fixed.',
+  label: 'Specter designs',
+  heading: 'Specter designs',
+  intro: 'The 11 approved designs. A design is not a bot: pick one for a practice preview and to see the bots wearing it.',
+  back: 'Back to bots',
+  browse: 'Browse Specter designs',
   assignButton: (count: number): string => `Assign Specters (${count})`,
   stageLabel: (name: string): string => `${name} and a practice target, large preview`,
   practiceTarget: 'Practice target, for show',
@@ -90,7 +92,7 @@ export const SHOWCASE = {
   ultimateLoading: 'The Ultimate art is loading.',
   ultimateUnavailable: 'The Ultimate art could not be loaded, so Ultimate is off for now. It tries again in a minute.',
   motionOff: 'Attack, Cast and Ultimate are off because reduced motion is requested.',
-  previewOnly: 'Preview only',
+  previewOnly: 'Practice preview',
   previewOnlyNote: 'Shows every implemented ability. It does not read or change any bot’s level or unlocks.',
   exaltedPending: 'Exalted Ultimate: coming later.',
   previewNote: 'These are previews. They do not show any bot’s work. The practice target is not a task and earns no XP.',

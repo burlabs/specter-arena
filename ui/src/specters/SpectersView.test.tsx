@@ -89,7 +89,7 @@ describe('SpectersView states', () => {
     render(<Harness />);
     expect(screen.getByRole('status').textContent).toBe('Loading Specters…');
     await flush();
-    expect(screen.getByRole('region', { name: 'Specter showcase' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Specter designs' })).toBeTruthy();
   });
 
   it('explains an old backend instead of showing an error', async () => {
@@ -239,9 +239,9 @@ describe('the Ultimate button', () => {
   const minion = () => stage().querySelector('.sa-minion') as HTMLElement;
   const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
-  it('labels the practice stage Preview only, says it touches no Bot’s level or unlocks, and names Exalted as coming later', async () => {
+  it('labels the practice stage Practice preview, says it touches no Bot’s level or unlocks, and names Exalted as coming later', async () => {
     await open('specters');
-    expect(screen.getByText('Preview only')).toBeTruthy();
+    expect(screen.getByText('Practice preview')).toBeTruthy();
     expect(screen.getByText('Shows every implemented ability. It does not read or change any bot’s level or unlocks.')).toBeTruthy();
     expect(screen.getByText('Exalted Ultimate: coming later.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Exalted/ })).toBeNull();

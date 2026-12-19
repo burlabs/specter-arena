@@ -16,6 +16,7 @@ import type { RosterData } from './useRoster';
 import { useWatched } from './watched';
 import { AssignDialog } from '../specters/AssignDialog';
 import { SpectersView } from '../specters/SpectersView';
+import { SHOWCASE } from '../specters/copy';
 import { useAssignFlow } from '../specters/useAssignFlow';
 import { useHeroes } from '../specters/useHeroes';
 import { useSpecterStyle } from '../specters/useSpecterStyle';
@@ -36,12 +37,14 @@ const VIEWS: ReadonlyArray<{ name: ViewName; label: string }> = [
   { name: 'all', label: 'All bots' },
 ];
 
-type SectionName = 'arena' | 'roster' | 'specters' | 'data';
+type SectionName = 'arena' | 'roster' | 'data';
+
+/** The Roster shows the bots, or the approved Specter designs (which are not bots). */
+type RosterView = 'bots' | 'designs';
 
 const SECTIONS: ReadonlyArray<{ name: SectionName; label: string }> = [
   { name: 'arena', label: 'Arena' },
   { name: 'roster', label: 'Roster' },
-  { name: 'specters', label: 'Specters' },
   { name: 'data', label: 'Data' },
 ];
 
@@ -91,6 +94,26 @@ export function ObservatoryPage() {
   const panelId = `${tabsId}-panel`;
   const tabId = (name: ViewName) => `${tabsId}-tab-${name}`;
   const [section, setSection] = useState<SectionName>('arena');
+  const [rosterView, setRosterView] = useState<RosterView>('bots');
+  const browseRef = useRef<HTMLButtonElement>(null);
+  const designsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [designsFocus, setDesignsFocus] = useState<'designs' | 'browse' | null>(null);
+  const showDesigns = () => {
+    setSection('roster');
+    setRosterView('designs');
+    setDesignsFocus('designs');
+  };
+  const showBots = () => {
+    setRosterView('bots');
+    setDesignsFocus('browse');
+  };
+  useEffect(() => {
+    if (designsFocus === null) return;
+    const target = designsFocus === 'designs' ? designsHeadingRef.current : browseRef.current;
+    if (target === null) return;
+    target.focus();
+    setDesignsFocus(null);
+  }, [designsFocus, specters.status, heroes.items]);
   const [modesHost, setModesHost] = useState<HTMLElement | null>(null);
   const sectionsId = useId();
   const sectionPanelId = `${sectionsId}-panel`;
@@ -115,6 +138,7 @@ export function ObservatoryPage() {
     if (view === 'watched' && !watched.has(bindingId)) setLatchedView('all');
     select(bindingId);
     setSection('roster');
+    setRosterView('bots');
     setFocusId(bindingId);
   };
   useEffect(() => {
@@ -128,13 +152,13 @@ export function ObservatoryPage() {
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
-      if (section !== 'roster' || searchRef.current === null) return;
+      if (section !== 'roster' || rosterView !== 'bots' || searchRef.current === null) return;
       event.preventDefault();
       searchRef.current.focus();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [section]);
+  }, [section, rosterView]);
 
   const items = data?.items ?? [];
   const inView = useMemo(() => (view === 'watched' ? items.filter((item) => watched.has(item.bindingId)) : items), [view, items, watched]);
@@ -227,7 +251,22 @@ export function ObservatoryPage() {
 
         <Tabs label="Sections" tabs={SECTIONS} value={section} panelId={sectionPanelId} tabId={sectionTabId} onChange={setSection} />
         <div role="tabpanel" id={sectionPanelId} aria-labelledby={sectionTabId(section)}>
-          <div hidden={section !== 'roster'}>
+          {section === 'roster' && rosterView === 'designs' && (
+            <>
+              <div className="sa-roster-views">
+                <Button variant="ghost" onClick={showBots}>
+                  {SHOWCASE.back}
+                </Button>
+              </div>
+              <SpectersView bots={items} specters={specters} heroes={heroes} pendingCount={assignFlow.pending.length} onAssign={() => assignFlow.open()} onShowInRoster={showInRoster} headingRef={designsHeadingRef} />
+            </>
+          )}
+          <div hidden={section !== 'roster' || rosterView !== 'bots'}>
+            <div className="sa-roster-views">
+              <Button ref={browseRef} onClick={showDesigns}>
+                {SHOWCASE.browse}
+              </Button>
+            </div>
             <RosterKpis items={items} />
             <div className="sa-layout">
               <Panel label="Roster">
@@ -282,7 +321,6 @@ export function ObservatoryPage() {
               </Panel>
             </div>
           </div>
-          {section === 'specters' && <SpectersView bots={items} specters={specters} heroes={heroes} pendingCount={assignFlow.pending.length} onAssign={() => assignFlow.open()} onShowInRoster={showInRoster} />}
           {section === 'data' && <DataView />}
           {section === 'arena' && (
             <ArenaView

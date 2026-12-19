@@ -6,7 +6,7 @@ import { gotoRoster } from './support';
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-const SECTIONS = ['Arena', 'Roster', 'Specters', 'Data'] as const;
+const SECTIONS = ['Arena', 'Roster', 'Data'] as const;
 
 const sectionTab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name });
 const rosterList = (page: Page) => page.getByRole('list', { name: 'Bots' });
@@ -44,9 +44,10 @@ test('AX-2 selected states have no violation: bot, Specter, and every Arena toke
   await expect(page.getByRole('button', { name: 'Change avatar' })).toBeVisible();
   expect(await violations(page), 'Specter tab of the bot detail').toEqual([]);
 
-  await sectionTab(page, 'Specters').click();
-  await expect(page.getByRole('region', { name: 'Specter showcase' })).toBeVisible();
-  expect(await violations(page), 'Specter showcase').toEqual([]);
+  await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+  await expect(page.getByRole('region', { name: 'Specter designs' })).toBeVisible();
+  expect(await violations(page), 'Specter designs').toEqual([]);
 
   await sectionTab(page, 'Arena').click();
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
@@ -104,22 +105,26 @@ test('AX-4 with forced colors on, a keyboard-focused tab, button, link and searc
   expect((await outline(handoff)).style).not.toBe('none');
 });
 
-test('AX-5 with reduced motion requested, Roster, Specters and Arena run no animation', async ({ page }) => {
+test('AX-5 with reduced motion requested, Roster, Specter designs and Arena run no animation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 'arena');
-  for (const section of ['Roster', 'Specters', 'Arena'] as const) {
+  for (const section of ['Roster', 'Arena'] as const) {
     await sectionTab(page, section).click();
     await expect(page.getByRole('tabpanel', { name: section })).toBeVisible();
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.getAnimations().length), section).toBe(0);
   }
+  await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+  await expect(page.getByRole('region', { name: 'Specter designs' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.getAnimations().length), 'Specter designs').toBe(0);
 });
 
-test('AX-6 one keyboard-only pass reaches all four tabs and moves focus into each panel', async ({ page }) => {
+test('AX-6 one keyboard-only pass reaches all three tabs and moves focus into each panel', async ({ page }) => {
   await open(page, 'arena');
   const ready: Record<(typeof SECTIONS)[number], Locator> = {
     Roster: rosterList(page),
-    Specters: page.getByRole('region', { name: 'Specter showcase' }),
     Arena: page.getByRole('group', { name: 'Arena map' }),
     Data: page.getByRole('button', { name: 'Pause collection' }),
   };
@@ -138,10 +143,11 @@ test('AX-6 one keyboard-only pass reaches all four tabs and moves focus into eac
   await expect(sectionTab(page, 'Arena')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('AX-7 the Specter showcase and its states have no WCAG 2.1 A or AA axe violation', async ({ page }) => {
+test('AX-7 the Specter designs view and its states have no WCAG 2.1 A or AA axe violation', async ({ page }) => {
   await open(page, 'arena');
-  await sectionTab(page, 'Specters').click();
-  await expect(page.getByRole('region', { name: 'Specter showcase' })).toBeVisible();
+  await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+  await expect(page.getByRole('region', { name: 'Specter designs' })).toBeVisible();
   expect(await violations(page), 'default').toEqual([]);
   await page.getByRole('radio', { name: /^Stitch/ }).check();
   await page.getByRole('button', { name: /^Bots with this Specter/ }).click();

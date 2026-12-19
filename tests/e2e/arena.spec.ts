@@ -39,12 +39,13 @@ async function openArena(page: Page, scenario: string, options: { list?: boolean
 test('A-1 the Arena is the first tab and is selected on load; there is no Work tab; the keyboard walks the tabs in order', async ({ page }) => {
   await page.goto('./?scenario=arena');
   await expect(sectionTab(page, 'Roster')).toBeVisible();
-  await expect(page.getByRole('tablist', { name: 'Sections' }).getByRole('tab')).toHaveText(['Arena', 'Roster', 'Specters', 'Data']);
+  await expect(page.getByRole('tablist', { name: 'Sections' }).getByRole('tab')).toHaveText(['Arena', 'Roster', 'Data']);
+  await expect(sectionTab(page, 'Specters')).toHaveCount(0);
   await expect(sectionTab(page, 'Arena')).toHaveAttribute('aria-selected', 'true');
   await expect(sectionTab(page, 'Work')).toHaveCount(0);
   await sectionTab(page, 'Arena').focus();
   for (let i = 0; i < 2; i += 1) await page.keyboard.press('ArrowRight');
-  await expect(sectionTab(page, 'Specters')).toHaveAttribute('aria-selected', 'true');
+  await expect(sectionTab(page, 'Data')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowLeft');
   await expect(sectionTab(page, 'Roster')).toHaveAttribute('aria-selected', 'true');
 });
@@ -1113,10 +1114,12 @@ test('A-18 at 390 px no tab scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openArena(page, 'arena');
   const widths: Record<string, number> = {};
-  for (const name of ['Arena', 'Roster', 'Specters']) {
+  for (const name of ['Arena', 'Roster']) {
     await sectionTab(page, name).click();
     widths[name] = await page.evaluate(() => document.documentElement.scrollWidth);
   }
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+  widths['Specter designs'] = await page.evaluate(() => document.documentElement.scrollWidth);
   test.info().annotations.push({ type: 'scrollWidth', description: JSON.stringify(widths) });
   console.log(`A-18 document scrollWidth at 390 px: ${JSON.stringify(widths)}`);
   expect(widths.Arena).toBe(390);

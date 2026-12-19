@@ -117,4 +117,43 @@ test.describe('FP-41 the hero-first Roster profile', () => {
     await expect(page.getByRole('button', { name: 'Assign a Specter', exact: true })).toBeVisible();
     await expect(abilities(page)).toHaveCount(0);
   });
+
+  test('RP-7 Browse Specter designs lists the 11 designs as designs, not bots, with a Practice preview and the bots wearing each', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./?scenario=specters');
+    await expect(sectionTab(page, 'Specters')).toHaveCount(0);
+    await sectionTab(page, 'Roster').click();
+    await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+    const designs = page.getByRole('region', { name: 'Specter designs' });
+    await expect(designs.getByRole('heading', { level: 2, name: 'Specter designs' })).toBeFocused();
+    await expect(designs.getByRole('radio')).toHaveCount(11);
+    await expect(designs.getByText('Practice preview', { exact: true })).toBeVisible();
+    await expect(designs).not.toContainText(/Level \d/);
+    await designs.getByRole('button', { name: /^Bots with this Specter/ }).click();
+    await shot(designs, 'designs-subview');
+    await designs.getByRole('button', { name: /Show in the Roster$/ }).first().click();
+    await expect(rosterList(page)).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Abilities' })).toBeVisible();
+    await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+    await page.getByRole('button', { name: 'Back to bots' }).click();
+    await expect(page.getByRole('button', { name: 'Browse Specter designs' })).toBeFocused();
+    expect(await writes(page)).toEqual([]);
+  });
+
+  test('RP-8 leaving the Arena for a Roster profile and coming back keeps the open inspector and the rail', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./?scenario=arena');
+    await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+    await page.getByRole('button', { name: 'Show Specter rail' }).click();
+    await page.getByRole('complementary', { name: 'Specters' }).getByRole('button', { name: /^Atlas/ }).first().click();
+    await expect(abilities(page)).toBeVisible();
+    await page.getByRole('button', { name: 'View full profile' }).click();
+    await expect(sectionTab(page, 'Roster')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('region', { name: 'Bot detail' }).getByRole('list', { name: 'Abilities' })).toBeVisible();
+    await sectionTab(page, 'Arena').click();
+    await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Hide Specter rail' })).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Encounter inspector' })).toBeVisible();
+    await expect(abilities(page)).toBeVisible();
+  });
 });

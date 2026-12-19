@@ -158,7 +158,7 @@ describe('skipping and the summary', () => {
     await press('Skip for now');
     expect(heading().textContent).toBe('Specters assigned');
     expect(within(dialog()).getByRole('status').textContent).toBe('2 assigned, 2 skipped');
-    expect(within(dialog()).getByText('Skipped bots can be assigned later from the Specters tab or the Roster.')).toBeTruthy();
+    expect(within(dialog()).getByText('Skipped bots can be assigned later from the Roster.')).toBeTruthy();
     const done = within(dialog()).getByRole('button', { name: 'Done' });
     expect(document.activeElement).toBe(done);
     fireEvent.click(done);
