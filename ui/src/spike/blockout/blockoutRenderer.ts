@@ -1,0 +1,108 @@
+// SPECTER-SPIKE-ONLY: T07 renderer adapter (FP-39). The only blockout file that touches WebGL; tests stub it through `createRenderer`.
+import { OrthographicCamera, WebGLRenderer } from 'three';
+import { describeRenderer, disposeTree } from '../spikeRenderer.ts';
+import { threeCameraParams } from './blockoutCamera.ts';
+import type { CameraState, Viewport } from './blockoutCamera.ts';
+import { buildBlockoutScene } from './blockoutScene.ts';
+
+export type RendererLike = Pick<WebGLRenderer, 'setSize' | 'render' | 'dispose' | 'getContext' | 'capabilities'>;
+export type FrameStats = { frames: number; avgFrameMs: number | null; maxFrameMs: number | null; avgRenderMs: number | null };
+const NO_STATS: FrameStats = { frames: 0, avgFrameMs: null, maxFrameMs: null, avgRenderMs: null };
+export type BlockoutInfo = { webgl2: boolean | null; renderer: string | null };
+
+export type BlockoutOptions = {
+  canvas: HTMLCanvasElement;
+  createRenderer?: (canvas: HTMLCanvasElement) => RendererLike;
+  onInfo: (info: BlockoutInfo) => void;
+  now?: () => number;
+  raf?: (callback: (time: number) => void) => number;
+};
+
+export type BlockoutHandle = {
+  update: (state: CameraState, viewport: Viewport) => void;
+  /** Renders `frames` animation frames, each with a slightly moved camera so no frame is a repeat, and resolves with the timings. */
+  measure: (frames: number) => Promise<FrameStats>;
+  dispose: () => void;
+};
+
+export type StartResult = { handle: BlockoutHandle } | { failure: string };
+
+const defaultRenderer = (canvas: HTMLCanvasElement): RendererLike => new WebGLRenderer({ canvas, antialias: true });
+
+/** Never throws: a missing WebGL context comes back as `failure` and the page around the canvas stays as it was. */
+export function startBlockout(options: BlockoutOptions): StartResult {
+  const now = options.now ?? (() => performance.now());
+  const raf = options.raf ?? ((callback) => requestAnimationFrame(callback));
+  let renderer: RendererLike;
+  try {
+    renderer = (options.createRenderer ?? defaultRenderer)(options.canvas);
+  } catch (error) {
+    return { failure: `WebGL unavailable: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  options.onInfo(describeRenderer(renderer as WebGLRenderer));
+
+  const { scene } = buildBlockoutScene();
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2);
+  let current: { state: CameraState; viewport: Viewport } | null = null;
+  let disposed = false;
+
+  const apply = (state: CameraState, viewport: Viewport) => {
+    const params = threeCameraParams(state, viewport);
+    Object.assign(camera, { left: params.left, right: params.right, top: params.top, bottom: params.bottom, near: params.near, far: params.far });
+    camera.position.set(params.position.x, params.position.y, params.position.z);
+    camera.lookAt(params.target.x, params.target.y, params.target.z);
+    camera.updateProjectionMatrix();
+  };
+
+  return {
+    handle: {
+      update: (state, viewport) => {
+        if (disposed) return;
+        const resized = current === null || current.viewport.width !== viewport.width || current.viewport.height !== viewport.height;
+        current = { state, viewport };
+        if (resized) renderer.setSize(viewport.width, viewport.height, false);
+        apply(state, viewport);
+        renderer.render(scene, camera);
+      },
+      measure: (frames) =>
+        new Promise<FrameStats>((resolve) => {
+          const start = current;
+          if (disposed || start === null || frames < 1) return resolve(NO_STATS);
+          let renderTotal = 0;
+          let intervalTotal = 0;
+          let intervalMax = 0;
+          let intervals = 0;
+          let last: number | null = null;
+          let frame = 0;
+          const step = (time: number) => {
+            if (disposed) return resolve(NO_STATS);
+            if (last !== null) {
+              intervalTotal += time - last;
+              intervalMax = Math.max(intervalMax, time - last);
+              intervals += 1;
+            }
+            last = time;
+            apply({ ...start.state, centerX: start.state.centerX + (frame % 2) * 1e-3 }, start.viewport);
+            const started = now();
+            renderer.render(scene, camera);
+            renderTotal += now() - started;
+            frame += 1;
+            if (frame < frames) {
+              raf(step);
+              return;
+            }
+            apply(start.state, start.viewport);
+            renderer.render(scene, camera);
+            resolve({ frames, avgFrameMs: intervals > 0 ? intervalTotal / intervals : null, maxFrameMs: intervals > 0 ? intervalMax : null, avgRenderMs: renderTotal / frames });
+          };
+          raf(step);
+        }),
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        disposeTree(scene);
+        renderer.dispose();
+      },
+    },
+  };
+}

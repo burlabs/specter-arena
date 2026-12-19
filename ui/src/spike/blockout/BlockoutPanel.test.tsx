@@ -1,0 +1,169 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BlockoutPanel } from './BlockoutPanel.tsx';
+import type { RendererLike } from './blockoutRenderer.ts';
+import { WORLD_DEPTH } from './worldConfig.ts';
+
+type Observer = { callback: ResizeObserverCallback; disconnected: boolean };
+let observers: Observer[] = [];
+let renderer: { render: ReturnType<typeof vi.fn>; setSize: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> };
+const createRenderer = vi.fn((): RendererLike => {
+  renderer = { render: vi.fn(), setSize: vi.fn(), dispose: vi.fn() };
+  return { ...renderer, capabilities: { isWebGL2: true }, getContext: () => ({ RENDERER: 1, getExtension: () => null, getParameter: () => 'STUB GPU' }) } as unknown as RendererLike;
+});
+
+beforeEach(() => {
+  observers = [];
+  createRenderer.mockClear();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      entry: Observer;
+      constructor(callback: ResizeObserverCallback) {
+        this.entry = { callback, disconnected: false };
+        observers.push(this.entry);
+      }
+      observe() {}
+      disconnect() {
+        this.entry.disconnected = true;
+      }
+    },
+  );
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 800 });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 400 });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.head.querySelectorAll('[data-specter-arena-blockout]').forEach((node) => node.remove());
+  delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+  delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
+});
+
+const camera = () => screen.getByTestId('blockout-camera').textContent ?? '';
+const button = (name: string) => screen.getByRole('button', { name });
+
+describe('BlockoutPanel', () => {
+  it('mounts a scoped style, renders a first frame and reports the renderer', async () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    expect(document.head.querySelector('[data-specter-arena-blockout]')).not.toBeNull();
+    expect(camera()).toBe('center 0.00, 0.00; zoom 1.000');
+    expect(screen.getByTestId('blockout-viewport').textContent).toBe('800 x 400');
+    await waitFor(() => expect(renderer.render).toHaveBeenCalled());
+    expect(screen.getByText('STUB GPU')).toBeTruthy();
+    expect(screen.getByTestId('blockout-markers').textContent).toMatch(/ally-entry \d+,\d+; foe-entry/);
+    expect(screen.getByTestId('blockout-minimap')).toBeTruthy();
+  });
+
+  it('zooms within bounds, pans only when zoomed, and fits again', () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    fireEvent.click(button('Pan left'));
+    expect(camera()).toBe('center 0.00, 0.00; zoom 1.000');
+    fireEvent.click(button('Zoom out'));
+    expect(camera()).toContain('zoom 1.000');
+    for (let index = 0; index < 8; index += 1) fireEvent.click(button('Zoom in'));
+    expect(camera()).toContain('zoom 4.000');
+    for (const name of ['Pan left', 'Pan right', 'Pan up', 'Pan down']) fireEvent.click(button(name));
+    fireEvent.click(button('Pan left'));
+    expect(camera()).not.toContain('center 0.00, 0.00');
+    fireEvent.click(button('Fit'));
+    expect(camera()).toBe('center 0.00, 0.00; zoom 1.000');
+  });
+
+  it('keeps the logical camera when the container is resized', () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    fireEvent.click(button('Zoom in'));
+    const before = camera();
+    act(() => observers[0]!.callback([{ contentRect: { width: 400, height: 300 } } as ResizeObserverEntry], {} as ResizeObserver));
+    expect(screen.getByTestId('blockout-viewport').textContent).toBe('400 x 300');
+    expect(camera()).toBe(before);
+    expect(renderer.setSize).toHaveBeenLastCalledWith(400, 300, false);
+    act(() => observers[0]!.callback([], {} as ResizeObserver));
+    expect(screen.getByTestId('blockout-viewport').textContent).toBe('400 x 300');
+  });
+
+  it('opens and closes the inspector without touching the camera', () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    const toggle = button('Inspector');
+    expect(screen.queryByTestId('blockout-inspector')).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('blockout-inspector').textContent).toContain('Allied entry: u 0.240, v 0.635');
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('blockout-inspector')).toBeNull();
+    expect(camera()).toContain('zoom 1.000');
+  });
+
+  it('pans by dragging the canvas and ignores moves without a press', () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    const canvas = screen.getByTestId('blockout-canvas');
+    for (let index = 0; index < 3; index += 1) fireEvent.click(button('Zoom in'));
+    const zoomed = camera();
+    fireEvent.pointerMove(canvas, { clientX: 100, clientY: 100 });
+    expect(camera()).toBe(zoomed);
+    fireEvent.pointerDown(canvas, { clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 140, clientY: 90, pointerId: 1 });
+    const dragged = camera();
+    expect(dragged).not.toBe(zoomed);
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 200, clientY: 200 });
+    expect(camera()).toBe(dragged);
+    fireEvent.pointerDown(canvas, { clientX: 1, clientY: 1, pointerId: 1 });
+    fireEvent.pointerCancel(canvas, { pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 50, clientY: 50 });
+    expect(camera()).toBe(dragged);
+  });
+
+  it('zooms with the wheel about the pointer and prevents page scroll', () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    const stage = screen.getByTestId('blockout-stage');
+    const zoomIn = new WheelEvent('wheel', { deltaY: -100, clientX: 600, clientY: 100, cancelable: true, bubbles: true });
+    act(() => {
+      stage.dispatchEvent(zoomIn);
+    });
+    expect(zoomIn.defaultPrevented).toBe(true);
+    expect(camera()).toContain('zoom 1.100');
+    act(() => {
+      stage.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
+    });
+    expect(camera()).toContain('zoom 1.000');
+  });
+
+  it('recentres from the minimap', () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    for (let index = 0; index < 4; index += 1) fireEvent.click(button('Zoom in'));
+    const svg = screen.getByTestId('blockout-minimap');
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 50 }) as DOMRect;
+    fireEvent.click(svg, { clientX: 100, clientY: 50 });
+    expect(camera()).toContain(`${(WORLD_DEPTH / 2) * (1 - 1 / 2.44140625)}`.slice(0, 4));
+  });
+
+  it('measures frame time through the renderer', async () => {
+    vi.stubGlobal('requestAnimationFrame', (callback: (t: number) => void) => (queueMicrotask(() => callback(performance.now())), 1));
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    expect(screen.getByTestId('blockout-frame').textContent).toContain('not measured');
+    fireEvent.click(button('Measure frame time'));
+    await waitFor(() => expect(screen.getByTestId('blockout-frame').textContent).toContain('120 frames'));
+  });
+
+  it('shows one line and leaves the page up when WebGL is unavailable', () => {
+    const failing = () => {
+      throw new Error('no webgl');
+    };
+    render(<BlockoutPanel createRenderer={failing} />);
+    expect(screen.getByRole('status').textContent).toContain('WebGL unavailable: no webgl');
+    fireEvent.click(button('Zoom in'));
+    expect(camera()).toContain('zoom 1.250');
+    fireEvent.click(button('Measure frame time'));
+  });
+
+  it('disposes the renderer and the observer on unmount, and survives repeated mounts', () => {
+    for (let index = 0; index < 20; index += 1) {
+      const { unmount } = render(<BlockoutPanel createRenderer={createRenderer} />);
+      unmount();
+      expect(renderer.dispose).toHaveBeenCalledTimes(1);
+    }
+    expect(observers.every((observer) => observer.disconnected)).toBe(true);
+    expect(document.head.querySelectorAll('[data-specter-arena-blockout]')).toHaveLength(0);
+  });
+});
