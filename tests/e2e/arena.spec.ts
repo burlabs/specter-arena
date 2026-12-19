@@ -26,8 +26,11 @@ async function showList(page: Page) {
   await expect(listView(page)).toBeVisible();
 }
 
-async function openArena(page: Page, scenario: string, options: { list?: boolean } = {}) {
-  await page.goto(`./?scenario=${scenario}`);
+/** Every Bot at one level, so a test of the Ultimate rotation does not depend on the fixture's own levels (fixture-only switch). */
+const allAtLevel = (level: number): string => `&fixtureLevels=${Array.from({ length: 20 }, () => String(level)).join(',')}`;
+
+async function openArena(page: Page, scenario: string, options: { list?: boolean; level?: number } = {}) {
+  await page.goto(`./?scenario=${scenario}${options.level === undefined ? '' : allAtLevel(options.level)}`);
   await expect(page.getByRole('tab', { name: 'Arena', selected: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
   if (options.list !== false) await showList(page);
@@ -706,7 +709,7 @@ test('A-26 FP-31 at least four Specters rotate attack, cast and Ultimate, never 
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await openArena(page, 'arena-perf-1');
+  await openArena(page, 'arena-perf-1', { level: 5 });
   // E2E_CPU_THROTTLE=6 reproduces a slow runner: the main thread stalls, frames get long, and hits can be committed late or skipped.
   const throttle = Number(process.env.E2E_CPU_THROTTLE ?? 1);
   if (throttle > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: throttle });
@@ -763,7 +766,7 @@ test('A-27 FP-31 with an Ultimate sheet missing for every hero the Arena plays t
   await page.route('**/ultimates/*-impact.webp', (route) => route.fulfill({ status: 404, body: 'missing' }));
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await openArena(page, 'arena-perf-1');
+  await openArena(page, 'arena-perf-1', { level: 5 });
   await watchRotation(page);
   await page.waitForTimeout(50_000);
   const watch = await rotationOf(page);
@@ -781,7 +784,7 @@ test('A-28 FP-31 the Arena requests no Ultimate sheet at load, and only for Spec
   page.on('request', (request) => {
     if (request.url().includes('/ultimates/')) requested.push({ at: Date.now() - t0, file: request.url().split('/').pop() ?? '' });
   });
-  await openArena(page, 'arena-perf-1');
+  await openArena(page, 'arena-perf-1', { level: 5 });
   await page.waitForTimeout(3_000);
   expect(requested).toEqual([]);
   await page.waitForTimeout(25_000);

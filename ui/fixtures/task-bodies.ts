@@ -248,7 +248,25 @@ function legacyOf(scenario: TaskScenarioName): readonly Legacy[] {
   return scenario === 'tasks' || scenario === 'arena-perf-tasks' || scenario === 'arena-stale-tasks' ? LEGACY : [];
 }
 
+/**
+ * `?fixtureLevels=1,3,6,10` gives bot 1, 2, 3 and 4 exactly those levels, for the FP-40 browser checks. Fixture only: the production
+ * UI reads levels from the backend and has no such switch.
+ */
+function fixtureLevelsOf(): readonly number[] {
+  const raw = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('fixtureLevels');
+  if (raw === null) return [];
+  const levels = raw.split(',').map(Number);
+  return levels.length <= 20 && levels.every((level) => Number.isInteger(level) && level >= 1 && level <= LEVEL_FLOORS.length) ? levels : [];
+}
+
+const fixtureLevelBindings = (): string[] => fixtureLevelsOf().map((_, index) => bindingIdOf(index + 1));
+
 function summaryOf(scenario: TaskScenarioName, bindingId: string): XpSummaryV2 {
+  const forced = fixtureLevelsOf()[fixtureLevelBindings().indexOf(bindingId)];
+  if (forced !== undefined) {
+    const floor = LEVEL_FLOORS[forced - 1] ?? 0;
+    return { contractVersion: 2, bindingId, totalXp: floor, level: forced, levelTableVersion: LEVEL_TABLE_VERSION, levelFloorXp: floor, nextLevelXp: LEVEL_FLOORS[forced] ?? null, acceptedWorkCount: 0, creditedTaskCount: 0, policyVersion: TASK_POLICY };
+  }
   const credited = tasksOf(scenario).filter((task) => task.bindingId === bindingId && task.state === 'credited');
   const legacy = legacyOf(scenario).filter((entry) => bindingIdOf(entry.bot) === bindingId);
   const total = credited.reduce((sum, task) => sum + (task.xpCredited ?? 0), 0) + legacy.reduce((sum, entry) => sum + entry.amount, 0);
@@ -297,7 +315,7 @@ function listTasks(scenario: TaskScenarioName, search: string): Response {
 function xpSummaries(scenario: TaskScenarioName, search: string): Response {
   const params = new URLSearchParams(search);
   const view = params.get('view');
-  const ids = [...new Set([...tasksOf(scenario).filter((task) => task.state === 'credited').map((task) => task.bindingId), ...legacyOf(scenario).map((entry) => bindingIdOf(entry.bot))])].sort();
+  const ids = [...new Set([...tasksOf(scenario).filter((task) => task.state === 'credited').map((task) => task.bindingId), ...legacyOf(scenario).map((entry) => bindingIdOf(entry.bot)), ...fixtureLevelBindings()])].sort();
   if (view !== XP_SUMMARIES_VIEW) return apiError(400, 'invalid_request');
   const rawCursor = params.get('cursor');
   if (rawCursor !== null && !/^b_bnd_[0-9a-f]{24}$/.test(rawCursor)) return apiError(400, 'invalid_cursor');
