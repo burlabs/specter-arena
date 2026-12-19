@@ -596,3 +596,42 @@
   border-radius: 999px;
   font-size: 12px;
 }
+
+.specter-arena-root .sa-abilitybar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specter-arena-root .sa-abilitybar__slot {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+.specter-arena-root .sa-abilitybar__note {
+  font-size: 12px;
+}
+
+.specter-arena-root .sa-showcase__pack-body {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.specter-arena-root .sa-showcase__pack-body p {
+  margin: 0;
+}
+
+.specter-arena-root .sa-showcase__pack-body a {
+  color: var(--violet);
+  font-weight: 650;
+}
+
+.specter-arena-root .sa-showcase__pack-body code {
+  user-select: all;
+  overflow-wrap: anywhere;
+}

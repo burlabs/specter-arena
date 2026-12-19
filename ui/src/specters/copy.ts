@@ -104,6 +104,9 @@ export const SHOWCASE = {
   avatarPackLine: 'Use this Specter as your Crew avatar: download its avatar pack, then in Crew open Avatar → Customize → Library → Import.',
   avatarPackLink: (name: string): string => `Download ${name}’s avatar pack`,
   avatarPackCopy: 'If the link does not open, copy this address:',
+  crewAvatar: 'Crew avatar',
+  practicePreview: 'Practice preview',
+  abilities: 'Abilities',
 } as const;
 
 export const ROSTER = { assign: 'Assign' } as const;
