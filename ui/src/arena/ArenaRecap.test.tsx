@@ -107,6 +107,7 @@ describe('a recap', () => {
     expect(within(footer).getByText(/^Notches are time with no task running/)).toBeTruthy();
     expect(within(footer).getByText(/^Attacks show live activity/)).toBeTruthy();
     expect(within(footer).getByText(/Heroes shown as they are today/)).toBeTruthy();
+    expect(within(footer).getByText(/Recorded combat uses Attack only\. A recap keeps no historical level/)).toBeTruthy();
     expect(screen.queryByRole('table', { name: 'Tasks' })).toBeNull();
     fireEvent.click(within(toolbar).getByRole('button', { name: 'List' }));
     expect(screen.getByRole('table', { name: 'Tasks' })).toBeTruthy();

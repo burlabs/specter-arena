@@ -198,6 +198,7 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
       <OperationalDetails>
         {mondayWeek && <p className="sa-help">{RECAP.weekToday}</p>}
         <p className="sa-help">{`${RECAP.heroesNote} ${RECAP.tasksNote}`}</p>
+        <p className="sa-help">{RECAP.attackOnlyNote}</p>
         <p className="sa-help">{ARENA.attackLegend}</p>
         <p className="sa-help">{RECAP.legend}</p>
         {recap.truncated && <p className="sa-help">{RECAP.truncated(recap.tasks.length, recap.tasks.length + recap.omittedCount)}</p>}
