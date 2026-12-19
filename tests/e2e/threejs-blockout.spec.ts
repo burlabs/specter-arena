@@ -36,7 +36,7 @@ async function readState(page: Page): Promise<{ camera: CameraState; viewport: V
   };
 }
 
-async function shoot(page: Page, locator: Locator, name: string, testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }): Promise<Buffer> {
+async function shoot(locator: Locator, name: string, testInfo: { attach: (name: string, options: { body: Buffer; contentType: string }) => Promise<void> }): Promise<Buffer> {
   const png = await locator.screenshot();
   const box = await locator.boundingBox();
   expect(box!.width).toBeLessThan(2000);
@@ -97,7 +97,7 @@ for (const size of [
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await openBlockout(page, size);
 
-    const fit = await shoot(page, stage(page), `blockout-${size.name}-fit.png`, testInfo);
+    const fit = await shoot(stage(page), `blockout-${size.name}-fit.png`, testInfo);
     expect(fit.length).toBeGreaterThan(8_000);
     const fitState = await readState(page);
     expect(fitState.camera).toEqual({ centerX: 0, centerZ: 0, zoom: 1 });
@@ -105,7 +105,7 @@ for (const size of [
     for (let index = 0; index < 4; index += 1) await button(page, 'Zoom in').click();
     const zoomed = await readState(page);
     expect(zoomed.camera.zoom).toBeCloseTo(1.25 ** 4, 2);
-    await shoot(page, stage(page), `blockout-${size.name}-zoom.png`, testInfo);
+    await shoot(stage(page), `blockout-${size.name}-zoom.png`, testInfo);
     for (let index = 0; index < 10; index += 1) await button(page, 'Zoom in').click();
     expect((await readState(page)).camera.zoom).toBe(4);
     await button(page, 'Fit').click();
@@ -120,7 +120,7 @@ for (const size of [
 test('B2 map corners, bridge alignment and stationary markers land on the pixels the projection predicts', async ({ page }, testInfo) => {
   await openBlockout(page);
   const { camera, viewport } = await readState(page);
-  const png = await shoot(page, stage(page), 'blockout-wide-alignment.png', testInfo);
+  const png = await shoot(stage(page), 'blockout-wide-alignment.png', testInfo);
   const project = (x: number, z: number, y = 0) => worldToScreen(camera, viewport, { x, y, z });
 
   const inset = 1;
@@ -162,14 +162,14 @@ test('B2 the inspector opens and closes without moving the logical camera, and t
   await button(page, 'Zoom in').click();
   await button(page, 'Pan left').click();
   const before = await readState(page);
-  await shoot(page, stage(page), 'blockout-wide-inspector-closed.png', testInfo);
+  await shoot(stage(page), 'blockout-wide-inspector-closed.png', testInfo);
 
   await button(page, 'Inspector').click();
   await expect(page.getByTestId('blockout-inspector')).toBeVisible();
   await expect.poll(async () => (await readState(page)).viewport.width).toBeLessThan(before.viewport.width);
   const open = await readState(page);
   expect(open.camera).toEqual(before.camera);
-  await shoot(page, panel(page), 'blockout-wide-inspector-open.png', testInfo);
+  await shoot(panel(page), 'blockout-wide-inspector-open.png', testInfo);
 
   await button(page, 'Inspector').click();
   await expect(page.getByTestId('blockout-inspector')).toHaveCount(0);
@@ -200,7 +200,7 @@ test('B2 the minimap outline is the camera frustum footprint and tracks pan and 
   await button(page, 'Pan up').click();
   const panned = await outline();
   expect(panned).not.toBe(zoomed);
-  await shoot(page, page.getByTestId('blockout-minimap'), 'blockout-minimap-panned.png', testInfo);
+  await shoot(page.getByTestId('blockout-minimap'), 'blockout-minimap-panned.png', testInfo);
   const svg = page.getByTestId('blockout-minimap');
   const box = (await svg.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.25, box.y + box.height * 0.5);
@@ -263,7 +263,7 @@ test('B3 without WebGL one line shows and the 2D Arena stays usable', async ({ p
 test('B6 reduced motion still renders a lit scene and pan and zoom work', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openBlockout(page);
-  const png = await shoot(page, stage(page), 'blockout-wide-reduced-motion.png', testInfo);
+  const png = await shoot(stage(page), 'blockout-wide-reduced-motion.png', testInfo);
   expect(png.length).toBeGreaterThan(8_000);
   await button(page, 'Zoom in').click();
   expect((await readState(page)).camera.zoom).toBe(1.25);
