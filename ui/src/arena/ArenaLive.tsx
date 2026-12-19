@@ -23,6 +23,8 @@ import { MARKS, mark } from './marks';
 import { buildSceneModel } from './sceneModel';
 import type { XpReading } from './sceneModel';
 import type { ArenaSelection } from './selection';
+import { useArenaMemory } from './useArenaMemory';
+import type { ArenaMemory } from './useArenaMemory';
 import type { ArenaSpecter } from './specterShape';
 import { useArenaExchanges } from './useArenaExchanges';
 import { useArenaMotion } from './useArenaMotion';
@@ -54,6 +56,8 @@ export interface ArenaProps {
   onShowInRoster?: (bindingId: string) => void;
   /** The roster prose the page header no longer shows on the Arena tab; it lives in the footer. Hand-built props may omit it. */
   operational?: ArenaOperational;
+  /** Selection and panel state held by the page, so it survives leaving the Arena. Without it the Arena keeps its own and loses it on unmount. */
+  memory?: ArenaMemory;
 }
 
 export interface ArenaOperational {
@@ -88,13 +92,12 @@ export const FAILURE_COPY: Readonly<Record<ArenaWorkFailure, { title: string; bo
  * The live Arena: a read-only projection of the roster, the Specters, the XP ledger and the task list. It starts
  * its own work poll while mounted, so leaving the tab stops the poll and returning is a fresh baseline.
  */
-export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', xpTruncated = false, unassigned, onAssign, onShowInRoster, operational }: ArenaProps) {
+export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', xpTruncated = false, unassigned, onAssign, onShowInRoster, operational, memory }: ArenaProps) {
   const mode = useSourceMode();
   const { state, refresh } = useArenaWork();
   const motion = useArenaMotion();
-  const [selection, setSelection] = useState<ArenaSelection | null>(null);
-  const [railOpen, setRailOpen] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
+  const ownMemory = useArenaMemory();
+  const { selection, setSelection, railOpen, setRailOpen, listOpen, setListOpen } = memory ?? ownMemory;
   const [hudHost, setHudHost] = useState<HTMLElement | null>(null);
   const listId = useId();
   const select = (next: ArenaSelection) => setSelection(next);

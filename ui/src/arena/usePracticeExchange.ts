@@ -4,6 +4,7 @@ import type { Exchange, ExchangeSnapshot } from './exchangePlanner';
 import type { MinionType } from './AnimatedMinion';
 import { combatTimingOf } from './heroCombat';
 import { canPlay, resolveAbilities } from './abilityEligibility';
+import type { AbilityResolution } from './abilityEligibility';
 import { ultimateStatusOf } from './ultimateAssets';
 
 /** The ids the practice exchange uses for its hero and its target. They are local to the page and never sent anywhere. */
@@ -22,10 +23,10 @@ export interface PracticeExchange {
 
 /**
  * One exchange on a practice target, for the Specters showcase: the same timeline (`build`) and the same snapshot (`snapshotOf`)
- * the arena draws, started by a button instead of a cadence. An Ultimate starts only when the hero's sheets are decoded. Presentation only: no task, no XP and no request. With `enabled`
+ * the arena draws, started by a button instead of a cadence. `abilities` defaults to the unbound showcase's; the Roster profile passes its Bot's own resolution so a locked ability cannot start. An Ultimate starts only when the hero's sheets are decoded. Presentation only: no task, no XP and no request. With `enabled`
  * false (reduced motion) nothing starts, and turning it off mid-way drops the exchange.
  */
-export function usePracticeExchange(heroId: string | undefined, minionType: MinionType, enabled: boolean): PracticeExchange {
+export function usePracticeExchange(heroId: string | undefined, minionType: MinionType, enabled: boolean, abilities: AbilityResolution = PRACTICE_ABILITIES): PracticeExchange {
   const [exchange, setExchange] = useState<Exchange | null>(null);
   const [snapshot, setSnapshot] = useState<ExchangeSnapshot>(EMPTY_SNAPSHOT);
   const nextId = useRef(1);
@@ -57,13 +58,13 @@ export function usePracticeExchange(heroId: string | undefined, minionType: Mini
 
   const play = useCallback(
     (kind: 'attack' | 'cast' | 'ultimate') => {
-      if (!enabled || heroId === undefined || exchange !== null || combatTimingOf(heroId) === null || !canPlay(PRACTICE_ABILITIES, kind)) return;
+      if (!enabled || heroId === undefined || exchange !== null || combatTimingOf(heroId) === null || !canPlay(abilities, kind)) return;
       if (kind === 'ultimate' && ultimateStatusOf(heroId) !== 'ready') return;
       const id = nextId.current;
       nextId.current += 1;
-      setExchange(build(id, kind, { key: `${PRACTICE_HERO}:${PRACTICE_TARGET}`, bindingId: PRACTICE_HERO, heroId, workId: PRACTICE_TARGET, minionType, abilities: PRACTICE_ABILITIES }, PRACTICE_TARGET, minionType, Date.now(), kind === 'cast'));
+      setExchange(build(id, kind, { key: `${PRACTICE_HERO}:${PRACTICE_TARGET}`, bindingId: PRACTICE_HERO, heroId, workId: PRACTICE_TARGET, minionType, abilities }, PRACTICE_TARGET, minionType, Date.now(), kind === 'cast'));
     },
-    [enabled, heroId, exchange, minionType],
+    [enabled, heroId, exchange, minionType, abilities],
   );
 
   return { snapshot, playing: exchange !== null, play };

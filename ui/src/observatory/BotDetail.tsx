@@ -4,6 +4,7 @@ import { ActivityPanel } from './ActivityPanel';
 import { AttemptsList, AttemptsStatus } from './AttemptsList';
 import { BotSummary } from './BotSummary';
 import { SourcePanel } from './SourcePanel';
+import { HeroProfile } from '../specters/HeroProfile';
 import { SpecterDetail } from '../specters/SpecterDetail';
 import { SpecterProgression } from '../specters/SpecterProgression';
 import type { SpectersState } from '../specters/useSpecters';
@@ -84,7 +85,15 @@ export function BotDetail({ item, collector, rosterRevision, attempts, xp, spect
 
   return (
     <div className="sa-detail">
-      <BotSummary item={item} xp={xp} />
+      {specter === null ? (
+        <BotSummary item={item} xp={xp} />
+      ) : (
+        <>
+          <h2 tabIndex={-1}>{nameOf(item)}</h2>
+          <HeroProfile bot={item} specter={specter} xp={xp} />
+          <BotSummary item={item} xp={xp} compact />
+        </>
+      )}
       <Tabs label="Bot detail sections" tabs={DETAIL_TABS} value={tab} panelId={panelId} tabId={(name) => `${id}-tab-${name}`} onChange={setTab} />
       <div role="tabpanel" id={panelId} aria-labelledby={`${id}-tab-${tab}`} tabIndex={0}>
         {panel}

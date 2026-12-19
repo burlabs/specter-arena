@@ -382,9 +382,21 @@ describe('the assign button', () => {
 
 describe('the avatar pack link', () => {
   const link = () => screen.getByRole('link', { name: /avatar pack$/ }) as HTMLAnchorElement;
+  const openAvatar = () => fireEvent.click(screen.getByRole('button', { name: 'Crew avatar' }));
+
+  it('keeps the pack steps and address behind a concise Crew avatar button', async () => {
+    await open('specters');
+    const button = screen.getByRole('button', { name: 'Crew avatar' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('link', { name: /avatar pack$/ })).toBeNull();
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(link().textContent).toBe('Download Vell’s avatar pack');
+  });
 
   it('says how to use the chosen hero as a Crew avatar and links to its pack file', async () => {
     await open('specters');
+    openAvatar();
     expect(screen.getByText('Use this Specter as your Crew avatar: download its avatar pack, then in Crew open Avatar → Customize → Library → Import.')).toBeTruthy();
     expect(link().textContent).toBe('Download Vell’s avatar pack');
     expect(link().href).toBe('https://github.com/burlabs/specter-arena/blob/main/avatar-packs/packs/specters-vell.pack.json');
@@ -394,11 +406,13 @@ describe('the avatar pack link', () => {
 
   it('shows the address as selectable text in case the link cannot open', async () => {
     await open('specters');
+    openAvatar();
     expect(screen.getByText('If the link does not open, copy this address:').querySelector('code')?.textContent).toBe(link().href);
   });
 
   it('follows the chosen hero and names bur in lowercase', async () => {
     await open('specters');
+    openAvatar();
     fireEvent.click(screen.getByRole('radio', { name: /^bur/ }));
     expect(link().textContent).toBe('Download bur’s avatar pack');
     expect(link().href).toBe('https://github.com/burlabs/specter-arena/blob/main/avatar-packs/packs/specters-bur.pack.json');
@@ -408,6 +422,7 @@ describe('the avatar pack link', () => {
     const post = vi.spyOn(useAppApi(), 'post');
     const get = vi.spyOn(useAppApi(), 'get');
     await open('specters');
+    openAvatar();
     const before = get.mock.calls.length;
     fireEvent.click(screen.getByRole('radio', { name: /^Stitch/ }));
     expect(link().href).toContain('specters-stitch.pack.json');
