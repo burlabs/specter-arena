@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { HERO_IDS } from '../contracts/types';
 import { EMPTY_SIGNATURE, EMPTY_SNAPSHOT, advance, build, initialPlanner, plannerInputOf, signatureOf, snapshotOf } from './exchangePlanner';
 import type { Exchange, Pair, PlannerState } from './exchangePlanner';
+import { resolveAbilities } from './abilityEligibility';
 import { COUNTER_GAP_MS, FLINCH_MS, HERO_COMBAT, MINION_COUNTER } from './heroCombat';
 import { MINION_DURATIONS_MS } from './AnimatedMinion';
 import { ULTIMATE_GESTURE_TAIL_MS, ULTIMATE_TIMING, ultimateImpactMs, ultimateTotalMs } from './ultimateTiming';
@@ -11,7 +12,7 @@ vi.mock('./ultimateTiming', async (importOriginal) => {
   return { ...actual, ultimateTimingOf: (heroId: string) => (heroId === 'ember' ? null : actual.ultimateTimingOf(heroId)) };
 });
 
-const pairOf = (heroId: string, minionType: 'patchling' | 'patchbrute' = 'patchling'): Pair => ({ key: 'b:w1', bindingId: 'b', heroId, workId: 'w1', minionType });
+const pairOf = (heroId: string, minionType: 'patchling' | 'patchbrute' = 'patchling'): Pair => ({ key: 'b:w1', bindingId: 'b', heroId, workId: 'w1', minionType, abilities: resolveAbilities({ bindingId: 'b', level: 5, xpReading: 'ready', mode: 'live' }) });
 const withActive = (...active: Exchange[]): PlannerState => ({ ...initialPlanner(), active });
 
 describe('build for an Ultimate', () => {

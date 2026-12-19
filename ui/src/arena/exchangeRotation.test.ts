@@ -31,7 +31,7 @@ const specter = (id: string, heroId: SceneSpecter['heroId'], engaged: string[]):
   openAttemptIds: [],
   engagedWorkIds: engaged,
   xpTotal: 0,
-  level: 1,
+  level: 5,
   xpReading: 'ready',
   waitingReason: null,
 });

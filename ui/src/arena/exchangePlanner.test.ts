@@ -1,3 +1,4 @@
+import { resolveAbilities } from './abilityEligibility';
 import { describe, expect, it } from 'vitest';
 import {
   CADENCE_MAX_MS,
@@ -29,7 +30,7 @@ const specter = (id: string, over: Partial<SceneSpecter> = {}): SceneSpecter => 
   openAttemptIds: [],
   engagedWorkIds: [],
   xpTotal: 0,
-  level: 1,
+  level: 5,
   xpReading: 'ready',
   waitingReason: null,
   ...over,
@@ -91,7 +92,7 @@ describe('pairsOf', () => {
       ],
       [enemy('w1', { size: 'encounter' }), enemy('done', { defeated: true })],
     );
-    expect(pairsOf(m)).toEqual([{ key: 'a:w1', bindingId: 'a', heroId: 'vell', workId: 'w1', minionType: 'patchbrute' }]);
+    expect(pairsOf(m)).toEqual([{ key: 'a:w1', bindingId: 'a', heroId: 'vell', workId: 'w1', minionType: 'patchbrute', abilities: resolveAbilities({ bindingId: 'a', level: 5, xpReading: 'ready', mode: 'live' }) }]);
   });
 });
 
