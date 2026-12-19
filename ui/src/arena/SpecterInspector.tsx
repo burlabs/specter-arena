@@ -16,6 +16,7 @@ import { entryKindWords } from '../work/copy';
 import { amountWords } from '../work/model';
 import { useXpHistory } from '../work/useXpHistory';
 import { AbilityRow } from './AbilityRow';
+import { eligibilityModeOf } from './exchangePlanner';
 import { Disclosure } from './Disclosure';
 import { HandoffRow } from './HandoffRow';
 import { asPortraitRecord } from './specterShape';
@@ -148,7 +149,7 @@ export function SpecterInspector({ specter, bot, record, summary, headingRef, li
         )}
       </section>
 
-      <AbilityRow />
+      <AbilityRow bindingId={specter.bindingId} level={specter.level} xpReading={specter.xpReading} mode={eligibilityModeOf(list) === 'recap' ? 'recap' : 'live'} />
       {onShowInRoster !== undefined && (
         <div className="sa-actions">
           <Button onClick={() => onShowInRoster(specter.bindingId)}>{INSPECTOR.viewProfile}</Button>

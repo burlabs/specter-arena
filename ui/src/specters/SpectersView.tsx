@@ -198,6 +198,10 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
                   {SHOWCASE.motionOff}
                 </p>
               )}
+              <p className="sa-showcase__preview-only">
+                <strong>{SHOWCASE.previewOnly}</strong> <span className="sa-help">{SHOWCASE.previewOnlyNote}</span>
+              </p>
+              <p className="sa-help">{SHOWCASE.exaltedPending}</p>
               <p className="sa-help">{SHOWCASE.previewNote}</p>
 
               <div className="sa-showcase__pack">
