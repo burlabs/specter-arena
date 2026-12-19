@@ -635,3 +635,45 @@
   user-select: all;
   overflow-wrap: anywhere;
 }
+
+.specter-arena-root .sa-hero-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.specter-arena-root .sa-hero-profile__copy {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.specter-arena-root .sa-hero-profile__copy h3 {
+  margin: 0;
+  font-size: clamp(24px, 3.4vw, 36px);
+  letter-spacing: -0.03em;
+}
+
+.specter-arena-root .sa-hero-profile__copy p,
+.specter-arena-root .sa-hero-profile__level {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.specter-arena-root .sa-hero-profile__owner {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.specter-arena-root .sa-hero-profile__level {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.specter-arena-root .sa-showcase__pack-body[hidden] {
+  display: none;
+}

@@ -492,6 +492,21 @@ describe('sections', () => {
     }
   });
 
+  it('keeps the open inspector and the rail when a profile is opened and the page returns to the Arena', async () => {
+    setArenaScenario('arena');
+    render(<ObservatoryPage />);
+    await screen.findByRole('group', { name: 'Arena map' });
+    fireEvent.click(screen.getByRole('button', { name: 'Show Specter rail' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Atlas/ }))[0] as HTMLElement);
+    expect(await screen.findByRole('list', { name: 'Abilities' })).toBeTruthy();
+    fireEvent.click(rosterTab());
+    expect(screen.queryByRole('group', { name: 'Arena map' })).toBeNull();
+    fireEvent.click(arenaTab());
+    await screen.findByRole('group', { name: 'Arena map' });
+    expect(await screen.findByRole('list', { name: 'Abilities' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hide Specter rail' })).toBeTruthy();
+  });
+
   it('tells the rail when the Specters read failed, instead of listing every bot as having no Specter', async () => {
     setArenaScenario('arena');
     vi.spyOn(useAppApi(), 'get').mockImplementation((path: string) =>

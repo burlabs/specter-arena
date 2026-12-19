@@ -208,7 +208,7 @@ test.describe('the Roster and the bot detail', () => {
     await rosterList(page).getByRole('button', { name: /^Atlas/ }).click();
     await page.getByRole('tab', { name: 'Specter', exact: true }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Vell' })).toBeVisible();
-    await expect(page.getByText('Calm and a little formal.')).toBeVisible();
+    await expect(page.getByRole('tabpanel').locator('dd', { hasText: 'Calm and a little formal.' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Change avatar' })).toBeVisible();
   });
 
@@ -321,6 +321,8 @@ test.describe('the showcase', () => {
   test('offers the chosen hero\u2019s avatar pack as a link and calls nothing', async ({ page }) => {
     await open(page, 'specters', 'Specters');
     const link = showcase(page).getByRole('link', { name: 'Download Vell\u2019s avatar pack' });
+    await expect(link).toBeHidden();
+    await showcase(page).getByRole('button', { name: 'Crew avatar' }).click();
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', 'https://github.com/burlabs/specter-arena/blob/main/avatar-packs/packs/specters-vell.pack.json');
     await expect(showcase(page).getByText('Use this Specter as your Crew avatar: download its avatar pack, then in Crew open Avatar → Customize → Library → Import.')).toBeVisible();

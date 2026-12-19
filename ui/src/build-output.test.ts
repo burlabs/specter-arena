@@ -5,8 +5,8 @@ import { build } from 'vite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HOST_EXTERNALS } from '../host-modules.ts';
 
-// The cap is 412,000, set from 399,479 characters after FP-37 F2 (the map fills its column, the overview overlays a free corner) with about 3% headroom. The previous cap was 399,000, set from 387,417 characters after FP-37 PR 1 (the Arena-first shell: status chip, toolbar, footer, tray). The previous cap was 380,000, set from 368,394 characters after the FP-31 Ultimate engine.
-const BUNDLE_BUDGET_CHARS = 412_000;
+// The cap is 420,000, set from 412,009 characters after FP-41 PR 1 (the hero-first Roster profile, the shared practice stage and controls, the Arena memory) with about 2% headroom. The previous cap was 412,000, set from 399,479 characters after FP-37 F2 (the map fills its column, the overview overlays a free corner) with about 3% headroom. The previous cap was 399,000, set from 387,417 characters after FP-37 PR 1 (the Arena-first shell: status chip, toolbar, footer, tray). The previous cap was 380,000, set from 368,394 characters after the FP-31 Ultimate engine.
+const BUNDLE_BUDGET_CHARS = 420_000;
 
 const CONFIG = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));

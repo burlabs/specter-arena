@@ -23,6 +23,7 @@ import { useSpecters } from '../specters/useSpecters';
 import { DataView } from '../lifecycle/DataView';
 import { useDataStyle } from '../lifecycle/useDataStyle';
 import { ArenaView } from '../arena/ArenaView';
+import { useArenaMemory } from '../arena/useArenaMemory';
 import { useArenaStyle } from '../arena/useArenaStyle';
 import { useWorkStyle } from '../work/useWorkStyle';
 import { useXp, xpViewOf } from '../work/useXp';
@@ -65,6 +66,7 @@ export function ObservatoryPage() {
   const specters = useSpecters();
   const heroes = useHeroes();
   const xp = useXp();
+  const arenaMemory = useArenaMemory();
   const data = state.data;
   const rosterIds = useMemo(
     () => (data === null ? null : { ids: new Set(data.items.map((item) => item.bindingId)), complete: data.complete }),
@@ -297,6 +299,7 @@ export function ObservatoryPage() {
               unassigned={unassignedIds}
               onAssign={assignFlow.open}
               onShowInRoster={showInRoster}
+              memory={arenaMemory}
               operational={{ notes: roster.notes, rosterTruncated: roster.truncated, itemCount: items.length, persistFailed }}
             />
           )}
