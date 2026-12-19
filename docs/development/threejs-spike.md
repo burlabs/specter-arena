@@ -23,3 +23,11 @@ Scene data and selection are stubbed in `ui/src/spike/spikeScene.ts`: `SpikeEnti
 ## Test boundary
 
 jsdom has no WebGL. Unit tests replace `three` and `GLTFLoader` with the recording stand-in in `ui/test-support/fake-three.ts`. Real WebGL is covered by `tests/e2e/threejs-spike.spec.ts` in Chromium.
+
+## T07 blockout (FP-39)
+
+World mapping and camera for the one-lane blockout live in `ui/src/spike/blockout/` and are pure TypeScript with no three import, so the renderer, the minimap outline and the tests share one set of numbers.
+
+- `worldConfig.ts`: Y up, ground on X/Z, 100 units wide and `100 * 941 / 1672` deep. `X = (u - 0.5) * width`, `Z = (v - 0.5) * depth`, taken from `ARENA_LAYOUT`. The pilot slice (middle lane, river through the three crossings, bridge on the central crossing, a branch to the east clearing) and four fixture markers are data here. The river line and the branch are proposed presentation choices; the painting carries no river geometry. Nothing in it is telemetry.
+- `blockoutCamera.ts`: fixed yaw 45 degrees, pitch 35 degrees, orthographic. The logical state is `{centerX, centerZ, zoom}` and does not depend on the container, so it survives an inspector resize. Fit comes from the projected scene bounds and the container aspect ratio. Zoom is bounded 1 to 4 and pan is clamped to nothing at fit. `viewportOutline` intersects the frustum with the ground and is what the minimap draws.
+- No model file is needed: the geometry is procedural.
