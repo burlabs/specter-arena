@@ -23,7 +23,6 @@ interface Props {
 }
 
 /** The hero showcase: the 11 heroes, the chosen one large with its idle loop, and the bots that hold it. Everything here is a preview; it never reads a bot's work. */
-/** The hero showcase: the 11 heroes, the chosen one large with its idle loop, and the bots that hold it. Everything here is a preview; it never reads a bot's work. */
 export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, onShowInRoster }: Props) {
   const holdersId = useId();
   const [pickedId, setPickedId] = useState<string | null>(null);

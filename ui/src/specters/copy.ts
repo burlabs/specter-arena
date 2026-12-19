@@ -107,7 +107,6 @@ export const SHOWCASE = {
   crewAvatar: 'Crew avatar',
   botPracticeNote: 'Practice only. The target is not a task and earns no XP. Abilities unlock with this bot’s level.',
   botPracticeLabel: (bot: string): string => `${bot}’s Specter`,
-  practicePreview: 'Practice preview',
   abilities: 'Abilities',
 } as const;
 

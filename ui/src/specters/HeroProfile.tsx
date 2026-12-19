@@ -21,7 +21,7 @@ interface Props {
 const xpReadingOf = (xp: XpView): XpReading => (xp.status === 'ready' ? 'ready' : xp.status === 'loading' ? 'loading' : 'failed');
 
 function Level({ xp }: { xp: XpView }) {
-  if (xp.status !== 'ready') return <p className="sa-hero-profile__level">{xp.status === 'loading' ? XP.loading : XP.failed}</p>;
+  if (xp.status !== 'ready') return <p className="sa-hero-profile__level">{xp.status === 'loading' ? XP.loading : xp.failure === 'unsupported' ? XP.unsupported : XP.failed}</p>;
   const summary = xp.summary;
   return (
     <div className="sa-hero-profile__level">

@@ -79,6 +79,11 @@ describe('HeroProfile', () => {
     }
   });
 
+  it('says when the backend cannot supply XP, not that it failed', () => {
+    render(<HeroProfile bot={atlas} specter={reeve(atlas)} xp={{ status: 'failed', failure: 'unsupported' }} />);
+    expect(screen.getByText('Not supported by this backend')).toBeTruthy();
+  });
+
   it('plays Attack at the practice target without any request or write', async () => {
     const api = useAppApi();
     const post = vi.spyOn(api, 'post');
