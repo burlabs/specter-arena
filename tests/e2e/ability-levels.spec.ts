@@ -101,11 +101,12 @@ test('AB-4 a level 10 Bot keeps the Ultimate, plays no Exalted effect, and its E
   expect((await calls(page)).filter((call) => call.method !== 'GET')).toEqual([]);
 });
 
-test('AB-5 the Specters showcase says Preview only and offers every implemented ability without any Bot', async ({ page }) => {
+test('AB-5 the Specter designs view says Practice preview and offers every implemented ability without any Bot', async ({ page }) => {
   await page.goto('./?scenario=specters');
-  await page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name: 'Specters' }).click();
-  const showcase = page.getByRole('region', { name: 'Specter showcase' });
-  await expect(showcase.getByText('Preview only')).toBeVisible();
+  await page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name: 'Roster' }).click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+  const showcase = page.getByRole('region', { name: 'Specter designs' });
+  await expect(showcase.getByText('Practice preview', { exact: true })).toBeVisible();
   await expect(showcase.getByText('Exalted Ultimate: coming later.')).toBeVisible();
   await expect(showcase.getByRole('button', { name: 'Attack' })).toBeEnabled();
   await expect(showcase.getByRole('button', { name: 'Cast' })).toBeEnabled();

@@ -9,7 +9,7 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 const sectionTab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name });
 const dialog = (page: Page) => page.locator('dialog[open]');
-const showcase = (page: Page) => page.getByRole('region', { name: 'Specter showcase' });
+const showcase = (page: Page) => page.getByRole('region', { name: 'Specter designs' });
 const rosterList = (page: Page) => page.getByRole('list', { name: 'Bots' });
 const writes = (page: Page) =>
   page.evaluate(() => ((window as unknown as { __specterFixtureCalls?: { method: string; path: string }[] }).__specterFixtureCalls ?? []).filter((call) => call.method !== 'GET'));
@@ -17,8 +17,10 @@ const writes = (page: Page) =>
 /** The Arena is the landing tab, so a scenario opens on it; this goes on to the tab asked for. */
 async function open(page: Page, scenario: string, tab: 'Roster' | 'Specters' | 'Arena' = 'Roster') {
   await page.goto(`./?scenario=${scenario}`);
-  await expect(sectionTab(page, tab)).toBeVisible();
-  await sectionTab(page, tab).click();
+  await expect(sectionTab(page, tab === 'Specters' ? 'Roster' : tab)).toBeVisible();
+  await sectionTab(page, tab === 'Specters' ? 'Roster' : tab).click();
+  // The Specters tab is gone; its designs live in the Roster.
+  if (tab === 'Specters') await page.getByRole('button', { name: 'Browse Specter designs' }).click();
 }
 
 async function violations(page: Page, include = '.specter-arena-root') {
@@ -106,7 +108,8 @@ test.describe('the walkthrough', () => {
     await expect(sectionTab(page, 'Arena')).toBeVisible();
     await page.waitForTimeout(400);
     await expect(dialog(page)).toHaveCount(0);
-    await sectionTab(page, 'Specters').click();
+    await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(page.getByRole('button', { name: 'Assign Specters (4)' })).toBeVisible();
     await page.getByRole('button', { name: 'Assign Specters (4)' }).click();
     await expect(dialog(page).getByText('Step 1 of 4')).toBeVisible();
@@ -403,7 +406,8 @@ test.describe('the showcase', () => {
     await expect(sectionTab(page, 'Arena')).toBeVisible();
     await page.waitForTimeout(500);
     expect(requested).toEqual([]);
-    await sectionTab(page, 'Specters').click();
+    await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(showcase(page).getByRole('button', { name: 'Ultimate', exact: true })).toBeEnabled({ timeout: 5000 });
     expect(requested.sort()).toEqual(['charge', 'dissipate', 'flight', 'impact', 'launch'].map((phase) => `vell-${phase}.webp`).sort());
   });
@@ -505,7 +509,8 @@ test.describe('the showcase', () => {
   test('keeps the Assign button for bots with no Specter and drops it when none is left', async ({ page }) => {
     await page.goto('./?scenario=specters-unassigned');
     await dialog(page).getByRole('button', { name: 'Close' }).click();
-    await sectionTab(page, 'Specters').click();
+    await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(showcase(page).getByRole('radio', { name: 'Vell held by 1' })).toBeChecked();
     await showcase(page).getByRole('button', { name: 'Assign Specters (4)' }).click();
     await dialog(page).getByRole('button', { name: 'Randomize all unassigned' }).click();

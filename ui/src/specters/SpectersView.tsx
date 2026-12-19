@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import type { Ref } from 'react';
 import type { RosterItemV1 } from '../contracts/types';
 import { nameOf } from '../observatory/model';
 import { Button, EmptyState, ErrorState, Panel } from '../observatory/ui';
@@ -20,10 +21,12 @@ interface Props {
   onAssign: () => void;
   /** Opens the Roster tab with this bot selected. */
   onShowInRoster: (bindingId: string) => void;
+  /** Focused when the view opens. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
-/** The hero showcase: the 11 heroes, the chosen one large with its idle loop, and the bots that hold it. Everything here is a preview; it never reads a bot's work. */
-export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, onShowInRoster }: Props) {
+/** The Roster's Specter designs view: the 11 approved designs, the chosen one large in a practice preview, and the bots that wear it. A design is not a bot; nothing here reads a bot's work or level. */
+export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, onShowInRoster, headingRef }: Props) {
   const holdersId = useId();
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [holdersOpen, setHoldersOpen] = useState(false);
@@ -68,7 +71,9 @@ export function SpectersView({ bots, specters, heroes, pendingCount, onAssign, o
       <div className="sa-showcase">
         <header className="sa-showcase__head">
           <div>
-            <h2>{SHOWCASE.heading}</h2>
+            <h2 ref={headingRef} tabIndex={-1}>
+              {SHOWCASE.heading}
+            </h2>
             <p className="sa-help">{SHOWCASE.intro}</p>
           </div>
           {pendingCount > 0 && <Button onClick={onAssign}>{SHOWCASE.assignButton(pendingCount)}</Button>}

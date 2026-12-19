@@ -696,3 +696,9 @@
 .specter-arena-root .sa-tokens {
   margin-top: 12px;
 }
+
+.specter-arena-root .sa-roster-views {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
