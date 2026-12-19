@@ -1,4 +1,7 @@
 import { MINION_DURATIONS_MS } from './AnimatedMinion';
+import { ROTATION_L5, canPlay, resolveAbilities, rotationOf } from './abilityEligibility';
+import type { AbilityResolution, EligibilityMode } from './abilityEligibility';
+import type { AbilitySlotId } from '../specters/abilitySlots';
 import type { MinionType } from './AnimatedMinion';
 import { COUNTER_GAP_MS, FLINCH_MS, MINION_COUNTER, RECOIL_ONLY_IMPACT_MS, combatTimingOf } from './heroCombat';
 import type { SceneModel } from './sceneModel';
@@ -8,8 +11,8 @@ import { ULTIMATE_GESTURE_TAIL_MS, ultimateImpactMs, ultimateTimingOf, ultimateT
 export const MAX_CONCURRENT_EXCHANGES = 8;
 /** At most this many Ultimates play at the same time; they count inside `MAX_CONCURRENT_EXCHANGES`. */
 export const MAX_CONCURRENT_ULTIMATES = 2;
-/** The rotation each Specter plays through, one step per exchange it starts: about 67% attacks, 17% casts and 17% Ultimates. */
-export const ROTATION = ['attack', 'attack', 'cast', 'attack', 'attack', 'ultimate'] as const;
+/** The level 5 to 9 rotation: about 67% attacks, 17% casts and 17% Ultimates. Lower and higher levels use the rotations in `abilityEligibility`. */
+export const ROTATION = ROTATION_L5;
 /** A Specter's first Ultimate is ready this long after the planner first sees it, seeded per Specter. */
 export const FIRST_ULTIMATE_DELAY_MS = [8_000, 18_000] as const;
 /** After an Ultimate, the same Specter's next one is not ready for this long, seeded per Specter. */
@@ -26,7 +29,7 @@ export const TURN_GAP_MS = 300;
  * A hero attack, a hero cast (a milestone was seen), a hero Ultimate or a recoil with nobody to cast it. All are decorative:
  * they read facts the scene model already holds and write nothing anywhere.
  */
-export type ExchangeKind = 'attack' | 'cast' | 'ultimate' | 'recoil';
+export type ExchangeKind = 'attack' | 'cast' | 'ultimate' | 'exalted' | 'recoil';
 
 /** What the minion reacts to; it sets how hard the recoil is. */
 export type Power = 'attack' | 'cast' | 'ultimate';
@@ -38,11 +41,14 @@ export interface Pair {
   heroId: string;
   workId: string;
   minionType: MinionType;
+  /** What this Specter's Bot may play, from the one resolver. Every path that starts a hero exchange reads it. */
+  abilities: AbilityResolution;
 }
 
 export interface Exchange {
   id: number;
-  kind: ExchangeKind;
+  /** Never `exalted`: no Exalted animation exists, so an Exalted request is built as a recoil. */
+  kind: Exclude<ExchangeKind, 'exalted'>;
   /** Null for a recoil with no hero. */
   bindingId: string | null;
   heroId: string | null;
@@ -71,7 +77,7 @@ interface Due {
   seed: number;
 }
 
-/** Where one Specter is in `ROTATION`, and when its next Ultimate may start. */
+/** Where one Specter is in its rotation (an index into the rotation its level allows), and when its next Ultimate may start. */
 export interface Rotation {
   step: number;
   ultimateReadyAtMs: number;
@@ -121,21 +127,25 @@ export const delayOf = (seed: number): number => CADENCE_MIN_MS + Math.floor((se
 const minionTypeOf = (size: 'minion' | 'encounter'): MinionType => (size === 'encounter' ? 'patchbrute' : 'patchling');
 
 /** Working heroes with a known timing row and an engaged, live enemy. `waiting`, `settled` and `unknown` heroes never attack. */
-export function pairsOf(model: SceneModel): Pair[] {
+export function pairsOf(model: SceneModel, mode: EligibilityMode = 'live'): Pair[] {
   const live = new Map(model.enemies.filter((enemy) => !enemy.defeated).map((enemy) => [enemy.workId, enemy]));
   const pairs: Pair[] = [];
   for (const specter of model.specters) {
     if (specter.condition !== 'working' || specter.heroId === null || combatTimingOf(specter.heroId) === null) continue;
+    const abilities = resolveAbilities({ bindingId: specter.bindingId, level: specter.level, xpReading: specter.xpReading, mode });
     for (const workId of specter.engagedWorkIds) {
       const enemy = live.get(workId);
-      if (enemy !== undefined) pairs.push({ key: `${specter.bindingId}:${workId}`, bindingId: specter.bindingId, heroId: specter.heroId, workId, minionType: minionTypeOf(enemy.size) });
+      if (enemy !== undefined) pairs.push({ key: `${specter.bindingId}:${workId}`, bindingId: specter.bindingId, heroId: specter.heroId, workId, minionType: minionTypeOf(enemy.size), abilities });
     }
   }
   return pairs;
 }
 
+/** A recorded scene has no historical level, so it resolves in `recap` mode and its Specters attack only. */
+export const eligibilityModeOf = (model: SceneModel): EligibilityMode => (model.mode === 'RECORDED' ? 'recap' : 'live');
+
 export const plannerInputOf = (model: SceneModel): PlannerInput => ({
-  pairs: pairsOf(model),
+  pairs: pairsOf(model, eligibilityModeOf(model)),
   liveWorkIds: new Set(model.enemies.filter((enemy) => !enemy.defeated).map((enemy) => enemy.workId)),
 });
 
@@ -173,18 +183,39 @@ interface Choice {
   rotation: Rotation;
 }
 
+/** The slot a Specter is on, in the rotation its level allows. */
+const slotOf = (rotation: Rotation, abilities: AbilityResolution): { kind: AbilitySlotId; index: number; length: number } => {
+  const steps = rotationOf(abilities);
+  const index = rotation.step % steps.length;
+  return { kind: steps[index] ?? 'attack', index, length: steps.length };
+};
+
 /**
- * What a Specter plays at its next start. An Ultimate step that cannot play yet becomes an attack (cooldown, cap) or a cast
- * (sheets not ready) and keeps its step; nothing is queued, so at most one Ultimate step is ever pending per Specter.
+ * What a Specter plays at its next start. A slot its Bot may not play (locked, unknown level, or no animation yet) is skipped
+ * and never queued. An Ultimate step that cannot play yet becomes an attack (cooldown, cap) or, only when casting is allowed, a
+ * cast (sheets not ready) and keeps its step; at most one Ultimate step is ever pending per Specter.
  */
-function chooseKind(rotation: Rotation, heroId: string, input: PlannerInput, active: readonly Exchange[], nowMs: number): Choice {
-  const advanceStep: Rotation = { ...rotation, step: (rotation.step + 1) % ROTATION.length };
-  const step = ROTATION[rotation.step];
-  if (step !== 'ultimate') return { kind: step ?? 'attack', rotation: advanceStep };
-  if (nowMs < rotation.ultimateReadyAtMs || ultimatesPlaying(active, nowMs) >= MAX_CONCURRENT_ULTIMATES) return { kind: 'attack', rotation };
-  if (input.ultimate?.failed.has(heroId) === true || ultimateTimingOf(heroId) === null) return { kind: 'cast', rotation: advanceStep };
-  if (input.ultimate?.ready.has(heroId) !== true) return { kind: 'cast', rotation };
-  return { kind: 'ultimate', rotation: { ...advanceStep, ultimateReadyAtMs: nowMs + rotation.cooldownMs } };
+function chooseKind(rotation: Rotation, pair: Pair, input: PlannerInput, active: readonly Exchange[], nowMs: number): Choice {
+  const { abilities, heroId } = pair;
+  const steps = rotationOf(abilities);
+  const stepAfter = (from: number): Rotation => ({ ...rotation, step: (from + 1) % steps.length });
+  const castOr = (cast: boolean): 'attack' | 'cast' => (cast ? 'cast' : 'attack');
+  let at = slotOf(rotation, abilities).index;
+  for (let tried = 0; tried < steps.length; tried += 1) {
+    const step = steps[at] ?? 'attack';
+    if (step === 'attack') return { kind: 'attack', rotation: stepAfter(at) };
+    if (step === 'cast') {
+      if (canPlay(abilities, 'cast')) return { kind: 'cast', rotation: stepAfter(at) };
+    } else if (step === 'ultimate' && canPlay(abilities, 'ultimate')) {
+      const keep = { ...rotation, step: at };
+      if (nowMs < rotation.ultimateReadyAtMs || ultimatesPlaying(active, nowMs) >= MAX_CONCURRENT_ULTIMATES) return { kind: 'attack', rotation: keep };
+      if (input.ultimate?.failed.has(heroId) === true || ultimateTimingOf(heroId) === null) return { kind: castOr(canPlay(abilities, 'cast')), rotation: stepAfter(at) };
+      if (input.ultimate?.ready.has(heroId) !== true) return { kind: castOr(canPlay(abilities, 'cast')), rotation: keep };
+      return { kind: 'ultimate', rotation: { ...stepAfter(at), ultimateReadyAtMs: nowMs + rotation.cooldownMs } };
+    }
+    at = (at + 1) % steps.length;
+  }
+  return { kind: 'attack', rotation: stepAfter(at) };
 }
 
 /**
@@ -196,18 +227,26 @@ export function ultimateWarmList(state: PlannerState, input: PlannerInput, nowMs
   for (const pair of eligiblePairs(input, nowMs)) {
     const rotation = state.rotation.get(pair.bindingId);
     const slot = state.due.get(pair.key);
-    if (rotation === undefined || slot === undefined || ROTATION[rotation.step] !== 'ultimate') continue;
+    if (rotation === undefined || slot === undefined || !canPlay(pair.abilities, 'ultimate') || slotOf(rotation, pair.abilities).kind !== 'ultimate') continue;
     if (Math.max(slot.atMs, rotation.ultimateReadyAtMs) - nowMs > ULTIMATE_WARM_LEAD_MS) continue;
     if (!wanted.some((entry) => entry.heroId === pair.heroId)) wanted.push({ heroId: pair.heroId, atMs: Math.max(slot.atMs, rotation.ultimateReadyAtMs) });
   }
   return wanted.sort((a, b) => a.atMs - b.atMs || (a.heroId < b.heroId ? -1 : 1)).slice(0, ULTIMATE_WARM_LIMIT).map((entry) => entry.heroId);
 }
 
+/** What a Bot may play in place of a request its level or XP reading does not allow: an Ultimate becomes a cast only when casting is allowed, anything else becomes an attack. */
+function downgraded(abilities: AbilityResolution, kind: Exclude<ExchangeKind, 'exalted'>): Exclude<ExchangeKind, 'exalted'> {
+  if (kind === 'recoil' || canPlay(abilities, kind)) return kind;
+  return kind === 'ultimate' && canPlay(abilities, 'cast') ? 'cast' : 'attack';
+}
+
 /** One exchange's whole timeline from its start: the arena planner and the Specters showcase practice target both build it here. */
 export function build(id: number, kind: ExchangeKind, pair: Pair | null, workId: string, minionType: MinionType, nowMs: number, strong: boolean): Exchange {
-  const timing = pair === null ? null : combatTimingOf(pair.heroId);
-  const phases = kind === 'ultimate' && pair !== null && timing !== null ? ultimateTimingOf(pair.heroId) : null;
-  const played: ExchangeKind = kind === 'ultimate' && phases === null ? 'cast' : kind;
+  // No Exalted animation exists yet: an Exalted request builds the hero-less shape a missing hero does, and the planner never starts one.
+  const asked = kind === 'exalted' ? 'recoil' : pair === null ? kind : downgraded(pair.abilities, kind);
+  const timing = pair === null || asked === 'recoil' ? null : combatTimingOf(pair.heroId);
+  const phases = asked === 'ultimate' && pair !== null && timing !== null ? ultimateTimingOf(pair.heroId) : null;
+  const played = asked === 'ultimate' && phases === null ? (pair !== null && canPlay(pair.abilities, 'cast') ? 'cast' : 'attack') : asked;
   const length = timing === null ? 0 : phases !== null ? phases.charge + phases.launch + ULTIMATE_GESTURE_TAIL_MS : played === 'cast' ? timing.cast : timing.attack;
   const impact = timing === null ? RECOIL_ONLY_IMPACT_MS : phases !== null ? ultimateImpactMs(phases) : played === 'cast' ? timing.castImpact : timing.attackImpact;
   const fxEnd = phases !== null ? nowMs + ultimateTotalMs(phases) : nowMs + length;
@@ -307,7 +346,7 @@ export function advance(previous: PlannerState, input: PlannerInput, nowMs: numb
       continue;
     }
     const current = rotation.get(pair.bindingId) ?? newRotation(pair.bindingId, nowMs);
-    const choice = chooseKind(current, pair.heroId, input, active, nowMs);
+    const choice = chooseKind(current, pair, input, active, nowMs);
     rotation.set(pair.bindingId, choice.rotation);
     const exchange = build(nextId, choice.kind, pair, pair.workId, pair.minionType, nowMs, false);
     nextId += 1;
@@ -337,11 +376,11 @@ export function requestCast(previous: PlannerState, input: PlannerInput, workId:
   if (!input.liveWorkIds.has(workId)) return state;
   if (state.active.some((exchange) => exchange.kind === 'ultimate' && exchange.workId === workId && nowMs < exchange.hitEndMs)) return state;
   const candidates = eligiblePairs(input, nowMs)
-    .filter((pair) => pair.workId === workId).sort((a, b) => (a.bindingId < b.bindingId ? -1 : a.bindingId > b.bindingId ? 1 : 0));
+    .filter((pair) => pair.workId === workId && canPlay(pair.abilities, 'cast')).sort((a, b) => (a.bindingId < b.bindingId ? -1 : a.bindingId > b.bindingId ? 1 : 0));
   const withoutThisEnemy = state.active.filter((exchange) => exchange.workId !== workId);
   const hero = candidates.find((pair) => !withoutThisEnemy.some((exchange) => exchange.bindingId === pair.bindingId && exchange.flinchEndMs > nowMs));
   const kind: ExchangeKind = hero !== undefined && layerCount(withoutThisEnemy) < MAX_CONCURRENT_EXCHANGES ? 'cast' : 'recoil';
-  const minionType = candidates[0]?.minionType ?? 'patchling';
+  const minionType = eligiblePairs(input, nowMs).find((pair) => pair.workId === workId)?.minionType ?? 'patchling';
   const exchange = build(state.nextId, kind, kind === 'cast' ? (hero ?? null) : null, workId, minionType, nowMs, true);
   const due = new Map(state.due);
   if (kind === 'cast' && hero !== undefined) due.set(hero.key, { atMs: exchange.heroEndMs + delayOf(nextSeed(state.due.get(hero.key)?.seed ?? seedOf(hero.key))), seed: nextSeed(state.due.get(hero.key)?.seed ?? seedOf(hero.key)) });

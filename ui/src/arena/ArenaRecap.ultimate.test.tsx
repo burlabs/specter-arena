@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 describe('Ultimates in a recap (shared contract SC-5)', () => {
-  it('plays while the recap plays, stops at once on Pause, and does not catch up on Play', async () => {
+  it('plays Attack only while the recap plays (no historical level), stops at once on Pause, and does not catch up on Play', async () => {
     mount();
     await flush();
     await choose('Today');
@@ -62,7 +62,8 @@ describe('Ultimates in a recap (shared contract SC-5)', () => {
       moves = Math.max(moves, heroes());
     });
     expect(moves).toBeGreaterThan(0);
-    expect(ultimates).toBeGreaterThan(0);
+    expect(ultimates).toBe(0);
+    expect(document.querySelector('.sa-hero.sa-is-cast, .sa-hero.sa-is-ultimate')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     await flush();
     expect(layers()).toBe(0);
