@@ -22,9 +22,9 @@ Four verification columns (`MIGRATION_STATUS.md` format). Each is `-` (not start
 
 | Status | Count | Batches |
 |---|---|---|
-| implemented | 2 | T00, T02 |
-| partial | 3 | T01, T05, T24 |
-| missing | 23 | T03, T04, T06, T07, T08, T09, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20, T21, T22, T23, T25, T26, T27 |
+| implemented | 3 | T00, T02, T06 |
+| partial | 4 | T01, T05, T07, T24 |
+| missing | 21 | T03, T04, T08, T09, T10, T11, T12, T13, T14, T15, T16, T17, T18, T19, T20, T21, T22, T23, T25, T26, T27 |
 
 Total 28. T00 and T02 are "implemented" with their Impl and Auto cells `done`. T01 stays "partial": FP-37-F2 (https://github.com/burlabs/specter-arena/pull/260) raised the map from 36.5% to 76.4% of the Arena content box at 1440x900, short of the about-80% target. The Browser and Crew cells for FP-37 stay `-`; the owner skipped the installed-Crew check on 2026-12-17.
 
