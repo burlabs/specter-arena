@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { RecapV1 } from '../contracts/types';
 import { useSourceMode } from '../host';
 import { Time, TimeFormatContext } from '../observatory/Time';
@@ -20,17 +20,21 @@ import { RecapScrubBar } from './RecapScrubBar';
 import { ARENA } from './copy';
 import { enemyEffect } from './effectMap';
 import { NOT_COLLECTED_WORDS, RECAP, spanWords } from './recapCopy';
+import { drawnModelOf } from './drawn';
+import { recapClock } from './frame/animationClock';
+import { useArenaSceneFrame } from './frame/useArenaSceneFrame';
 import { crossings } from './recapCues';
 import { createFrameSource } from './recapFrames';
 import { isMondayToday } from './recapPeriods';
 import type { RecapKind } from './recapPeriods';
-import { buildTimeline, markerAt, playToSource } from './recapTimeline';
+import { buildTimeline, markerAt, playToSource, sourceToPlay } from './recapTimeline';
 import { buildSceneModel } from './sceneModel';
 import type { ArenaSelection } from './selection';
 import type { PresentationCue } from './PresentationCueLayer';
 import { useArenaExchanges } from './useArenaExchanges';
 import { useRecap } from './useRecap';
 import { useRecapPlayer } from './useRecapPlayer';
+import { useScenePlacement } from './useScenePlacement';
 
 interface Props extends ArenaProps {
   kind: RecapKind;
@@ -99,6 +103,11 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
   const models = useMemo(() => ({ scene: buildSceneModel(frame.inputs), list: buildSceneModel(frame.inputs, Infinity) }), [frame.inputs]);
   const animate = allowed && player.playing;
   const exchanges = useArenaExchanges(models.scene, animate, NO_RISES);
+  const drawnScene = useMemo(() => drawnModelOf(models.scene), [models]);
+  const placement = useScenePlacement(drawnScene);
+  const cursor = useRef(0);
+  cursor.current = player.playMs;
+  const clock = useMemo(() => recapClock(() => cursor.current, (sourceMs) => sourceToPlay(timeline, sourceMs)), [timeline]);
 
   useEffect(() => {
     if (!animate) setCues((current) => (current.length === 0 ? current : []));
@@ -107,6 +116,7 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
   const celebrating = useMemo(() => new Set(cues.map((cue) => cue.workId)), [cues]);
 
   const [selection, setSelection] = useState<ArenaSelection | null>(null);
+  useArenaSceneFrame({ mode: 'recap', target: `${kind}:${recap.fromMs}`, model: models.scene, placement, selection, exchanges, cues, summons: null, clock, animate });
   const [railOpen, setRailOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const listId = useId();
@@ -177,6 +187,7 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
             onCueComplete={completeCue}
             exchanges={exchanges}
             collectorPaused={false}
+            placement={placement}
           />
           <ArenaInspector
             selection={selection}

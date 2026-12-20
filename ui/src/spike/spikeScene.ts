@@ -1,12 +1,19 @@
 // SPECTER-SPIKE-ONLY: Three.js compatibility spike (FP-38).
-export type SpikeEntity = { bindingId: string; x: number; z: number };
-export type OnSelect = (bindingId: string | null) => void;
+import type { ArenaSceneFrame } from '../arena/frame/sceneFrame.ts';
 
-/** TEST DATA for the T05 seam stub: two fixed fake entities, never live scene data. */
-export const SPIKE_ENTITIES: readonly SpikeEntity[] = [
-  { bindingId: 'spike-test-a', x: -1.4, z: 0.6 },
-  { bindingId: 'spike-test-b', x: 1.4, z: 0.9 },
-];
+/** One drawn marker: a frame entity on the spike's small ground plane. `id` is a Bot's `bindingId` or a task id. */
+export type SpikeMarker = { id: string; kind: 'specter' | 'task'; x: number; z: number };
+
+const GROUND_SPAN = 8;
+
+/** The frame's map-normalised placements on the spike ground (X by 8 units, Z by the map's aspect). Entities with no placement are not drawn. */
+export function markersOfFrame(frame: ArenaSceneFrame | null): SpikeMarker[] {
+  if (frame === null) return [];
+  const depth = (GROUND_SPAN * frame.map.height) / frame.map.width;
+  const at = (id: string, kind: SpikeMarker['kind'], placement: { x: number; y: number } | null): SpikeMarker[] =>
+    placement === null ? [] : [{ id, kind, x: (placement.x - 0.5) * GROUND_SPAN, z: (placement.y - 0.5) * depth }];
+  return [...frame.specters.flatMap((specter) => at(specter.bindingId, 'specter', specter.placement)), ...frame.tasks.flatMap((task) => at(task.taskId, 'task', task.placement))];
+}
 
 /** Printed into the built panel so a spike bundle is recognisable (comments do not survive minification) and `check:fixtures` can refuse it. */
 export const SPIKE_MARKER = 'SPECTER-SPIKE-ONLY';

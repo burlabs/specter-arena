@@ -84,7 +84,7 @@ function addBridge(group: Group): void {
   for (const part of [deck, rail(PILOT.laneWidth / 2 - 0.2), rail(-(PILOT.laneWidth / 2 - 0.2))]) group.add(part, outlined(part));
 }
 
-export type BlockoutScene = { scene: Scene; markers: Map<string, Mesh> };
+export type BlockoutScene = { scene: Scene; markers: Map<string, Mesh>; world: Group };
 
 export function buildBlockoutScene(): BlockoutScene {
   const scene = new Scene();
@@ -113,5 +113,5 @@ export function buildBlockoutScene(): BlockoutScene {
     world.add(mesh);
   }
   scene.add(world);
-  return { scene, markers };
+  return { scene, markers, world };
 }

@@ -13,11 +13,15 @@ import { ArenaRail } from './ArenaRail';
 import type { SpecterReading } from './ArenaRail';
 import { ArenaStats } from './ArenaStats';
 import { ArenaToolbar } from './ArenaToolbar';
-import { BattlefieldScene, isDrawn } from './BattlefieldScene';
+import { BattlefieldScene } from './BattlefieldScene';
 import { BotsOnField } from './BotsOnField';
 import { FooterLegend, OperationalDetails } from './OperationalDetails';
 import { ARENA } from './copy';
 import { criticalStatesOf } from './arenaStatus';
+import { drawnModelOf, isDrawn } from './drawn';
+import { liveClock } from './frame/animationClock';
+import { useArenaSceneFrame } from './frame/useArenaSceneFrame';
+import { useScenePlacement } from './useScenePlacement';
 import { enemyEffect } from './effectMap';
 import { MARKS, mark } from './marks';
 import { buildSceneModel } from './sceneModel';
@@ -149,6 +153,10 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
   const heroIds = useMemo(() => (heroKey === '' ? [] : heroKey.split(',')), [heroKey]);
   const summoning = useSummoning(heroIds, models !== null, motion.animate && !collectorPaused);
   const exchanges = useArenaExchanges(models?.scene ?? null, motion.animate && !collectorPaused, celebrations.rises, summoning.holdUntil);
+  const drawnScene = useMemo(() => (models === null ? null : drawnModelOf(models.scene)), [models]);
+  const placement = useScenePlacement(drawnScene);
+  const [clock] = useState(() => liveClock(Date.now(), () => performance.now()));
+  useArenaSceneFrame({ mode: 'live', target: 'arena', model: models?.scene ?? null, placement, selection, exchanges, cues, summons: summoning.slots, clock, animate: motion.animate && !collectorPaused });
   const items = useMemo(() => new Map((snapshot?.items ?? []).map((item) => [item.taskId, item])), [snapshot]);
   const drawn = useMemo(() => new Set(models?.scene.enemies.map((enemy) => enemy.workId) ?? []), [models]);
 
@@ -240,7 +248,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
         <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
           <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
             <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} />
+            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} placement={placement} />
             <ArenaInspector
               selection={selection}
               list={models.list}

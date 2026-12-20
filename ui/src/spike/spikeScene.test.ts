@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseSpikeFlag, readSpikeFlag, SPIKE_ENTITIES, SPIKE_FLAG_KEY } from './spikeScene.ts';
+import { sampleFrame } from '../../test-support/arena-frame.ts';
+import { markersOfFrame, parseSpikeFlag, readSpikeFlag, SPIKE_FLAG_KEY } from './spikeScene.ts';
 
 afterEach(() => {
   window.localStorage.clear();
@@ -28,8 +29,26 @@ describe('readSpikeFlag', () => {
   });
 });
 
-describe('test entities', () => {
-  it('are two fixed fake bindings with binding-id shaped keys', () => {
-    expect(SPIKE_ENTITIES.map((entity) => entity.bindingId)).toEqual(['spike-test-a', 'spike-test-b']);
+describe('markersOfFrame', () => {
+  it('turns the frame’s Bots and tasks into markers keyed by bindingId and task id', () => {
+    const frame = sampleFrame();
+    const markers = markersOfFrame(frame);
+    expect(markers.filter((marker) => marker.kind === 'specter').map((marker) => marker.id)).toEqual(['spike-test-a', 'spike-test-b']);
+    expect(markers.filter((marker) => marker.kind === 'task').map((marker) => marker.id)).toEqual(frame.tasks.map((task) => task.taskId));
+  });
+
+  it('maps map-normalised placements onto the ground plane, centred, with the map’s aspect', () => {
+    const frame = sampleFrame();
+    const first = frame.specters[0]!;
+    const marker = markersOfFrame(frame)[0]!;
+    expect(marker.x).toBeCloseTo((first.placement!.x - 0.5) * 8);
+    expect(marker.z).toBeCloseTo((first.placement!.y - 0.5) * 8 * (frame.map.height / frame.map.width));
+  });
+
+  it('draws nothing for no frame, and skips an entity with no placement', () => {
+    expect(markersOfFrame(null)).toEqual([]);
+    const frame = sampleFrame();
+    const unplaced = { ...frame, specters: frame.specters.map((specter) => ({ ...specter, placement: null })), tasks: [] };
+    expect(markersOfFrame(unplaced)).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { publishSample, sampleFrame as sampleFrameForPanel, unpublishSample } from '../../../test-support/arena-frame.ts';
 import { BlockoutPanel } from './BlockoutPanel.tsx';
 import type { RendererLike } from './blockoutRenderer.ts';
 import { WORLD_DEPTH } from './worldConfig.ts';
@@ -42,6 +43,27 @@ afterEach(() => {
 
 const camera = () => screen.getByTestId('blockout-camera').textContent ?? '';
 const button = (name: string) => screen.getByRole('button', { name });
+
+describe('BlockoutPanel with the Arena frame', () => {
+  afterEach(unpublishSample);
+
+  it('says there is no frame until the Arena publishes one', () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    expect(screen.getByTestId('blockout-entities').textContent).toBe('none yet');
+  });
+
+  it('reads the frame the Arena published and redraws when the next one arrives', async () => {
+    publishSample();
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    await waitFor(() => expect(screen.getByTestId('blockout-entities').textContent).toBe('2 Bots and 2 tasks, live frame, generation 0'));
+    const before = renderer.render.mock.calls.length;
+    act(() => {
+      publishSample({ ...sampleFrameForPanel(), generation: 1 });
+    });
+    await waitFor(() => expect(screen.getByTestId('blockout-entities').textContent).toContain('generation 1'));
+    expect(renderer.render.mock.calls.length).toBeGreaterThan(before);
+  });
+});
 
 describe('BlockoutPanel', () => {
   it('mounts a scoped style, renders a first frame and reports the renderer', async () => {

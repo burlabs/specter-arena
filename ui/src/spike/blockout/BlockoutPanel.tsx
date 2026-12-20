@@ -7,6 +7,7 @@ import type { CameraState, Viewport } from './blockoutCamera.ts';
 import { BlockoutMinimap } from './BlockoutMinimap.tsx';
 import { startBlockout } from './blockoutRenderer.ts';
 import type { BlockoutHandle, BlockoutOptions, FrameStats } from './blockoutRenderer.ts';
+import { useSceneFrame } from '../useSceneFrame.ts';
 import { MARKERS, worldToNormalized } from './worldConfig.ts';
 import type { WorldPoint } from './worldConfig.ts';
 
@@ -82,6 +83,11 @@ export function BlockoutPanel({ createRenderer }: Props) {
     return () => observer.disconnect();
   }, []);
 
+  const frame = useSceneFrame();
+  useEffect(() => {
+    handleRef.current?.setFrame(frame);
+  }, [frame, failure]);
+
   useEffect(() => {
     if (viewport.width > 0) handleRef.current?.update(camera, viewport);
   }, [camera, viewport, failure]);
@@ -122,7 +128,7 @@ export function BlockoutPanel({ createRenderer }: Props) {
   return (
     <section className="specter-arena-blockout-root" data-specter-spike="SPECTER-SPIKE-ONLY" aria-label="Three.js blockout (developer only)">
       <p className="specter-arena-blockout-banner">
-        TEST FIXTURE: T07 blockout. Developer panel, not a feature. Markers are fixtures, not Bots. Geometry is procedural.
+        TEST FIXTURE: T07 blockout. Developer panel, not a feature. The four cones are fixtures, not Bots. Gold and blue markers are the Arena's real Bots and tasks from its published frame. Geometry is procedural.
       </p>
       <div className="specter-arena-blockout-body">
         <div className="specter-arena-blockout-main">
@@ -179,6 +185,10 @@ export function BlockoutPanel({ createRenderer }: Props) {
         <dd>{info.webgl2 === null ? 'unknown' : info.webgl2 ? 'yes' : 'no'}</dd>
         <dt>renderer</dt>
         <dd>{info.renderer ?? 'none'}</dd>
+        <dt>Arena frame</dt>
+        <dd data-testid="blockout-entities">
+          {frame === null ? 'none yet' : `${frame.specters.filter((specter) => specter.placement !== null).length} Bots and ${frame.tasks.filter((task) => task.placement !== null).length} tasks, ${frame.mode} frame, generation ${frame.generation}`}
+        </dd>
         <dt>markers (px)</dt>
         <dd data-testid="blockout-markers">
           {viewport.width === 0

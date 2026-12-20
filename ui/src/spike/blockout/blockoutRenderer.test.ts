@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { startBlockout } from './blockoutRenderer.ts';
 import type { BlockoutHandle, RendererLike } from './blockoutRenderer.ts';
 import { FIT_CAMERA } from './blockoutCamera.ts';
+import { sampleFrame } from '../../../test-support/arena-frame.ts';
 
 function stubRenderer() {
   const calls = { render: 0, sizes: [] as number[][], disposed: 0 };
@@ -24,6 +25,26 @@ function start(extra: Partial<Parameters<typeof startBlockout>[0]> = {}) {
   if ('failure' in result) throw new Error(result.failure);
   return { handle: result.handle, calls, onInfo };
 }
+
+describe('startBlockout frame', () => {
+  it('redraws when a frame arrives after the first camera update, and not before one', () => {
+    const { handle, calls } = start();
+    handle.setFrame(sampleFrame());
+    expect(calls.render).toBe(0);
+    handle.update(FIT_CAMERA, VIEWPORT);
+    handle.setFrame(sampleFrame());
+    handle.setFrame(null);
+    expect(calls.render).toBe(3);
+  });
+
+  it('ignores a frame after dispose', () => {
+    const { handle, calls } = start();
+    handle.update(FIT_CAMERA, VIEWPORT);
+    handle.dispose();
+    handle.setFrame(sampleFrame());
+    expect(calls.render).toBe(1);
+  });
+});
 
 describe('startBlockout', () => {
   it('reports the renderer, sizes it once per container size and renders on every update', () => {
