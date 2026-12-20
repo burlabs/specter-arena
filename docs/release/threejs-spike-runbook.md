@@ -11,7 +11,7 @@ Give each step's result as pass or fail plus anything odd.
 5. In the app's DevTools console run `localStorage.setItem('specter-arena:three-spike:v1','{"v":1,"on":true}')` and reload. Expected: a dashed "Three.js spike (developer only)" panel under the Arena.
 6. Read the panel and report: WebGL2 yes or no; the renderer string (a software renderer is a fail for C1); texture result; model result with its fetch status; the CSP probes and violations; the frame-time line.
 7. In a terminal, with `<port>` from the Crew URL: `for f in test-fixture.glb test-fixture.glb.json; do curl -s -o /dev/null -w "$f %{http_code} %{content_type}\n" http://127.0.0.1:<port>/apps/specter-arena/ui/spike/$f; done; curl -s -o /dev/null -w "png %{http_code} %{content_type}\n" http://127.0.0.1:<port>/apps/specter-arena/ui/summoning/abyssal-summoning-strip.png`. Expected: `403 application/json; charset=utf-8`, `200 application/json`, `200 image/png`.
-8. Press "Select spike-test-a" and click a cube. Expected: the panel shows the selected id.
+8. Press the first "Select <id>" button (a Bot of the Arena above) and click a cube. Expected: the panel shows the selected id. The cubes are the Arena's real Bots and tasks.
 9. Resize the window and navigate away and back five times. Expected: no console error, frame time does not grow, the Arena works.
 10. Turn the flag off: `localStorage.removeItem('specter-arena:three-spike:v1')` and reload. Expected: panel gone.
 11. Restore the app to the `sourceCommit` from step 2: `kirocrew app update specter-arena --source <a clean clone at that commit>`. Expected: `kirocrew app list` shows the app enabled.

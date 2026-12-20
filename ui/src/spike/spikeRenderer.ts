@@ -24,7 +24,9 @@ import { DIRECT_GLB_URL, fetchModelBytes, MODEL_URL, probeStatus, STRIP_FRAMES, 
 import type { FetchFn } from './spikeAssets.ts';
 import { MAX_VIOLATIONS } from './spikeReport.ts';
 import type { ReportPatch, SpikeReport, SpikeStep } from './spikeReport.ts';
-import type { OnSelect, SpikeEntity } from './spikeScene.ts';
+import { markersOfFrame } from './spikeScene.ts';
+import type { ArenaSceneFrame } from '../arena/frame/sceneFrame.ts';
+import type { SceneRendererCallbacks } from '../arena/frame/rendererContract.ts';
 
 export const THREE_VERSION = REVISION;
 export const FRAME_SAMPLE = 60;
@@ -35,14 +37,15 @@ const IDLE_COLOR = 0x6c8cff;
 export type SpikeOptions = {
   canvas: HTMLCanvasElement;
   container: HTMLElement;
-  entities: readonly SpikeEntity[];
-  onSelect: OnSelect;
+  /** The frame the Arena published, or null while it has none. Later frames arrive through `setFrame`. */
+  frame: ArenaSceneFrame | null;
+  onSelect: SceneRendererCallbacks['onSelect'];
   patch: ReportPatch;
   reducedMotion: boolean;
   fetchFn?: FetchFn;
 };
 
-export type SpikeHandle = { select: (bindingId: string | null) => void; dispose: () => void };
+export type SpikeHandle = { select: (entityId: string | null) => void; setFrame: (frame: ArenaSceneFrame | null) => void; dispose: () => void };
 
 const failed = (detail: string): SpikeStep => ({ state: 'failed', detail });
 const ok = (detail: string): SpikeStep => ({ state: 'ok', detail });
@@ -101,7 +104,7 @@ async function probeCsp(fetchFn: FetchFn, patch: ReportPatch, isDisposed: () => 
  * finish after `dispose` are ignored. Never throws: a failure to create the WebGL context is reported as a fallback.
  */
 export function startSpike(options: SpikeOptions): SpikeHandle {
-  const { canvas, container, entities, onSelect, patch, reducedMotion } = options;
+  const { canvas, container, onSelect, patch, reducedMotion } = options;
   const fetchFn: FetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
   let disposed = false;
   const isDisposed = () => disposed;
@@ -114,7 +117,7 @@ export function startSpike(options: SpikeOptions): SpikeHandle {
     renderer = new WebGLRenderer({ canvas, antialias: true });
   } catch (error) {
     update((report) => ({ ...report, fallback: `WebGL unavailable: ${messageOf(error)}` }));
-    return { select: () => undefined, dispose: () => undefined };
+    return { select: () => undefined, setFrame: () => undefined, dispose: () => undefined };
   }
   update((report) => ({ ...report, ...describeRenderer(renderer) }));
   renderer.outputColorSpace = SRGBColorSpace;
@@ -134,21 +137,39 @@ export function startSpike(options: SpikeOptions): SpikeHandle {
   scene.add(ground);
 
   const markers = new Map<string, Mesh>();
-  for (const entity of entities) {
-    const marker = new Mesh(new BoxGeometry(0.8, 0.8, 0.8), new MeshStandardMaterial({ color: IDLE_COLOR }));
-    marker.position.set(entity.x, 0.4, entity.z);
-    marker.userData.bindingId = entity.bindingId;
-    markers.set(entity.bindingId, marker);
-    scene.add(marker);
-  }
+  const syncMarkers = (frame: ArenaSceneFrame | null) => {
+    const wanted = markersOfFrame(frame);
+    const keep = new Set(wanted.map((marker) => marker.id));
+    for (const [id, mesh] of markers) {
+      if (keep.has(id)) continue;
+      scene.remove(mesh);
+      disposeTree(mesh);
+      markers.delete(id);
+    }
+    for (const entity of wanted) {
+      let marker = markers.get(entity.id);
+      if (marker === undefined) {
+        const size = entity.kind === 'specter' ? 0.8 : 0.4;
+        marker = new Mesh(new BoxGeometry(size, size, size), new MeshStandardMaterial({ color: IDLE_COLOR }));
+        marker.userData.entityId = entity.id;
+        markers.set(entity.id, marker);
+        scene.add(marker);
+      }
+      marker.position.set(entity.x, entity.kind === 'specter' ? 0.4 : 0.2, entity.z);
+    }
+  };
+  syncMarkers(options.frame);
   const spinner = new Mesh(new ConeGeometry(0.4, 0.9, 6), new MeshStandardMaterial({ color: 0xe86a92 }));
   spinner.position.set(0, 0.45, 2.2);
   scene.add(spinner);
 
   let selected: string | null = null;
-  const select = (bindingId: string | null) => {
-    selected = bindingId !== null && markers.has(bindingId) ? bindingId : null;
+  const paint = () => {
     for (const [id, marker] of markers) (marker.material as MeshStandardMaterial).color.setHex(id === selected ? SELECTED_COLOR : IDLE_COLOR);
+  };
+  const select = (entityId: string | null) => {
+    selected = entityId !== null && markers.has(entityId) ? entityId : null;
+    paint();
     update((report) => ({ ...report, selected }));
     onSelect(selected);
     if (reducedMotion) renderOnce();
@@ -221,7 +242,7 @@ export function startSpike(options: SpikeOptions): SpikeHandle {
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     const hit = raycaster.intersectObjects([...markers.values()], false)[0];
-    select((hit?.object.userData.bindingId as string | undefined) ?? null);
+    select((hit?.object.userData.entityId as string | undefined) ?? null);
   };
   canvas.addEventListener('pointerdown', onPointerDown);
 
@@ -291,6 +312,13 @@ export function startSpike(options: SpikeOptions): SpikeHandle {
 
   return {
     select,
+    setFrame: (frame) => {
+      if (disposed) return;
+      syncMarkers(frame);
+      if (selected !== null && !markers.has(selected)) select(null);
+      else paint();
+      if (reducedMotion) renderOnce();
+    },
     dispose: () => {
       if (disposed) return;
       disposed = true;

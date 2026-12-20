@@ -3,7 +3,7 @@ import { fake, fakeGltfLoader, fakeThree, FakeMaterial, FakeObject, FakeTexture 
 import type { FetchFn } from './spikeAssets.ts';
 import { initialReport } from './spikeReport.ts';
 import type { SpikeReport } from './spikeReport.ts';
-import { SPIKE_ENTITIES } from './spikeScene.ts';
+import { sampleFrame } from '../../test-support/arena-frame.ts';
 
 vi.mock('three', async () => (await import('../../test-support/fake-three.ts')).fakeThree);
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => (await import('../../test-support/fake-three.ts')).fakeGltfLoader);
@@ -47,7 +47,7 @@ function setup(options: { reducedMotion?: boolean; fetchFn?: FetchFn } = {}) {
   const handle = startSpike({
     canvas,
     container,
-    entities: SPIKE_ENTITIES,
+    frame: sampleFrame(),
     onSelect,
     patch: (change) => {
       report = change(report);
@@ -162,7 +162,7 @@ describe('startSpike', () => {
   it('selects the entity under a pointer press and clears on a miss', () => {
     const { canvas, handle, onSelect, report } = setup();
     const target = new FakeObject();
-    target.userData.bindingId = 'spike-test-b';
+    target.userData.entityId = 'spike-test-b';
     fake.hits = [{ object: target }];
     canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, clientY: 50 }));
     expect(onSelect).toHaveBeenLastCalledWith('spike-test-b');
@@ -171,6 +171,31 @@ describe('startSpike', () => {
     canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 1, clientY: 1 }));
     expect(onSelect).toHaveBeenLastCalledWith(null);
     expect(report().selected).toBeNull();
+    handle.dispose();
+  });
+
+  it('adds, moves and removes markers when a new frame arrives, and drops a selection whose entity left', () => {
+    const { handle, onSelect, report } = setup();
+    const frame = sampleFrame();
+    handle.select('spike-test-a');
+    handle.setFrame({ ...frame, specters: frame.specters.slice(1), tasks: [] });
+    expect(report().selected).toBeNull();
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+    handle.select('spike-test-b');
+    expect(report().selected).toBe('spike-test-b');
+    handle.setFrame(frame);
+    expect(report().selected).toBe('spike-test-b');
+    handle.setFrame(null);
+    expect(report().selected).toBeNull();
+    handle.dispose();
+    handle.setFrame(frame);
+  });
+
+  it('renders on demand when a frame arrives with reduced motion', () => {
+    const { handle } = setup({ reducedMotion: true });
+    const before = fake.renderers[0]?.renders ?? 0;
+    handle.setFrame(sampleFrame());
+    expect(fake.renderers[0]?.renders).toBe(before + 1);
     handle.dispose();
   });
 

@@ -4,6 +4,8 @@ import { describeRenderer, disposeTree } from '../spikeRenderer.ts';
 import { threeCameraParams } from './blockoutCamera.ts';
 import type { CameraState, Viewport } from './blockoutCamera.ts';
 import { buildBlockoutScene } from './blockoutScene.ts';
+import { createEntityMarkers } from './entityMarkers.ts';
+import type { ArenaSceneFrame } from '../../arena/frame/sceneFrame.ts';
 
 export type RendererLike = Pick<WebGLRenderer, 'setSize' | 'render' | 'dispose' | 'getContext' | 'capabilities'>;
 export type FrameStats = { frames: number; avgFrameMs: number | null; maxFrameMs: number | null; avgRenderMs: number | null };
@@ -19,6 +21,8 @@ export type BlockoutOptions = {
 };
 
 export type BlockoutHandle = {
+  /** Draws the Arena's entities as markers. Null removes them. The frame is only read. */
+  setFrame: (frame: ArenaSceneFrame | null) => void;
   update: (state: CameraState, viewport: Viewport) => void;
   /** Renders `frames` animation frames, each with a slightly moved camera so no frame is a repeat, and resolves with the timings. */
   measure: (frames: number) => Promise<FrameStats>;
@@ -41,7 +45,8 @@ export function startBlockout(options: BlockoutOptions): StartResult {
   }
   options.onInfo(describeRenderer(renderer as WebGLRenderer));
 
-  const { scene } = buildBlockoutScene();
+  const { scene, world } = buildBlockoutScene();
+  const entities = createEntityMarkers(world);
   const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2);
   let current: { state: CameraState; viewport: Viewport } | null = null;
   let disposed = false;
@@ -56,6 +61,11 @@ export function startBlockout(options: BlockoutOptions): StartResult {
 
   return {
     handle: {
+      setFrame: (frame) => {
+        if (disposed) return;
+        entities.sync(frame);
+        if (current !== null) renderer.render(scene, camera);
+      },
       update: (state, viewport) => {
         if (disposed) return;
         const resized = current === null || current.viewport.width !== viewport.width || current.viewport.height !== viewport.height;

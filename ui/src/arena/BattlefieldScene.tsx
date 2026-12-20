@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
-import type { HeroId } from '../contracts/types';
 import { tokenInitials } from '../specters/model';
 import { AnimatedMinion } from './AnimatedMinion';
 import { AnimatedSpecter } from './AnimatedSpecter';
@@ -29,10 +28,11 @@ import { ARENA_INTRINSIC } from './mapLayout';
 import { MINIMAP_CLOSED_BOX, chooseCorner, minimapBox } from './overlayCorner';
 import { useTokenObstacles } from './useTokenObstacles';
 import { MINION_SCALE, heroSizePx, minionBasePx } from './minionSize';
-import { placeHeroes } from './heroPlacement';
-import { assignFans, assignSlots, blockedSlots, fanTaskPoints, placeScene, slotIdsOf } from './sceneLayout';
-import type { Placement, Point } from './sceneLayout';
-import type { SceneEnemy, SceneModel, SceneSpecter } from './sceneModel';
+import { drawnModelOf } from './drawn';
+import type { DrawnSpecter } from './drawn';
+import type { Placement } from './sceneLayout';
+import { useScenePlacement } from './useScenePlacement';
+import type { SceneEnemy, SceneModel } from './sceneModel';
 import { isSelected } from './selection';
 import type { ArenaSelection } from './selection';
 import type { ArenaMotion } from './useArenaMotion';
@@ -63,6 +63,8 @@ interface Props {
   summons?: SceneSummons;
   /** Where the zoom and pause controls are drawn: the Arena toolbar's row. Without a host they sit above the map. */
   hudHost?: HTMLElement | null;
+  /** Where everyone stands, from the Arena's one `useScenePlacement`, so the frame and this scene read the same points. Without it the scene computes its own. */
+  placement?: Placement;
 }
 
 export interface SceneSummons {
@@ -83,10 +85,6 @@ function MarkerIcon({ kind }: { kind: MarkerKind }) {
   if (kind === 'assistance') return <MarkerAssistanceSvg {...common} />;
   return <MarkerCoverageUnknownSvg {...common} />;
 }
-
-/** A bot with a hero. A bot with no Specter yet is not drawn: the rail lists it instead. */
-type DrawnSpecter = SceneSpecter & { heroId: HeroId; specterName: string };
-export const isDrawn = (specter: SceneSpecter): specter is DrawnSpecter => specter.heroId !== null && specter.specterName !== null;
 
 function botTokenName(specter: DrawnSpecter): string {
   // The printed bot name and the "×N attempts" badge come first and in the printed order, so the accessible name contains the visible text.
@@ -248,8 +246,8 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * The map, the tokens and the camera. Everything here is presentation: camera, pause and animation live in
  * React state and CSS only, and nothing in this file calls the backend except the three read-only art fetches.
  */
-export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null }: Props) {
-  const model = useMemo(() => ({ ...fullModel, specters: fullModel.specters.filter(isDrawn) }), [fullModel]);
+export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null, placement: placementFrom }: Props) {
+  const model = useMemo(() => drawnModelOf(fullModel), [fullModel]);
   const mapArt = useSceneAsset('arena-map');
   const patchling = useSceneAsset('minion-patchling-sprite');
   const patchbrute = useSceneAsset('minion-patchbrute-sprite');
@@ -268,27 +266,8 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
     [size, intrinsicWidth, intrinsicHeight, zoom, pan],
   );
 
-  const heroMemory = useRef<ReadonlyMap<string, Point>>(new Map());
-  const heroBindingIds = useMemo(() => model.specters.map((specter) => specter.bindingId), [model]);
-  const heroPoints = useMemo(() => {
-    const next = placeHeroes(heroMemory.current, heroBindingIds);
-    heroMemory.current = next;
-    return next;
-  }, [heroBindingIds]);
-  const fanMemory = useRef<ReadonlyMap<string, number>>(new Map());
-  const fans = useMemo(() => {
-    const next = assignFans(fanMemory.current, model, heroPoints);
-    fanMemory.current = next;
-    return next;
-  }, [model, heroPoints]);
-  const slotMemory = useRef<ReadonlyMap<string, number>>(new Map());
-  const slotIds = useMemo(() => slotIdsOf(model, fans), [model, fans]);
-  const slots = useMemo(() => {
-    const next = assignSlots(slotMemory.current, slotIds, undefined, blockedSlots(heroPoints.values(), fanTaskPoints(model, heroPoints, fans)));
-    slotMemory.current = next;
-    return next;
-  }, [slotIds, heroPoints, model, fans]);
-  const placement = useMemo(() => placeScene(model, slots, heroPoints, fans), [model, slots, heroPoints, fans]);
+  const ownPlacement = useScenePlacement(placementFrom === undefined ? model : null);
+  const placement = placementFrom ?? ownPlacement;
   const view = useMemo(() => visibleNormalizedRect(transform), [transform]);
   const obstacles = useTokenObstacles(viewportRef, [transform, placement, model, selection]);
   const overview = useMemo(() => {

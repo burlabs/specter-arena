@@ -16,9 +16,9 @@ const panel = (page: Page) => page.getByRole('region', { name: 'Three.js blockou
 const stage = (page: Page) => page.getByTestId('blockout-stage');
 const button = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true });
 
-async function openBlockout(page: Page, size = { width: 1440, height: 900 }) {
+async function openBlockout(page: Page, size = { width: 1440, height: 900 }, query = '?spike=1') {
   await page.setViewportSize(size);
-  await page.goto('./?spike=1');
+  await page.goto(`./${query}`);
   await expect(panel(page)).toBeVisible();
   await expect(page.getByTestId('blockout-readout')).toContainText('WebGL2yes');
   await stage(page).scrollIntoViewIfNeeded();
@@ -154,6 +154,29 @@ test('B2 map corners, bridge alignment and stationary markers land on the pixels
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await page.getByTestId('blockout-markers').textContent()).toBe(projected);
+});
+
+test('B7 the blockout draws the Arena’s real entities from the published frame and the Arena is unchanged', async ({ page }, testInfo) => {
+  await openBlockout(page, { width: 1440, height: 900 }, '?spike=1&scenario=arena');
+  const entities = page.getByTestId('blockout-entities');
+  await expect(entities).toHaveText(/^[1-9]\d* Bots and \d+ tasks, live frame, generation 0$/);
+  const png = await shoot(stage(page), 'blockout-arena-entities.png', testInfo);
+  const warm = await page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    let count = 0;
+    for (let index = 0; index < data.length; index += 4) if (data[index]! > 150 && data[index + 1]! > 110 && data[index + 2]! < 130 && data[index]! - data[index + 2]! > 60) count += 1;
+    return count;
+  }, png.toString('base64'));
+  expect(warm, 'gold Bot markers are on screen').toBeGreaterThan(50);
+  await expect(page.getByRole('heading', { level: 1, name: 'Specters of the Abyss' })).toBeVisible();
 });
 
 test('B2 the inspector opens and closes without moving the logical camera, and the scene refits the new container', async ({ page }, testInfo) => {

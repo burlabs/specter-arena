@@ -39,6 +39,9 @@ export class FakeObject {
   add(...nodes: FakeObject[]) {
     this.children.push(...nodes);
   }
+  remove(...nodes: FakeObject[]) {
+    this.children = this.children.filter((child) => !nodes.includes(child));
+  }
   traverse(visit: (node: FakeObject) => void) {
     visit(this);
     for (const child of this.children) child.traverse(visit);

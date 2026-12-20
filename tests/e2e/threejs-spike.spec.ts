@@ -13,7 +13,14 @@ const readoutText = async (page: Page) => (await readout(page).textContent()) ??
 const unexpectedErrors = (messages: ConsoleMessage[]) =>
   messages.filter((message) => message.type() === 'error' && !message.location().url.endsWith('/spike/test-fixture.glb')).map((message) => message.text());
 
-async function openSpike(page: Page, query = '?spike=1') {
+/** The first keyboard-select button: a Bot of the Arena's published frame. Its id is the text after "Select ". */
+async function firstEntity(page: Page) {
+  const button = page.getByRole('button', { name: /^Select / }).first();
+  await expect(button).toBeVisible();
+  return { button, id: ((await button.textContent()) ?? '').replace(/^Select /, '').trim() };
+}
+
+async function openSpike(page: Page, query = '?spike=1&scenario=arena') {
   await page.goto(`./${query}`);
   await expect(page.getByRole('region', { name: 'Three.js spike (developer only)' })).toBeVisible();
 }
@@ -55,11 +62,14 @@ test('B2 flag on: a non-blank frame, the texture and model load, selection works
   // A single-colour frame compresses to a few hundred bytes; a lit scene with a textured card does not.
   expect(shot.length).toBeGreaterThan(5_000);
 
-  await page.getByRole('button', { name: 'Select spike-test-a' }).click();
-  await expect(readout(page)).toContainText('selectedspike-test-a');
+  const entity = await firstEntity(page);
+  expect(entity.id).not.toBe('');
+  await entity.button.click();
+  await expect(readout(page)).toContainText(`selected${entity.id}`);
   await page.getByRole('button', { name: 'Clear selection' }).click();
   await expect(readout(page)).toContainText('selectednone');
 
+  await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
   const { x, y, width, height } = box ?? { x: 0, y: 0, width: 0, height: 0 };
@@ -67,10 +77,10 @@ test('B2 flag on: a non-blank frame, the texture and model load, selection works
   for (let row = 1; row < 16 && !picked; row += 1) {
     for (let column = 1; column < 24 && !picked; column += 1) {
       await page.mouse.click(x + (width * column) / 24, y + (height * row) / 16);
-      picked = /selectedspike-test-/.test(await readoutText(page));
+      picked = !/selectednone/.test(await readoutText(page));
     }
   }
-  expect(picked, 'a pointer press on the canvas selected a test entity').toBe(true);
+  expect(picked, "a pointer press on the canvas selected an entity of the Arena's frame").toBe(true);
 
   expect(foreign).toEqual([]);
   expect(pageErrors).toEqual([]);
@@ -88,7 +98,7 @@ test('B3 WebGL unavailable: the fallback line shows and the Arena stays usable',
   await expect(readout(page)).toContainText('canvasWebGL unavailable');
   await expect(page.getByRole('heading', { level: 1, name: 'Specters of the Abyss' })).toBeVisible();
   await expect(page.getByRole('tablist', { name: 'Sections' })).toBeVisible();
-  await page.getByRole('button', { name: 'Select spike-test-a' }).click();
+  await (await firstEntity(page)).button.click();
   expect(pageErrors).toEqual([]);
 });
 
