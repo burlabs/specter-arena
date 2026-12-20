@@ -1,15 +1,17 @@
 import type { HeroId, TaskSizeClassV1, TaskStateV1 } from '../../contracts/types';
 import { resolveAbilities } from '../abilityEligibility';
-import type { AbilityResolution } from '../abilityEligibility';
+import type { AbilityResolution, EligibilityMode } from '../abilityEligibility';
 import type { ExchangeSnapshot } from '../exchangePlanner';
 import { ARENA_INTRINSIC } from '../mapLayout';
 import type { PresentationCue } from '../PresentationCueLayer';
 import type { Placement, Point } from '../sceneLayout';
 import type { SceneModel, SceneSpecter, XpReading } from '../sceneModel';
+import { selectionId } from '../selection';
 import type { ArenaSelection } from '../selection';
 import type { SummonSlot } from '../summoning';
 
-export type FrameMode = 'live' | 'recap' | 'practice';
+/** The frame's source mode is the eligibility mode, so a frame's abilities and its clock can never disagree about which mode it is. */
+export type FrameMode = EligibilityMode;
 export type SpecterMotion = 'idle' | 'attack' | 'cast' | 'ultimate' | 'flinch';
 export type TaskMotion = 'idle' | 'hit' | 'counter' | 'celebrating';
 
@@ -141,4 +143,4 @@ export function selectionOfEntity(frame: ArenaSceneFrame, id: string | null): Ar
 }
 
 /** The id a renderer highlights for a selection. */
-export const entityOfSelection = (selection: ArenaSelection | null): string | null => (selection === null ? null : selection.kind === 'specter' ? selection.bindingId : selection.workId);
+export const entityOfSelection = (selection: ArenaSelection | null): string | null => (selection === null ? null : selectionId(selection));
