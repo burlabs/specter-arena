@@ -28,7 +28,7 @@ import { ARENA_INTRINSIC } from './mapLayout';
 import { MINIMAP_CLOSED_BOX, chooseCorner, minimapBox } from './overlayCorner';
 import { useTokenObstacles } from './useTokenObstacles';
 import { MINION_SCALE, heroSizePx, minionBasePx } from './minionSize';
-import { drawnModelOf, isDrawn } from './drawn';
+import { drawnModelOf } from './drawn';
 import type { DrawnSpecter } from './drawn';
 import type { Placement } from './sceneLayout';
 import { useScenePlacement } from './useScenePlacement';
@@ -85,8 +85,6 @@ function MarkerIcon({ kind }: { kind: MarkerKind }) {
   if (kind === 'assistance') return <MarkerAssistanceSvg {...common} />;
   return <MarkerCoverageUnknownSvg {...common} />;
 }
-
-export { isDrawn };
 
 function botTokenName(specter: DrawnSpecter): string {
   // The printed bot name and the "×N attempts" badge come first and in the printed order, so the accessible name contains the visible text.

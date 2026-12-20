@@ -59,7 +59,7 @@ Source timestamps stay on `sourceAsOfMs` and on the events. The planner keeps it
 
 ## Renderer callbacks
 
-`frame/rendererContract.ts`: `onSelect(entityId | null)` (a `bindingId` or a task id) and `onLifecycle('ready' | 'lost' | 'disposed')`. Nothing else. A renderer that wants to change what is selected in the app is a later decision; the spike panels only report selection in their own readout.
+`frame/rendererContract.ts`: `onSelect(entityId | null)` (a `bindingId` or a task id) and `onLifecycle('ready' | 'lost' | 'disposed')`. Nothing else. A renderer that wants to change what is selected in the app is a later decision; the spike panels only report selection in their own readout, so they have nothing to guard yet. A renderer that acts on a pick must wrap its callbacks.
 
 ## How a renderer gets its frame
 
