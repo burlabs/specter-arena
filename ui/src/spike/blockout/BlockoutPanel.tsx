@@ -4,11 +4,15 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import css from './blockout.css?inline';
 import { clampCamera, FIT_CAMERA, panByPixels, worldToScreen, zoomAtPoint, zoomBy } from './blockoutCamera.ts';
 import type { CameraState, Viewport } from './blockoutCamera.ts';
+import { ActorLabels } from './actors/ActorLabels.tsx';
+import type { ActorAnchor } from './actors/actorLayer.ts';
+import type { ArtSource } from './actors/artStore.ts';
 import { BlockoutMinimap } from './BlockoutMinimap.tsx';
 import { startBlockout } from './blockoutRenderer.ts';
 import type { BlockoutHandle, BlockoutOptions, FrameStats } from './blockoutRenderer.ts';
 import type { Assignment } from './nav/assignment.ts';
-import { limitBots } from './nav/devNav.ts';
+import { limitBots, withHeroes } from './nav/devNav.ts';
+import type { HeroId } from '../../contracts/types.ts';
 import type { NavConfig } from './nav/navTypes.ts';
 import { PILOT_NAV } from './nav/pilotNav.ts';
 import { RouteOverlay } from './nav/RouteOverlay.tsx';
@@ -34,9 +38,12 @@ function useBlockoutStyle(): void {
 const format = (value: number | null) => (value === null ? 'n/a' : value.toFixed(2));
 const px = (value: number) => Math.round(value);
 
-type Props = { createRenderer?: BlockoutOptions['createRenderer']; nav?: NavConfig; botLimit?: number | null };
+export type BlockoutPanelProps = { createRenderer?: BlockoutOptions['createRenderer']; nav?: NavConfig; botLimit?: number | null; heroes?: readonly HeroId[] | null; loadArt?: ArtSource; makeTexture?: BlockoutOptions['makeTexture'] };
 
-export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null }: Props) {
+const sameAnchors = (a: readonly ActorAnchor[], b: readonly ActorAnchor[]) =>
+  a.length === b.length && a.every((left, index) => JSON.stringify(left) === JSON.stringify(b[index]));
+
+export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null, heroes = null, loadArt, makeTexture }: BlockoutPanelProps) {
   useBlockoutStyle();
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -51,6 +58,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
   const [failure, setFailure] = useState<string | null>(null);
   const [info, setInfo] = useState<{ webgl2: boolean | null; renderer: string | null }>({ webgl2: null, renderer: null });
   const [stats, setStats] = useState<FrameStats | null>(null);
+  const [anchors, setAnchors] = useState<ActorAnchor[]>([]);
 
   const setCamera = (next: CameraState) => {
     cameraRef.current = next;
@@ -61,7 +69,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return undefined;
-    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo, nav });
+    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo, nav, loadArt, makeTexture, onActors: (next) => setAnchors((last) => (sameAnchors(last, next) ? last : next)) });
     if ('failure' in started) {
       setFailure(started.failure);
       return undefined;
@@ -71,7 +79,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
       handleRef.current = null;
       started.handle.dispose();
     };
-  }, [createRenderer, nav]);
+  }, [createRenderer, nav, loadArt, makeTexture]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -91,7 +99,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
   }, []);
 
   const published = useSceneFrame();
-  const frame = useMemo(() => limitBots(published, botLimit), [published, botLimit]);
+  const frame = useMemo(() => withHeroes(limitBots(published, botLimit), heroes), [published, botLimit, heroes]);
   useEffect(() => {
     handleRef.current?.setFrame(frame);
     setAssignment(handleRef.current?.assignment());
@@ -165,6 +173,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
               onPointerCancel={endDrag}
             />
             <div className="specter-arena-blockout-hud">
+              {viewport.width > 0 ? <ActorLabels anchors={anchors} camera={camera} viewport={viewport} /> : null}
               {overlayOpen && viewport.width > 0 ? <RouteOverlay config={nav} assignment={assignment} camera={camera} viewport={viewport} /> : null}
               {viewport.width > 0 ? <BlockoutMinimap camera={camera} viewport={viewport} onRecenter={recenter} /> : null}
             </div>

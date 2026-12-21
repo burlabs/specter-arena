@@ -6,6 +6,7 @@ import { SPIKE_FLAG_KEY } from './spikeScene.ts';
 vi.mock('three', async () => (await import('../../test-support/fake-three.ts')).fakeThree);
 vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => (await import('../../test-support/fake-three.ts')).fakeGltfLoader);
 vi.mock('./blockout/BlockoutPanel.tsx', () => ({ BlockoutPanel: () => <section aria-label="blockout stand-in" /> }));
+vi.mock('./blockout/HostBlockoutPanel.tsx', () => ({ HostBlockoutPanel: () => <section aria-label="blockout stand-in" /> }));
 vi.mock('../mount.tsx', () => ({ default: () => <h1>release app</h1> }));
 
 const { default: SpecterArenaSpikeApp, ThreeSpikePanel } = await import('./entry.tsx');
