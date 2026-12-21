@@ -24,6 +24,10 @@ The spike panels no longer carry stub entities. They read the mounted Arena's `A
 
 jsdom has no WebGL. Unit tests replace `three` and `GLTFLoader` with the recording stand-in in `ui/test-support/fake-three.ts`. Real WebGL is covered by `tests/e2e/threejs-spike.spec.ts` in Chromium.
 
+## T08 routes and slots (FP-43)
+
+Navigation for the pilot slice lives in `ui/src/spike/blockout/nav/` (pure TypeScript, no three). See `docs/migration/navigation.md`. In a spike build, `?navwall=1` walls the lane and `?navbots=N` draws the first N Bots, for screenshots; the overlay is the toolbar's "Route overlay" button. Browser checks: `tests/e2e/threejs-routes.spec.ts`.
+
 ## T07 blockout (FP-39)
 
 World mapping and camera for the one-lane blockout live in `ui/src/spike/blockout/` and are pure TypeScript with no three import, so the renderer, the minimap outline and the tests share one set of numbers.

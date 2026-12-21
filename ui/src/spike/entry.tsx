@@ -1,6 +1,7 @@
 // SPECTER-SPIKE-ONLY: release entry plus the Three.js developer panel. Built by `vite build --mode spike`, never by the default build.
 import SpecterArenaApp from '../mount.tsx';
 import { BlockoutPanel } from './blockout/BlockoutPanel.tsx';
+import { botLimitForSearch, navForSearch } from './blockout/nav/devNav.ts';
 import { ThreeSpikePanel } from './ThreeSpikePanel.tsx';
 import { readSpikeFlag } from './spikeScene.ts';
 
@@ -14,7 +15,7 @@ export default function SpecterArenaSpikeApp() {
       <SpecterArenaApp />
       {readSpikeFlag() ? (
         <>
-          <BlockoutPanel />
+          <BlockoutPanel nav={navForSearch(window.location.search)} botLimit={botLimitForSearch(window.location.search)} />
           <ThreeSpikePanel />
         </>
       ) : null}

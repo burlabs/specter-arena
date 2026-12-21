@@ -1,5 +1,5 @@
 // SPECTER-SPIKE-ONLY: T07 blockout panel (FP-39). React HUD and inspector sit outside the canvas; the canvas only draws the scene.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import css from './blockout.css?inline';
 import { clampCamera, FIT_CAMERA, panByPixels, worldToScreen, zoomAtPoint, zoomBy } from './blockoutCamera.ts';
@@ -7,6 +7,11 @@ import type { CameraState, Viewport } from './blockoutCamera.ts';
 import { BlockoutMinimap } from './BlockoutMinimap.tsx';
 import { startBlockout } from './blockoutRenderer.ts';
 import type { BlockoutHandle, BlockoutOptions, FrameStats } from './blockoutRenderer.ts';
+import type { Assignment } from './nav/assignment.ts';
+import { limitBots } from './nav/devNav.ts';
+import type { NavConfig } from './nav/navTypes.ts';
+import { PILOT_NAV } from './nav/pilotNav.ts';
+import { RouteOverlay } from './nav/RouteOverlay.tsx';
 import { useSceneFrame } from '../useSceneFrame.ts';
 import { MARKERS, worldToNormalized } from './worldConfig.ts';
 import type { WorldPoint } from './worldConfig.ts';
@@ -29,9 +34,9 @@ function useBlockoutStyle(): void {
 const format = (value: number | null) => (value === null ? 'n/a' : value.toFixed(2));
 const px = (value: number) => Math.round(value);
 
-type Props = { createRenderer?: BlockoutOptions['createRenderer'] };
+type Props = { createRenderer?: BlockoutOptions['createRenderer']; nav?: NavConfig; botLimit?: number | null };
 
-export function BlockoutPanel({ createRenderer }: Props) {
+export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null }: Props) {
   useBlockoutStyle();
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -41,6 +46,8 @@ export function BlockoutPanel({ createRenderer }: Props) {
   const [camera, setCameraState] = useState<CameraState>(FIT_CAMERA);
   const [viewport, setViewport] = useState<Viewport>({ width: 0, height: 0 });
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const [assignment, setAssignment] = useState<Assignment | undefined>(undefined);
   const [failure, setFailure] = useState<string | null>(null);
   const [info, setInfo] = useState<{ webgl2: boolean | null; renderer: string | null }>({ webgl2: null, renderer: null });
   const [stats, setStats] = useState<FrameStats | null>(null);
@@ -54,7 +61,7 @@ export function BlockoutPanel({ createRenderer }: Props) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return undefined;
-    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo });
+    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo, nav });
     if ('failure' in started) {
       setFailure(started.failure);
       return undefined;
@@ -64,7 +71,7 @@ export function BlockoutPanel({ createRenderer }: Props) {
       handleRef.current = null;
       started.handle.dispose();
     };
-  }, [createRenderer]);
+  }, [createRenderer, nav]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -83,9 +90,11 @@ export function BlockoutPanel({ createRenderer }: Props) {
     return () => observer.disconnect();
   }, []);
 
-  const frame = useSceneFrame();
+  const published = useSceneFrame();
+  const frame = useMemo(() => limitBots(published, botLimit), [published, botLimit]);
   useEffect(() => {
     handleRef.current?.setFrame(frame);
+    setAssignment(handleRef.current?.assignment());
   }, [frame, failure]);
 
   useEffect(() => {
@@ -141,6 +150,7 @@ export function BlockoutPanel({ createRenderer }: Props) {
             <button type="button" onClick={() => edit((state) => zoomBy(state, 1 / ZOOM_STEP))}>Zoom out</button>
             <button type="button" onClick={() => setCamera(FIT_CAMERA)}>Fit</button>
             <button type="button" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen((open) => !open)}>Inspector</button>
+            <button type="button" aria-pressed={overlayOpen} onClick={() => setOverlayOpen((open) => !open)}>Route overlay</button>
           </div>
           <div className="specter-arena-blockout-stage" ref={stageRef} data-testid="blockout-stage">
             <canvas
@@ -155,6 +165,7 @@ export function BlockoutPanel({ createRenderer }: Props) {
               onPointerCancel={endDrag}
             />
             <div className="specter-arena-blockout-hud">
+              {overlayOpen && viewport.width > 0 ? <RouteOverlay config={nav} assignment={assignment} camera={camera} viewport={viewport} /> : null}
               {viewport.width > 0 ? <BlockoutMinimap camera={camera} viewport={viewport} onRecenter={recenter} /> : null}
             </div>
           </div>
@@ -188,6 +199,12 @@ export function BlockoutPanel({ createRenderer }: Props) {
         <dt>Arena frame</dt>
         <dd data-testid="blockout-entities">
           {frame === null ? 'none yet' : `${frame.specters.filter((specter) => specter.placement !== null).length} Bots and ${frame.tasks.filter((task) => task.placement !== null).length} tasks, ${frame.mode} frame, generation ${frame.generation}`}
+        </dd>
+        <dt>routes</dt>
+        <dd data-testid="blockout-routes">
+          {assignment === undefined
+            ? 'none yet'
+            : `routes r${assignment.revision.routes}, obstacles r${assignment.revision.obstacles}; ${assignment.seats.size} seated, ${assignment.listOnly.length} list-only, ${assignment.reservations.filter((pair) => pair.status === 'no-route').length} with no route`}
         </dd>
         <dt>markers (px)</dt>
         <dd data-testid="blockout-markers">

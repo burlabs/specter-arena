@@ -6,6 +6,10 @@ import type { CameraState, Viewport } from './blockoutCamera.ts';
 import { buildBlockoutScene } from './blockoutScene.ts';
 import { createEntityMarkers } from './entityMarkers.ts';
 import type { ArenaSceneFrame } from '../../arena/frame/sceneFrame.ts';
+import type { Assignment } from './nav/assignment.ts';
+import { createNavigator } from './nav/navigator.ts';
+import type { NavConfig } from './nav/navTypes.ts';
+import { PILOT_NAV } from './nav/pilotNav.ts';
 
 export type RendererLike = Pick<WebGLRenderer, 'setSize' | 'render' | 'dispose' | 'getContext' | 'capabilities'>;
 export type FrameStats = { frames: number; avgFrameMs: number | null; maxFrameMs: number | null; avgRenderMs: number | null };
@@ -16,6 +20,8 @@ export type BlockoutOptions = {
   canvas: HTMLCanvasElement;
   createRenderer?: (canvas: HTMLCanvasElement) => RendererLike;
   onInfo: (info: BlockoutInfo) => void;
+  /** The navigation data the markers walk on. Defaults to the pilot slice. */
+  nav?: NavConfig;
   now?: () => number;
   raf?: (callback: (time: number) => void) => number;
 };
@@ -23,6 +29,8 @@ export type BlockoutOptions = {
 export type BlockoutHandle = {
   /** Draws the Arena's entities as markers. Null removes them. The frame is only read. */
   setFrame: (frame: ArenaSceneFrame | null) => void;
+  /** The slot assignment behind the markers (for the route overlay), or undefined before the first frame. */
+  assignment: () => Assignment | undefined;
   update: (state: CameraState, viewport: Viewport) => void;
   /** Renders `frames` animation frames, each with a slightly moved camera so no frame is a repeat, and resolves with the timings. */
   measure: (frames: number) => Promise<FrameStats>;
@@ -46,10 +54,24 @@ export function startBlockout(options: BlockoutOptions): StartResult {
   options.onInfo(describeRenderer(renderer as WebGLRenderer));
 
   const { scene, world } = buildBlockoutScene();
-  const entities = createEntityMarkers(world);
+  const entities = createEntityMarkers(world, createNavigator(options.nav ?? PILOT_NAV));
   const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2);
   let current: { state: CameraState; viewport: Viewport } | null = null;
   let disposed = false;
+  let walking = false;
+
+  const walk = () => {
+    walking = false;
+    if (disposed) return;
+    const moving = entities.tick(now());
+    if (current !== null) renderer.render(scene, camera);
+    if (moving) scheduleWalk();
+  };
+  const scheduleWalk = () => {
+    if (walking || disposed) return;
+    walking = true;
+    raf(walk);
+  };
 
   const apply = (state: CameraState, viewport: Viewport) => {
     const params = threeCameraParams(state, viewport);
@@ -63,9 +85,11 @@ export function startBlockout(options: BlockoutOptions): StartResult {
     handle: {
       setFrame: (frame) => {
         if (disposed) return;
-        entities.sync(frame);
+        const moving = entities.sync(frame, now());
         if (current !== null) renderer.render(scene, camera);
+        if (moving) scheduleWalk();
       },
+      assignment: () => entities.navigator.assignment(),
       update: (state, viewport) => {
         if (disposed) return;
         const resized = current === null || current.viewport.width !== viewport.width || current.viewport.height !== viewport.height;

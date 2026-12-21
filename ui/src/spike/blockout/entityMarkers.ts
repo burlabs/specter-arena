@@ -1,54 +1,61 @@
-// SPECTER-SPIKE-ONLY: the Arena's real entities as blockout markers (FP-42). Draws what the frame says and keeps nothing else.
+// SPECTER-SPIKE-ONLY: the Arena's real entities as blockout markers (FP-42, seated on routes by FP-43). Draws what the navigator says and keeps nothing else.
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
 import type { ArenaSceneFrame } from '../../arena/frame/sceneFrame.ts';
 import { entityOfSelection } from '../../arena/frame/sceneFrame.ts';
 import { disposeTree } from '../spikeRenderer.ts';
-import { surfaceHeight, normalizedToWorld } from './worldConfig.ts';
+import { createNavigator } from './nav/navigator.ts';
+import type { Navigator } from './nav/navigator.ts';
+import { PILOT_NAV } from './nav/pilotNav.ts';
 
 export const ENTITY_COLORS = { specter: 0xe0c060, task: 0x9aa4ff, selected: 0xffffff } as const;
 
-type Kind = 'specter' | 'task';
-type Wanted = { id: string; kind: Kind; point: { x: number; y: number } };
+/** Visual lift above the walkable surface, so a marker stands on the ground. It never lets an actor cross blocked terrain. */
+const HOVER = { specter: 1.1, task: 0.5 } as const;
 
-const wantedOf = (frame: ArenaSceneFrame | null): Wanted[] =>
-  frame === null
-    ? []
-    : [
-        ...frame.specters.flatMap((specter): Wanted[] => (specter.placement === null ? [] : [{ id: specter.bindingId, kind: 'specter', point: specter.placement }])),
-        ...frame.tasks.flatMap((task): Wanted[] => (task.placement === null ? [] : [{ id: task.taskId, kind: 'task', point: task.placement }])),
-      ];
-
-/** One marker per frame entity, in a group of its own under `world`. `sync` adds, moves and removes markers to match the frame. */
-export function createEntityMarkers(world: Group) {
+/** One marker per seated frame entity, in a group of its own under `world`. Entities with no seat (pools full) have no marker and stay in the lists. */
+export function createEntityMarkers(world: Group, navigator: Navigator = createNavigator(PILOT_NAV)) {
   const group = new Group();
   group.name = 'frame-entities';
   world.add(group);
   const meshes = new Map<string, Mesh>();
+  let selected: string | null = null;
+
+  const place = (nowMs: number): boolean => {
+    const assignment = navigator.assignment();
+    const poses = navigator.poses(nowMs);
+    for (const [id, mesh] of meshes) {
+      if (poses.has(id)) continue;
+      group.remove(mesh);
+      disposeTree(mesh);
+      meshes.delete(id);
+    }
+    for (const [id, pose] of poses) {
+      const kind = assignment?.seats.get(id)?.kind ?? 'task';
+      let mesh = meshes.get(id);
+      if (mesh === undefined) {
+        const geometry = kind === 'specter' ? new CylinderGeometry(0.7, 0.7, 2.2, 10) : new BoxGeometry(1, 1, 1);
+        mesh = new Mesh(geometry, new MeshStandardMaterial({ color: ENTITY_COLORS[kind], flatShading: true }));
+        mesh.userData.entityId = id;
+        meshes.set(id, mesh);
+        group.add(mesh);
+      }
+      mesh.position.set(pose.x, pose.y + HOVER[kind], pose.z);
+      (mesh.material as MeshStandardMaterial).color.setHex(id === selected ? ENTITY_COLORS.selected : ENTITY_COLORS[kind]);
+    }
+    return navigator.moving(nowMs);
+  };
+
   return {
     meshes,
-    sync(frame: ArenaSceneFrame | null): void {
-      const wanted = wantedOf(frame);
-      const keep = new Set(wanted.map((entity) => entity.id));
-      for (const [id, mesh] of meshes) {
-        if (keep.has(id)) continue;
-        group.remove(mesh);
-        disposeTree(mesh);
-        meshes.delete(id);
-      }
-      const selected = frame === null ? null : entityOfSelection(frame.selection);
-      for (const entity of wanted) {
-        let mesh = meshes.get(entity.id);
-        if (mesh === undefined) {
-          const geometry = entity.kind === 'specter' ? new CylinderGeometry(0.7, 0.7, 2.2, 10) : new BoxGeometry(1, 1, 1);
-          mesh = new Mesh(geometry, new MeshStandardMaterial({ color: ENTITY_COLORS[entity.kind], flatShading: true }));
-          mesh.userData.entityId = entity.id;
-          meshes.set(entity.id, mesh);
-          group.add(mesh);
-        }
-        const world3 = normalizedToWorld(entity.point);
-        mesh.position.set(world3.x, surfaceHeight(world3.x, world3.z) + (entity.kind === 'specter' ? 1.1 : 0.5), world3.z);
-        (mesh.material as MeshStandardMaterial).color.setHex(entity.id === selected ? ENTITY_COLORS.selected : ENTITY_COLORS[entity.kind]);
-      }
+    navigator,
+    /** Seats the frame's entities and draws them. Returns true while any marker is still walking. */
+    sync(frame: ArenaSceneFrame | null, nowMs = 0): boolean {
+      if (frame === null) navigator.reset();
+      else navigator.update(frame, nowMs, frame.animate);
+      selected = frame === null ? null : entityOfSelection(frame.selection);
+      return place(nowMs);
     },
+    /** Moves walking markers to where `nowMs` puts them. Returns true while any is still walking. */
+    tick: place,
   };
 }

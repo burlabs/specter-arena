@@ -46,6 +46,45 @@ describe('startBlockout frame', () => {
   });
 });
 
+describe('startBlockout walking', () => {
+  it('redraws on animation frames while a marker walks, then stops asking for frames', () => {
+    let time = 0;
+    const queue: ((time: number) => void)[] = [];
+    const { handle, calls } = start({ now: () => time, raf: (callback) => queue.push(callback) });
+    handle.update(FIT_CAMERA, VIEWPORT);
+    const frame = sampleFrame();
+    handle.setFrame({ ...frame, animate: true });
+    expect(queue).toHaveLength(0);
+    handle.setFrame({ ...frame, animate: true, specters: [...frame.specters, { ...frame.specters[0]!, bindingId: 'spike-test-c' }] });
+    expect(queue).toHaveLength(1);
+    handle.setFrame({ ...frame, animate: true, specters: [...frame.specters, { ...frame.specters[0]!, bindingId: 'spike-test-c' }] });
+    expect(queue).toHaveLength(1);
+    const before = calls.render;
+    time = 200;
+    queue.shift()!(time);
+    expect(calls.render).toBe(before + 1);
+    expect(queue).toHaveLength(1);
+    time = 120_000;
+    queue.shift()!(time);
+    expect(queue).toHaveLength(0);
+    expect(handle.assignment()!.seats.has('spike-test-c')).toBe(true);
+  });
+
+  it('stops walking when disposed', () => {
+    const queue: ((time: number) => void)[] = [];
+    const { handle, calls } = start({ raf: (callback) => queue.push(callback) });
+    handle.update(FIT_CAMERA, VIEWPORT);
+    const frame = sampleFrame();
+    handle.setFrame({ ...frame, animate: true });
+    handle.setFrame({ ...frame, animate: true, specters: [...frame.specters, { ...frame.specters[0]!, bindingId: 'spike-test-c' }] });
+    handle.dispose();
+    const renders = calls.render;
+    queue.shift()!(0);
+    expect(calls.render).toBe(renders);
+    expect(queue).toHaveLength(0);
+  });
+});
+
 describe('startBlockout', () => {
   it('reports the renderer, sizes it once per container size and renders on every update', () => {
     const { handle, calls, onInfo } = start();
