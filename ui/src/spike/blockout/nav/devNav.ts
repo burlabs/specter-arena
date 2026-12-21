@@ -58,3 +58,12 @@ export function withHeroes(frame: ArenaSceneFrame | null, heroes: readonly HeroI
   if (frame === null || heroes === null) return frame;
   return { ...frame, specters: frame.specters.map((specter, index) => ({ ...specter, heroId: heroes[index % heroes.length]! })) };
 }
+
+/** `?depthprobe=1` stands an opaque pillar in front of the first Bot, for the actor-behind-a-blocker screenshot. */
+export const depthProbeForSearch = (search: string): boolean => new URLSearchParams(search).get('depthprobe') === '1';
+
+/** `?actorground=light` paints a pale ground, for the sprite-edge screenshots. */
+export const lightGroundForSearch = (search: string): boolean => new URLSearchParams(search).get('actorground') === 'light';
+
+/** `?actorart=none` makes every art request fail, to show the missing-art placeholder. */
+export const artFailureForSearch = (search: string): boolean => new URLSearchParams(search).get('actorart') === 'none';

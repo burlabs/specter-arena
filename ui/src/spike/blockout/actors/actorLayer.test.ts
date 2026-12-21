@@ -11,13 +11,13 @@ import type { ArtStore } from './actorLayer.ts';
 
 type Settled = Record<string, { status: 'ready'; texture: Texture } | { status: 'failed' } | { status: 'loading' }>;
 const storeOf = (settled: Settled = {}): ArtStore => ({ state: (key: string) => settled[key] ?? { status: 'failed' }, dispose: vi.fn() }) as unknown as ArtStore;
-const layerOf = (settled: Settled = {}) => createActorLayer(new Group(), createNavigator(PILOT_NAV), storeOf(settled));
+const layerOf = (settled: Settled = {}) => createActorLayer(new Group(), createNavigator(PILOT_NAV), storeOf(settled), PILOT_NAV.clickShapes);
 const withHero = (frame: ArenaSceneFrame, hero: 'reeve' | 'vell'): ArenaSceneFrame => ({ ...frame, specters: frame.specters.map((specter) => ({ ...specter, heroId: hero })) });
 
 describe('createActorLayer', () => {
   it('draws one actor per seated Bot and task, keyed by bindingId and task id, on a validated slot', () => {
     const world = new Group();
-    const layer = createActorLayer(world, createNavigator(PILOT_NAV), storeOf());
+    const layer = createActorLayer(world, createNavigator(PILOT_NAV), storeOf(), PILOT_NAV.clickShapes);
     const frame = sampleFrame();
     layer.sync(frame);
     expect([...layer.actors.keys()].sort()).toEqual([...frame.specters.map((specter) => specter.bindingId), ...frame.tasks.map((task) => task.taskId)].sort());
@@ -38,15 +38,35 @@ describe('createActorLayer', () => {
     expect([a!.root.position.x, a!.root.position.z]).not.toEqual([b!.root.position.x, b!.root.position.z]);
   });
 
-  it('wears the piloted art once it is ready and keeps a placeholder for what is not piloted', () => {
-    const texture = new Texture();
-    const layer = layerOf({ 'hero-reeve-sprite': { status: 'ready', texture }, 'hero-vell-sprite': { status: 'ready', texture }, 'minion-patchling-sprite': { status: 'ready', texture } });
+  it('wears each hero\'s own art when ready, and swaps once when the Bot is given another hero', () => {
+    const reeveArt = new Texture();
+    const vellArt = new Texture();
+    const layer = layerOf({ 'hero-reeve-sprite': { status: 'ready', texture: reeveArt }, 'hero-vell-sprite': { status: 'ready', texture: vellArt }, 'minion-patchling-sprite': { status: 'ready', texture: reeveArt } });
     layer.sync(withHero(sampleFrame(), 'reeve'));
-    expect(layer.actors.get('spike-test-a')!.placeholder()).toBe(false);
-    const task = sampleFrame().tasks[0]!.taskId;
-    expect(layer.actors.get(task)!.placeholder()).toBe(false);
+    const spriteOf = () => layer.actors.get('spike-test-a')!.visual.getObjectByName('sprite') as Mesh;
+    expect((spriteOf().material as MeshBasicMaterial).map).toBe(reeveArt);
+    expect(layer.actors.get(sampleFrame().tasks[0]!.taskId)!.placeholder()).toBe(false);
     layer.sync(withHero(sampleFrame(), 'vell'));
+    expect((spriteOf().material as MeshBasicMaterial).map).toBe(vellArt);
+  });
+
+  it('keeps a labelled placeholder for a Bot with no hero', () => {
+    const layer = layerOf({ 'hero-reeve-sprite': { status: 'ready', texture: new Texture() } });
+    const frame = sampleFrame();
+    layer.sync({ ...frame, specters: frame.specters.map((specter) => ({ ...specter, heroId: null })) });
     expect(layer.actors.get('spike-test-a')!.placeholder()).toBe(true);
+    expect(layer.anchors().find((anchor) => anchor.id === 'spike-test-a')!.label).toBe(frame.specters[0]!.displayName);
+  });
+
+  it('dims an unknown Bot and a defeated task from the frame, and has a pick proxy for each', () => {
+    const layer = layerOf({ 'hero-vell-sprite': { status: 'ready', texture: new Texture() }, 'minion-patchling-sprite': { status: 'ready', texture: new Texture() } });
+    const frame = sampleFrame();
+    layer.sync({ ...frame, specters: [{ ...frame.specters[0]!, condition: 'unknown' }, frame.specters[1]!], tasks: frame.tasks.map((task, index) => ({ ...task, defeated: index === 0 })) });
+    const opacity = (id: string) => ((layer.actors.get(id)!.visual.getObjectByName('sprite') as Mesh).material as MeshBasicMaterial).opacity;
+    expect(opacity('spike-test-a')).toBe(0.85);
+    expect(opacity('spike-test-b')).toBe(1);
+    expect(opacity(frame.tasks[0]!.taskId)).toBe(0.8);
+    for (const actor of layer.actors.values()) expect(actor.proxy.userData.entityId).toBe(actor.spec.id);
   });
 
   it('falls back to the placeholder when art failed and does not swap while loading', () => {
@@ -163,7 +183,7 @@ describe('createActorLayer', () => {
 
   it('does not touch the frame and disposes its store', () => {
     const store = storeOf();
-    const layer = createActorLayer(new Group(), createNavigator(PILOT_NAV), store);
+    const layer = createActorLayer(new Group(), createNavigator(PILOT_NAV), store, PILOT_NAV.clickShapes);
     const frame = sampleFrame();
     const before = JSON.stringify(frame);
     layer.sync(frame);

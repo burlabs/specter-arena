@@ -1,5 +1,6 @@
 import type { AnimationClock } from './animationClock';
 import type { GenerationGate } from './presentationGeneration';
+import type { ArenaSelection } from '../selection';
 import type { ArenaSceneFrame } from './sceneFrame';
 
 /**
@@ -10,6 +11,8 @@ export interface PublishedScene {
   frame: () => ArenaSceneFrame;
   clock: AnimationClock;
   gate: GenerationGate;
+  /** Sets the Arena's selection. Only the Three.js spike panels call it, behind the spike flag; the 2D app never does. */
+  select: (selection: ArenaSelection | null) => void;
 }
 
 let published: PublishedScene | null = null;

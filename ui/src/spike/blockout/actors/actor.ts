@@ -9,6 +9,13 @@ import type { FrameSpecter, FrameTask } from '../../../arena/frame/sceneFrame.ts
 
 export const ENTITY_COLORS = { specter: 0xe0c060, task: 0x9aa4ff } as const;
 export const SELECTION_COLOR = 0xffffff;
+/** Only picking proxies live on this layer; the camera draws layer 0 and the picking ray reads layer 1. */
+export const PICK_LAYER = 1;
+/** Proxy height as a share of the sprite edge: the body, not the empty corners of the image. */
+const PROXY_HEIGHT = 0.8;
+const UNKNOWN_OPACITY = 0.85;
+const DEFEATED_OPACITY = 0.8;
+const DEFEATED_TILT = (-8 * Math.PI) / 180;
 /** Placeholder shapes stand this high above the ground, as the FP-43 markers did. */
 const PLACEHOLDER_HOVER = { specter: 1.1, task: 0.5 } as const;
 /** The sprite plane sits this far toward the camera, so the transparent strip below its anchor does not dip into rising ground. */
@@ -29,10 +36,14 @@ export type Actor = {
   /** Documented anchors, children of the root: they do not follow the bob. Head positions are the top of the sprite box along screen up. */
   anchors: { head: Object3D };
   ring: Mesh;
+  /** Invisible, stable raycast target keyed by `userData.entityId`. It never changes with the art, its alpha or the bob. */
+  proxy: Mesh;
   /** True while a labelled placeholder is drawn instead of art. */
   placeholder: () => boolean;
   setArt: (texture: Texture) => void;
   setSelected: (selected: boolean) => void;
+  /** The 2D Arena's coverage-unknown dimming and a defeated task's tilt and dimming. */
+  setCondition: (condition: { unknown: boolean; defeated: boolean }) => void;
   /** Mirrors a minion inside its visual layer. A Specter is never mirrored. */
   setFlipped: (flipped: boolean) => void;
   pose: (motion: ActorMotion, nowMs: number, animate: boolean) => void;
@@ -58,7 +69,7 @@ function spritePlane(spec: ActorSpec, texture: Texture): Mesh {
   return mesh;
 }
 
-export function createActor(spec: ActorSpec): Actor {
+export function createActor(spec: ActorSpec, pickRadius: number): Actor {
   const root = new Group();
   root.name = `actor:${spec.id}`;
   root.userData.entityId = spec.id;
@@ -75,7 +86,16 @@ export function createActor(spec: ActorSpec): Actor {
   ring.position.y = RING_LIFT;
   ring.renderOrder = -1;
   ring.visible = false;
-  root.add(ring, visual, head);
+  const bodyHeight = spec.size * PROXY_HEIGHT;
+  const proxy = new Mesh(new PlaneGeometry(pickRadius * 2, bodyHeight), new MeshBasicMaterial({ visible: false, side: DoubleSide }));
+  proxy.name = 'pick-proxy';
+  proxy.userData.entityId = spec.id;
+  proxy.quaternion.copy(CAMERA_FACING);
+  proxy.position.set(UP.x * bodyHeight * 0.5, UP.y * bodyHeight * 0.5, UP.z * bodyHeight * 0.5);
+  proxy.layers.set(PICK_LAYER);
+  root.add(ring, visual, head, proxy);
+  let dimmed = 1;
+  let tilt = 0;
 
   let shown: Mesh | null = null;
   const show = (mesh: Mesh) => {
@@ -98,15 +118,26 @@ export function createActor(spec: ActorSpec): Actor {
     visual,
     anchors: { head },
     ring,
+    proxy,
     placeholder: () => isPlaceholder,
     setArt(texture) {
       const sprite = spritePlane(spec, texture);
+      (sprite.material as MeshBasicMaterial).opacity = dimmed;
+      sprite.rotation.z = tilt;
       visual.add(sprite);
       show(sprite);
       isPlaceholder = false;
     },
     setSelected(selected) {
       ring.visible = selected;
+    },
+    setCondition({ unknown, defeated }) {
+      dimmed = defeated ? DEFEATED_OPACITY : unknown ? UNKNOWN_OPACITY : 1;
+      tilt = defeated ? DEFEATED_TILT : 0;
+      const art = visual.getObjectByName('sprite');
+      if (art !== undefined) art.rotation.z = tilt;
+      const material = (shown as Mesh | null)?.material as MeshBasicMaterial | undefined;
+      if (material !== undefined && !isPlaceholder) material.opacity = dimmed;
     },
     setFlipped(flipped) {
       visual.scale.x = flipped ? -Math.abs(visual.scale.x) : Math.abs(visual.scale.x);
@@ -120,6 +151,8 @@ export function createActor(spec: ActorSpec): Actor {
     dispose() {
       (ring.material as MeshBasicMaterial).dispose();
       ring.geometry.dispose();
+      proxy.geometry.dispose();
+      (proxy.material as MeshBasicMaterial).dispose();
       shown?.geometry.dispose();
       (shown?.material as MeshBasicMaterial | undefined)?.dispose();
     },

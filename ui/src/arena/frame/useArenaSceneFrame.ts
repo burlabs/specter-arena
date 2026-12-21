@@ -24,6 +24,8 @@ export interface ArenaSceneFrameSource {
   summons: ReadonlyMap<string, SummonSlot> | null;
   clock: AnimationClock;
   animate: boolean;
+  /** The Arena's own selection setter, handed to a renderer that picks. */
+  onSelect: (selection: ArenaSelection | null) => void;
 }
 
 /**
@@ -34,7 +36,7 @@ export interface ArenaSceneFrameSource {
 export function useArenaSceneFrame(source: ArenaSceneFrameSource): (() => ArenaSceneFrame) | null {
   const [gate] = useState(createGenerationGate);
   const generation = gate.track(generationKeyOf(source.mode, source.target));
-  const { mode, model, placement, selection, exchanges, cues, summons, clock, animate } = source;
+  const { mode, model, placement, selection, exchanges, cues, summons, clock, animate, onSelect } = source;
   const frame = useMemo(() => {
     if (model === null) return null;
     let built: ArenaSceneFrame | null = null;
@@ -42,8 +44,8 @@ export function useArenaSceneFrame(source: ArenaSceneFrameSource): (() => ArenaS
   }, [mode, generation, model, placement, selection, exchanges, cues, summons, clock, animate]);
 
   useEffect(() => {
-    publishScene(frame === null ? null : { frame, clock, gate });
-  }, [frame, clock, gate]);
+    publishScene(frame === null ? null : { frame, clock, gate, select: onSelect });
+  }, [frame, clock, gate, onSelect]);
   useEffect(
     () => () => {
       gate.advance();

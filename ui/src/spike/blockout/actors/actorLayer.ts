@@ -5,7 +5,8 @@ import { entityOfSelection } from '../../../arena/frame/sceneFrame.ts';
 import type { Vec3 } from '../blockoutCamera.ts';
 import { RIGHT } from '../blockoutCamera.ts';
 import type { Navigator, Pose } from '../nav/navigator.ts';
-import { artKeyShown, specOf } from './actorSpec.ts';
+import type { ClickShapes } from '../nav/navTypes.ts';
+import { specOf } from './actorSpec.ts';
 import type { ActorSpec } from './actorSpec.ts';
 import { createActor } from './actor.ts';
 import type { Actor } from './actor.ts';
@@ -20,7 +21,7 @@ const sameLook = (a: ActorSpec, b: ActorSpec): boolean => a.artKey === b.artKey 
 
 const screenRightOf = (from: { x: number; z: number }, to: { x: number; z: number }): number => (to.x - from.x) * RIGHT.x + (to.z - from.z) * RIGHT.z;
 
-export function createActorLayer(world: Group, navigator: Navigator, art: ArtStore) {
+export function createActorLayer(world: Group, navigator: Navigator, art: ArtStore, clickShapes: ClickShapes) {
   const group = new Group();
   group.name = 'frame-entities';
   world.add(group);
@@ -55,18 +56,20 @@ export function createActorLayer(world: Group, navigator: Navigator, art: ArtSto
       }
       if (actor === undefined) {
         if (spec === undefined) continue;
-        actor = createActor(spec);
+        actor = createActor(spec, clickShapes[spec.kind]);
         actors.set(id, actor);
         group.add(actor.root);
       }
-      const key = artKeyShown(actor.spec.artKey);
+      const key = actor.spec.artKey;
       const state = key === null ? null : art.state(key);
       if (state?.status === 'ready' && actor.placeholder()) actor.setArt(state.texture);
       actor.root.position.set(pose.x, pose.y, pose.z);
       actor.setSelected(id === selected);
+      const specter = frame?.specters.find((entry) => entry.bindingId === id);
+      const task = frame?.tasks.find((entry) => entry.taskId === id);
+      actor.setCondition({ unknown: specter?.condition === 'unknown', defeated: task?.defeated === true });
       if (actor.spec.minion !== null) actor.setFlipped(facingLeft(id, poses));
-      const entry = actor.spec.kind === 'specter' ? frame?.specters.find((specter) => specter.bindingId === id) : frame?.tasks.find((task) => task.taskId === id);
-      actor.pose(entry?.motion ?? 'idle', nowMs, frame?.animate ?? false);
+      actor.pose((specter ?? task)?.motion ?? 'idle', nowMs, frame?.animate ?? false);
     }
     return navigator.moving(nowMs);
   };
@@ -74,6 +77,7 @@ export function createActorLayer(world: Group, navigator: Navigator, art: ArtSto
   return {
     actors,
     navigator,
+    group,
     /** Seats the frame's entities and draws them. Returns true while any actor is still walking. */
     sync(next: ArenaSceneFrame | null, nowMs = 0): boolean {
       frame = next;

@@ -1,11 +1,9 @@
 // SPECTER-SPIKE-ONLY: T09 actor description (FP-44). Pure: which approved sprite an entity wears, how big it is and where it stands.
 import type { ArenaSceneFrame, FrameSpecter, FrameTask } from '../../../arena/frame/sceneFrame.ts';
-import { ARENA_INTRINSIC } from '../../../arena/mapLayout.ts';
 import { MINION_DURATIONS_MS } from '../../../arena/AnimatedMinion.tsx';
 import type { MinionType } from '../../../arena/AnimatedMinion.tsx';
 import { HERO_SIZE_PX, MINION_BASE_PX, MINION_SCALE } from '../../../arena/minionSize.ts';
 import { anchorOf, heroSpriteKey, idleMsOf } from '../../../specters/heroes.ts';
-import { WORLD_WIDTH } from '../worldConfig.ts';
 import type { ActorKind } from '../nav/assignment.ts';
 
 /** The patchbrute is drawn at this fixed size in the 2D Arena (`.sa-token--encounter .sa-minion`). */
@@ -13,11 +11,15 @@ const BRUTE_SIZE_PX = 34;
 /** The minion's `transform-origin` in `arena.css` is the only anchor the 2D Arena gives it. */
 const MINION_ANCHORS: Readonly<Record<MinionType, readonly [number, number]>> = { patchling: [0.53, 0.9], patchbrute: [0.56, 0.9] };
 
-/** World units for a length drawn in the 2D Arena at its intrinsic map size. The map is `WORLD_WIDTH` units across. */
-export const pxToWorld = (px: number): number => (px / ARENA_INTRINSIC.width) * WORLD_WIDTH;
+/**
+ * Edge of a hero's square sprite plane, calibrated (FP-44) to the 2D Arena at fit on a 1440 px wide window: the hero image is 40.5 px
+ * on a 1316 px map. The CSS hero size is a fixed pixel size, so the ratio moves with the window (2.87 at 1920 px, 4.18 at 1024 px);
+ * the native 44 px on the 1672 px map would be 2.63. The figure fills about 0.81 of the square, so a hero stands about 2.5 units tall.
+ */
+export const HERO_PLANE_UNITS = 3.08;
 
-/** Edge of a hero's square sprite plane: the 2D hero size over the map width, about 2.63 units. */
-export const HERO_PLANE_UNITS = pxToWorld(HERO_SIZE_PX);
+/** World units for a length that the 2D Arena draws in CSS pixels, keeping the hero-to-minion size ratio of the 2D scene. */
+export const pxToWorld = (px: number): number => (px / HERO_SIZE_PX) * HERO_PLANE_UNITS;
 
 export const minionKey = (minion: MinionType): string => `minion-${minion}-sprite`;
 export const minionOf = (task: Pick<FrameTask, 'size'>): MinionType => (task.size === 'encounter' ? 'patchbrute' : 'patchling');
@@ -67,9 +69,3 @@ export function specOf(frame: ArenaSceneFrame, id: string): ActorSpec | undefine
 
 /** Plane-local offset that puts the anchor at the origin: the one place the anchor is applied. */
 export const pivotOffset = (anchor: readonly [number, number], size: number): { x: number; y: number } => ({ x: (0.5 - anchor[0]) * size, y: (anchor[1] - 0.5) * size });
-
-/**
- * PR 1 pilots the adapter on Reeve and the Patchling. Every other entity keeps its labelled placeholder until the next PR widens this.
- */
-export const PILOT_ART_KEYS: ReadonlySet<string> = new Set([heroSpriteKey('reeve'), minionKey('patchling')]);
-export const artKeyShown = (artKey: string | null): string | null => (artKey !== null && PILOT_ART_KEYS.has(artKey) ? artKey : null);

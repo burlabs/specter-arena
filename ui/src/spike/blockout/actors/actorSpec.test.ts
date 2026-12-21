@@ -3,7 +3,7 @@ import css from '../../../arena/arena.css?raw';
 import { sampleFrame } from '../../../../test-support/arena-frame.ts';
 import { HERO_ANCHORS } from '../../../specters/heroes.ts';
 import type { FrameTask } from '../../../arena/frame/sceneFrame.ts';
-import { artKeyShown, HERO_PLANE_UNITS, minionKey, minionOf, pivotOffset, pxToWorld, specOf, specterSpec, taskSpec } from './actorSpec.ts';
+import { HERO_PLANE_UNITS, minionKey, minionOf, pivotOffset, pxToWorld, specOf, specterSpec, taskSpec } from './actorSpec.ts';
 
 const HEROES = Object.keys(HERO_ANCHORS);
 
@@ -13,7 +13,7 @@ describe('hero specs', () => {
     const spec = specterSpec(specter);
     expect(spec.artKey).toBe(`hero-${hero}-sprite`);
     expect(spec.anchor).toEqual(HERO_ANCHORS[hero as keyof typeof HERO_ANCHORS]);
-    expect(spec.size).toBeCloseTo(2.63, 2);
+    expect(spec.size).toBe(3.08);
     expect(spec.label).toBe(specter.displayName);
   });
 
@@ -56,8 +56,12 @@ describe('placement helpers', () => {
     expect(pivotOffset([0.5, 0.5], 3)).toEqual({ x: 0, y: 0 });
   });
 
-  it('measures the hero plane from the 2D hero size over the map width', () => {
-    expect(HERO_PLANE_UNITS).toBeCloseTo((44 / 1672) * 100);
+  it('calibrates the hero plane to the 2D hero at fit and keeps the 2D hero-to-minion ratio', () => {
+    expect(HERO_PLANE_UNITS).toBe(3.08);
+    expect(HERO_PLANE_UNITS * 0.81).toBeGreaterThan(2.4);
+    expect(HERO_PLANE_UNITS * 0.81).toBeLessThan(2.7);
+    expect(pxToWorld(44)).toBe(HERO_PLANE_UNITS);
+    expect(pxToWorld(22)).toBeCloseTo(HERO_PLANE_UNITS / 2);
   });
 
   it('finds a spec by id in the frame and not an unknown id', () => {
@@ -65,13 +69,6 @@ describe('placement helpers', () => {
     expect(specOf(frame, frame.specters[0]!.bindingId)?.kind).toBe('specter');
     expect(specOf(frame, frame.tasks[0]!.taskId)?.kind).toBe('task');
     expect(specOf(frame, 'nobody')).toBeUndefined();
-  });
-
-  it('shows only the piloted art in this PR', () => {
-    expect(artKeyShown('hero-reeve-sprite')).toBe('hero-reeve-sprite');
-    expect(artKeyShown(minionKey('patchling'))).toBe(minionKey('patchling'));
-    expect(artKeyShown('hero-vell-sprite')).toBeNull();
-    expect(artKeyShown(null)).toBeNull();
   });
 });
 

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { startBlockout } from './blockoutRenderer.ts';
 import type { BlockoutHandle, RendererLike } from './blockoutRenderer.ts';
-import { FIT_CAMERA } from './blockoutCamera.ts';
+import { BACK, FIT_CAMERA, UP, worldToScreen } from './blockoutCamera.ts';
+import type { ActorAnchor } from './actors/actorLayer.ts';
 import { sampleFrame } from '../../../test-support/arena-frame.ts';
 
 function stubRenderer() {
@@ -42,6 +43,78 @@ describe('startBlockout frame', () => {
     handle.update(FIT_CAMERA, VIEWPORT);
     handle.dispose();
     handle.setFrame(sampleFrame());
+    expect(calls.render).toBe(1);
+  });
+});
+
+describe('startBlockout picking', () => {
+  const picked = (x: number, y: number, extra: Partial<Parameters<typeof startBlockout>[0]> = {}) => {
+    const { handle } = start(extra);
+    handle.update(FIT_CAMERA, VIEWPORT);
+    handle.setFrame(sampleFrame());
+    return handle.pick(x, y);
+  };
+
+  it('picks the actor whose proxy is under the point and nothing over open ground', () => {
+    const { handle, calls } = start();
+    expect(handle.pick(400, 200)).toBeNull();
+    handle.update(FIT_CAMERA, VIEWPORT);
+    handle.setFrame(sampleFrame());
+    expect(calls.render).toBeGreaterThan(0);
+    const frame = sampleFrame();
+    const ids = new Set([...frame.specters.map((specter) => specter.bindingId), ...frame.tasks.map((task) => task.taskId)]);
+    const hits = new Set<string>();
+    for (let y = 0; y < VIEWPORT.height; y += 4) for (let x = 0; x < VIEWPORT.width; x += 4) {
+      const id = handle.pick(x, y);
+      if (id !== null) hits.add(id);
+    }
+    expect(hits.size).toBeGreaterThan(0);
+    for (const id of hits) expect(ids.has(id)).toBe(true);
+    expect(handle.pick(1, 1)).toBeNull();
+  });
+
+  it('picks each actor at its own body, or the one nearer the camera where two overlap; two Bots on one hero stay two,', () => {
+    let anchors: ActorAnchor[] = [];
+    const { handle } = start({ onActors: (next) => (anchors = next) });
+    handle.update({ ...FIT_CAMERA, zoom: 3 }, VIEWPORT);
+    handle.setFrame(sampleFrame());
+    const bots = anchors.filter((anchor) => anchor.kind === 'specter');
+    expect(bots.map((bot) => bot.id).sort()).toEqual(['spike-test-a', 'spike-test-b']);
+    for (const anchor of anchors) {
+      const body = { x: anchor.ground.x + UP.x, y: anchor.ground.y + UP.y, z: anchor.ground.z + UP.z };
+      const at = worldToScreen({ ...FIT_CAMERA, zoom: 3 }, VIEWPORT, body);
+      expect(at.x).toBeGreaterThan(0);
+      expect(at.x).toBeLessThan(VIEWPORT.width);
+      const depth = (entry: ActorAnchor) => entry.ground.x * BACK.x + entry.ground.y * BACK.y + entry.ground.z * BACK.z;
+      const hit = handle.pick(at.x, at.y)!;
+      expect(hit === anchor.id || depth(anchors.find((entry) => entry.id === hit)!) > depth(anchor)).toBe(true);
+    }
+  });
+
+  it('never picks scenery, markers or the dev pillar', () => {
+    const { handle } = start({ depthProbe: true });
+    handle.update(FIT_CAMERA, VIEWPORT);
+    handle.setFrame(sampleFrame());
+    for (let y = 0; y < VIEWPORT.height; y += 4) for (let x = 0; x < VIEWPORT.width; x += 4) {
+      const id = handle.pick(x, y);
+      expect(id === null || id.startsWith('spike-test') || id.startsWith('tsk_')).toBe(true);
+    }
+  });
+
+  it('picks nothing before a first camera update and after dispose', () => {
+    expect(picked(400, 200)).not.toBeUndefined();
+    const { handle } = start();
+    expect(handle.pick(1, 1)).toBeNull();
+    handle.update(FIT_CAMERA, VIEWPORT);
+    handle.dispose();
+    expect(handle.pick(400, 200)).toBeNull();
+  });
+});
+
+describe('startBlockout dev flags', () => {
+  it('paints a pale ground when asked and keeps drawing', () => {
+    const { handle, calls } = start({ lightGround: true });
+    handle.update(FIT_CAMERA, VIEWPORT);
     expect(calls.render).toBe(1);
   });
 });

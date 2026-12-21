@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assignSlots } from './assignment.ts';
 import { sampleFrame } from '../../../../test-support/arena-frame.ts';
-import { botLimitForSearch, heroOverrideForSearch, limitBots, navForSearch, walledNav, withHeroes } from './devNav.ts';
+import { artFailureForSearch, botLimitForSearch, depthProbeForSearch, lightGroundForSearch, heroOverrideForSearch, limitBots, navForSearch, walledNav, withHeroes } from './devNav.ts';
 import { isWalkable } from './geometry.ts';
 import { botIds, frameOf, taskSpecs } from './navTestKit.ts';
 import { findPath } from './pathfinder.ts';
@@ -63,5 +63,22 @@ describe('hero override', () => {
     expect(withHeroes(frame, ['moss'])!.specters.map((specter) => specter.heroId)).toEqual(['moss', 'moss']);
     expect(withHeroes(frame, null)).toBe(frame);
     expect(withHeroes(null, ['moss'])).toBeNull();
+  });
+});
+
+describe('depth probe flag', () => {
+  it('is on only for depthprobe=1', () => {
+    expect(depthProbeForSearch('?depthprobe=1')).toBe(true);
+    expect(depthProbeForSearch('?depthprobe=0')).toBe(false);
+    expect(depthProbeForSearch('')).toBe(false);
+  });
+});
+
+describe('screenshot flags', () => {
+  it('turn on only for their own values', () => {
+    expect(lightGroundForSearch('?actorground=light')).toBe(true);
+    expect(lightGroundForSearch('?actorground=dark')).toBe(false);
+    expect(artFailureForSearch('?actorart=none')).toBe(true);
+    expect(artFailureForSearch('')).toBe(false);
   });
 });

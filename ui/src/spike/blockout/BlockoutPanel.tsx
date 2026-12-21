@@ -16,7 +16,10 @@ import type { HeroId } from '../../contracts/types.ts';
 import type { NavConfig } from './nav/navTypes.ts';
 import { PILOT_NAV } from './nav/pilotNav.ts';
 import { RouteOverlay } from './nav/RouteOverlay.tsx';
-import { useSceneFrame } from '../useSceneFrame.ts';
+import { usePublishedScene, useSceneFrame } from '../useSceneFrame.ts';
+import { entityOfSelection, selectionOfEntity } from '../../arena/frame/sceneFrame.ts';
+import { createGesture } from './actors/gesture.ts';
+import { handOffFocus } from './actors/handoff.ts';
 import { MARKERS, worldToNormalized } from './worldConfig.ts';
 import type { WorldPoint } from './worldConfig.ts';
 
@@ -38,12 +41,12 @@ function useBlockoutStyle(): void {
 const format = (value: number | null) => (value === null ? 'n/a' : value.toFixed(2));
 const px = (value: number) => Math.round(value);
 
-export type BlockoutPanelProps = { createRenderer?: BlockoutOptions['createRenderer']; nav?: NavConfig; botLimit?: number | null; heroes?: readonly HeroId[] | null; loadArt?: ArtSource; makeTexture?: BlockoutOptions['makeTexture'] };
+export type BlockoutPanelProps = { createRenderer?: BlockoutOptions['createRenderer']; nav?: NavConfig; botLimit?: number | null; heroes?: readonly HeroId[] | null; depthProbe?: boolean; lightGround?: boolean; loadArt?: ArtSource; makeTexture?: BlockoutOptions['makeTexture'] };
 
 const sameAnchors = (a: readonly ActorAnchor[], b: readonly ActorAnchor[]) =>
   a.length === b.length && a.every((left, index) => JSON.stringify(left) === JSON.stringify(b[index]));
 
-export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null, heroes = null, loadArt, makeTexture }: BlockoutPanelProps) {
+export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null, heroes = null, depthProbe = false, lightGround = false, loadArt, makeTexture }: BlockoutPanelProps) {
   useBlockoutStyle();
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -69,7 +72,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return undefined;
-    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo, nav, loadArt, makeTexture, onActors: (next) => setAnchors((last) => (sameAnchors(last, next) ? last : next)) });
+    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo, nav, loadArt, makeTexture, depthProbe, lightGround, onActors: (next) => setAnchors((last) => (sameAnchors(last, next) ? last : next)) });
     if ('failure' in started) {
       setFailure(started.failure);
       return undefined;
@@ -79,7 +82,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
       handleRef.current = null;
       started.handle.dispose();
     };
-  }, [createRenderer, nav, loadArt, makeTexture]);
+  }, [createRenderer, nav, loadArt, makeTexture, depthProbe, lightGround]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -122,20 +125,42 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
     return () => stage.removeEventListener('wheel', onWheel);
   }, []);
 
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const scene = usePublishedScene();
+  const gesture = useRef(createGesture());
+  const pending = useRef<((id: string | null) => void) | null>(null);
+  const pointAt = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  };
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    drag.current = { x: event.clientX, y: event.clientY };
+    gesture.current.down({ x: event.clientX, y: event.clientY });
+    pending.current = scene === null ? null : scene.gate.guard((id: string | null) => scene.select(selectionOfEntity(scene.frame(), id)));
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const last = drag.current;
-    if (last === null) return;
-    drag.current = { x: event.clientX, y: event.clientY };
-    edit((state, size) => panByPixels(state, size, event.clientX - last.x, event.clientY - last.y));
+    const delta = gesture.current.move({ x: event.clientX, y: event.clientY });
+    if (delta !== null) edit((state, size) => panByPixels(state, size, delta.x, delta.y));
   };
-  const endDrag = () => {
-    drag.current = null;
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const at = pointAt(event);
+    const select = pending.current;
+    pending.current = null;
+    if (gesture.current.up() !== 'click') return;
+    const id = handleRef.current?.pick(at.x, at.y) ?? null;
+    if (id !== null) select?.(id);
   };
+  const cancelGesture = () => {
+    gesture.current.cancel();
+    pending.current = null;
+  };
+  const onKeyDown = (event: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      handOffFocus();
+    } else if (event.key === 'Escape') scene?.select(null);
+  };
+  const selectedId = entityOfSelection(frame?.selection ?? null);
+  const selectedName = frame === null || selectedId === null ? null : (frame.specters.find((specter) => specter.bindingId === selectedId)?.displayName ?? frame.tasks.find((task) => task.taskId === selectedId)?.title ?? null);
 
   const recenter = (point: WorldPoint) => edit((state) => clampCamera({ ...state, centerX: point.x, centerZ: point.z }));
   const measureFrames = () => {
@@ -166,16 +191,18 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
               className="specter-arena-blockout-canvas"
               data-testid="blockout-canvas"
               role="img"
-              aria-label="Blockout scene: the middle lane, a river with a bridge, a jungle branch and four fixture markers. Use the camera buttons for the keyboard."
+              aria-label="Blockout scene: the middle lane, a river with a bridge, a jungle branch and four fixture markers. Click a Bot or task to select it. For the keyboard use the camera buttons, and press Enter here to move to the Arena's rail and List."
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
+              onPointerUp={onPointerUp}
+              onPointerCancel={cancelGesture}
+              onKeyDown={onKeyDown}
+              tabIndex={0}
             />
             <div className="specter-arena-blockout-hud">
               {viewport.width > 0 ? <ActorLabels anchors={anchors} camera={camera} viewport={viewport} /> : null}
               {overlayOpen && viewport.width > 0 ? <RouteOverlay config={nav} assignment={assignment} camera={camera} viewport={viewport} /> : null}
-              {viewport.width > 0 ? <BlockoutMinimap camera={camera} viewport={viewport} onRecenter={recenter} /> : null}
+              {viewport.width > 0 ? <BlockoutMinimap camera={camera} viewport={viewport} onRecenter={recenter} actors={anchors} /> : null}
             </div>
           </div>
         </div>
@@ -195,6 +222,9 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
           </aside>
         ) : null}
       </div>
+      <p aria-live="polite" className="specter-arena-blockout-selected" data-testid="blockout-selected">
+        {selectedName === null ? 'Nothing selected.' : `Selected: ${selectedName}. Press Enter on the scene to move to the rail and List.`}
+      </p>
       {failure !== null ? <p role="status" className="specter-arena-blockout-failure">{failure}. The 2D Arena above is unchanged.</p> : null}
       <dl className="specter-arena-blockout-readout" data-testid="blockout-readout">
         <dt>camera</dt>
