@@ -65,6 +65,29 @@ describe('BlockoutPanel with the Arena frame', () => {
   });
 });
 
+describe('BlockoutPanel route overlay', () => {
+  afterEach(unpublishSample);
+
+  it('is off by default, toggles on and off, and shows the slot assignment readout', async () => {
+    publishSample();
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    expect(screen.queryByTestId('route-overlay')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('blockout-routes').textContent).toBe('routes r1, obstacles r1; 4 seated, 0 list-only, 0 with no route'));
+    const toggle = button('Route overlay');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('route-overlay')).toBeTruthy();
+    expect(document.querySelectorAll('[data-slot][data-used-by]:not([data-used-by=""])')).toHaveLength(4);
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('route-overlay')).toBeNull();
+  });
+
+  it('says there are no routes before a frame arrives', () => {
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    expect(screen.getByTestId('blockout-routes').textContent).toBe('none yet');
+  });
+});
+
 describe('BlockoutPanel', () => {
   it('mounts a scoped style, renders a first frame and reports the renderer', async () => {
     render(<BlockoutPanel createRenderer={createRenderer} />);

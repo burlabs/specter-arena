@@ -33,6 +33,17 @@
 .specter-arena-blockout-root .minimap-marker.foe-entry,
 .specter-arena-blockout-root .minimap-marker.encounter-foe { fill: #e86a92; }
 .specter-arena-blockout-root .minimap-viewport { fill: rgba(255, 209, 102, 0.12); stroke: #ffd166; stroke-width: 0.8; }
+/* Development-only route overlay (FP-43). */
+.specter-arena-blockout-root .specter-arena-route-overlay { position: absolute; inset: 0; pointer-events: none; }
+.specter-arena-blockout-root .overlay-walkable { fill: rgba(74, 209, 196, 0.12); stroke: none; }
+.specter-arena-blockout-root .overlay-deck { fill: rgba(255, 209, 102, 0.25); stroke: #ffd166; stroke-width: 1; }
+.specter-arena-blockout-root .overlay-visual { fill: none; stroke: #7fd47f; stroke-width: 1; stroke-dasharray: 4 3; }
+.specter-arena-blockout-root .overlay-footprint { fill: rgba(232, 106, 146, 0.55); stroke: #e86a92; stroke-width: 1; }
+.specter-arena-blockout-root .overlay-inflated { fill: none; stroke: #ff9bb8; stroke-width: 1; stroke-dasharray: 2 2; }
+.specter-arena-blockout-root .overlay-path { fill: none; stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; }
+.specter-arena-blockout-root .overlay-path.no-route { stroke: #ff5a5a; stroke-dasharray: 5 4; }
+.specter-arena-blockout-root .overlay-slot { fill: none; stroke: #cbb8ff; stroke-width: 1; }
+.specter-arena-blockout-root .overlay-slot.used { fill: #cbb8ff; }
 @media (max-width: 520px) {
   .specter-arena-blockout-root .specter-arena-blockout-stage { height: 340px; }
   .specter-arena-blockout-root .specter-arena-blockout-body { flex-direction: column; }
