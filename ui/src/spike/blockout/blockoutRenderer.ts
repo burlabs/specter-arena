@@ -1,10 +1,13 @@
 // SPECTER-SPIKE-ONLY: T07 renderer adapter (FP-39). The only blockout file that touches WebGL; tests stub it through `createRenderer`.
-import { OrthographicCamera, WebGLRenderer } from 'three';
+import { OrthographicCamera, Raycaster, Vector2, WebGLRenderer } from 'three';
 import { describeRenderer, disposeTree } from '../spikeRenderer.ts';
 import { threeCameraParams } from './blockoutCamera.ts';
 import type { CameraState, Viewport } from './blockoutCamera.ts';
 import { buildBlockoutScene } from './blockoutScene.ts';
+import { PICK_LAYER } from './actors/actor.ts';
 import { createActorLayer } from './actors/actorLayer.ts';
+import { createDepthProbe } from './actors/depthProbe.ts';
+import { lightenGround } from './actors/lightGround.ts';
 import type { ActorAnchor } from './actors/actorLayer.ts';
 import { createArtStore } from './actors/artStore.ts';
 import type { ArtSource, TextureMaker } from './actors/artStore.ts';
@@ -29,6 +32,10 @@ export type BlockoutOptions = {
   loadArt?: ArtSource;
   makeTexture?: TextureMaker;
   /** Told where each actor's anchors are, so a DOM overlay can follow them. Called when actors move, settle or change. */
+  /** Dev only (`?depthprobe=1`): an opaque pillar in front of the first Bot. */
+  depthProbe?: boolean;
+  /** Dev only (`?actorground=light`): a pale ground and background, to check sprite edges on both. */
+  lightGround?: boolean;
   onActors?: (anchors: ActorAnchor[]) => void;
   now?: () => number;
   raf?: (callback: (time: number) => void) => number;
@@ -39,6 +46,8 @@ export type BlockoutHandle = {
   setFrame: (frame: ArenaSceneFrame | null) => void;
   /** The slot assignment behind the markers (for the route overlay), or undefined before the first frame. */
   assignment: () => Assignment | undefined;
+  /** The Bot or task under a point of the canvas (CSS px from its top left), or null. Reads only the invisible pick proxies. */
+  pick: (x: number, y: number) => string | null;
   update: (state: CameraState, viewport: Viewport) => void;
   /** Renders `frames` animation frames, each with a slightly moved camera so no frame is a repeat, and resolves with the timings. */
   measure: (frames: number) => Promise<FrameStats>;
@@ -62,7 +71,15 @@ export function startBlockout(options: BlockoutOptions): StartResult {
   options.onInfo(describeRenderer(renderer as WebGLRenderer));
 
   const { scene, world } = buildBlockoutScene();
-  const announce = () => options.onActors?.(entities.anchors());
+  if (options.lightGround === true) lightenGround(scene, world);
+  const probe = options.depthProbe === true ? createDepthProbe(world) : null;
+  const raycaster = new Raycaster();
+  raycaster.layers.set(PICK_LAYER);
+  const announce = () => {
+    const anchors = entities.anchors();
+    probe?.follow(anchors);
+    options.onActors?.(anchors);
+  };
   const redraw = () => {
     if (disposed) return;
     const moving = entities.tick(now());
@@ -70,7 +87,7 @@ export function startBlockout(options: BlockoutOptions): StartResult {
     announce();
     if (moving) scheduleWalk();
   };
-  const entities = createActorLayer(world, createNavigator(options.nav ?? PILOT_NAV), createArtStore(options.loadArt, redraw, options.makeTexture));
+  const entities = createActorLayer(world, createNavigator(options.nav ?? PILOT_NAV), createArtStore(options.loadArt, redraw, options.makeTexture), (options.nav ?? PILOT_NAV).clickShapes);
   const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2);
   let current: { state: CameraState; viewport: Viewport } | null = null;
   let disposed = false;
@@ -108,6 +125,16 @@ export function startBlockout(options: BlockoutOptions): StartResult {
         if (moving || entities.animating()) scheduleWalk();
       },
       assignment: () => entities.navigator.assignment(),
+      pick: (x, y) => {
+        if (disposed || current === null) return null;
+        const { width, height } = current.viewport;
+        scene.updateMatrixWorld(true);
+        camera.updateMatrixWorld(true);
+        raycaster.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), camera);
+        const hit = raycaster.intersectObjects(entities.group.children, true)[0];
+        const id: unknown = hit?.object.userData.entityId;
+        return typeof id === 'string' ? id : null;
+      },
       update: (state, viewport) => {
         if (disposed) return;
         const resized = current === null || current.viewport.width !== viewport.width || current.viewport.height !== viewport.height;

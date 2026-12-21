@@ -5,8 +5,8 @@ import { useHostApi } from '../../host/index.ts';
 import { BlockoutPanel } from './BlockoutPanel.tsx';
 import type { BlockoutPanelProps } from './BlockoutPanel.tsx';
 
-export function HostBlockoutPanel(props: Omit<BlockoutPanelProps, 'loadArt'>) {
+export function HostBlockoutPanel({ failArt = false, ...props }: Omit<BlockoutPanelProps, 'loadArt'> & { failArt?: boolean }) {
   const api = useHostApi();
-  const loadArt = useCallback((key: string) => loadSceneArt(api, key), [api]);
+  const loadArt = useCallback((key: string) => (failArt ? Promise.reject(new Error(`no art for ${key}`)) : loadSceneArt(api, key)), [api, failArt]);
   return <BlockoutPanel {...props} loadArt={loadArt} />;
 }

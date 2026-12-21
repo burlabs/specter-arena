@@ -95,7 +95,9 @@ export function buildBlockoutScene(): BlockoutScene {
 
   const world = new Group();
   world.name = 'blockout';
-  world.add(new Mesh(groundGeometry(), material(PALETTE.ground)));
+  const ground = new Mesh(groundGeometry(), material(PALETTE.ground));
+  ground.name = 'ground';
+  world.add(ground);
   world.add(new Mesh(ribbonGeometry(PILOT.river, PILOT.riverHalfWidth * 2), material(PALETTE.river)));
   world.add(new Mesh(ribbonGeometry(PILOT.lane, PILOT.laneWidth), material(PALETTE.lane)));
   world.add(new Mesh(ribbonGeometry(PILOT.branch, PILOT.branchWidth), material(PALETTE.branch)));

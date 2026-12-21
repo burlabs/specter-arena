@@ -156,7 +156,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
   const drawnScene = useMemo(() => (models === null ? null : drawnModelOf(models.scene)), [models]);
   const placement = useScenePlacement(drawnScene);
   const [clock] = useState(() => liveClock(Date.now(), () => performance.now()));
-  useArenaSceneFrame({ mode: 'live', target: 'arena', model: models?.scene ?? null, placement, selection, exchanges, cues, summons: summoning.slots, clock, animate: motion.animate && !collectorPaused });
+  useArenaSceneFrame({ mode: 'live', target: 'arena', model: models?.scene ?? null, placement, selection, exchanges, cues, summons: summoning.slots, clock, animate: motion.animate && !collectorPaused, onSelect: setSelection });
   const items = useMemo(() => new Map((snapshot?.items ?? []).map((item) => [item.taskId, item])), [snapshot]);
   const drawn = useMemo(() => new Set(models?.scene.enemies.map((enemy) => enemy.workId) ?? []), [models]);
 

@@ -59,11 +59,11 @@ Source timestamps stay on `sourceAsOfMs` and on the events. The planner keeps it
 
 ## Renderer callbacks
 
-`frame/rendererContract.ts`: `onSelect(entityId | null)` (a `bindingId` or a task id) and `onLifecycle('ready' | 'lost' | 'disposed')`. Nothing else. A renderer that wants to change what is selected in the app is a later decision; the spike panels only report selection in their own readout, so they have nothing to guard yet. A renderer that acts on a pick must wrap its callbacks.
+`frame/rendererContract.ts`: `onSelect(entityId | null)` (a `bindingId` or a task id) and `onLifecycle('ready' | 'lost' | 'disposed')`. Nothing else. The blockout panel (FP-44) now changes the app's selection through `PublishedScene.select`, wrapped in `gate.guard`, so one entity shows selected in the canvas, the rail, the List, the inspector and the minimap. Only spike code calls it. A renderer that acts on a pick must wrap its callbacks.
 
 ## How a renderer gets its frame
 
-`useArenaSceneFrame` (called by `ArenaLive` and `ArenaRecapView`) publishes the mounted Arena's scene through `frame/framePublisher.ts`: `publishedScene()` returns `{ frame(), clock, gate }`, `subscribeScene` notifies when it changes, and it is null when no Arena is mounted. `frame()` builds the frame on first call, so the default 2D app builds nothing. The publisher holds the latest scene only; it is a hand-over point, not a state store.
+`useArenaSceneFrame` (called by `ArenaLive` and `ArenaRecapView`) publishes the mounted Arena's scene through `frame/framePublisher.ts`: `publishedScene()` returns `{ frame(), clock, gate, select }`, `subscribeScene` notifies when it changes, and it is null when no Arena is mounted. `frame()` builds the frame on first call, so the default 2D app builds nothing. The publisher holds the latest scene only; it is a hand-over point, not a state store.
 
 Switching renderers cannot duplicate collectors, rewards, actors or replay state: the collector poll, the planner, the summon plan and the recap player live in the Arena and exist once. A renderer holds none of them and is destroyed with its panel.
 

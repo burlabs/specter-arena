@@ -55,3 +55,8 @@
 .specter-arena-blockout-root .actor-label { position: absolute; transform: translate(-50%, -100%); max-width: 120px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 15px; color: #f4f0ff; background: rgba(20, 16, 31, 0.78); border-radius: 3px; }
 .specter-arena-blockout-root .actor-label.is-placeholder { font-style: italic; border: 1px dashed #cbb8ff; }
 .specter-arena-blockout-root .actor-cue { margin-right: 3px; font-style: normal; color: #ffd166; }
+.specter-arena-blockout-root .minimap-actor.specter { fill: #e0c060; }
+.specter-arena-blockout-root .minimap-actor.task { fill: #9aa4ff; }
+.specter-arena-blockout-root .minimap-actor.is-selected { fill: #ffffff; stroke: #ffd166; stroke-width: 0.8; }
+.specter-arena-blockout-root .specter-arena-blockout-selected { margin: 6px 0 0; }
+.specter-arena-blockout-root .specter-arena-blockout-canvas:focus-visible { outline: 2px solid #ffd166; outline-offset: -2px; }

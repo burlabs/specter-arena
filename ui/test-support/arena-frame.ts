@@ -1,5 +1,6 @@
 import { EMPTY_SNAPSHOT } from '../src/arena/exchangePlanner';
 import { liveClock } from '../src/arena/frame/animationClock';
+import type { ArenaSelection } from '../src/arena/selection';
 import { publishScene } from '../src/arena/frame/framePublisher';
 import { createGenerationGate } from '../src/arena/frame/presentationGeneration';
 import { buildSceneFrame } from '../src/arena/frame/sceneFrame';
@@ -20,9 +21,9 @@ export function sampleFrame(mode: FrameMode = 'live', generation = 0): ArenaScen
 }
 
 /** Publishes `frame` the way the Arena does, so a developer panel under test can read it. Returns the gate guarding its callbacks. */
-export function publishSample(frame: ArenaSceneFrame = sampleFrame()) {
+export function publishSample(frame: ArenaSceneFrame = sampleFrame(), select: (selection: ArenaSelection | null) => void = () => undefined) {
   const gate = createGenerationGate();
-  publishScene({ frame: () => frame, clock: liveClock(0, () => 0), gate });
+  publishScene({ frame: () => frame, clock: liveClock(0, () => 0), gate, select });
   return gate;
 }
 

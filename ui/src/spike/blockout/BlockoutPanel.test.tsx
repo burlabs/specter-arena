@@ -212,3 +212,92 @@ describe('BlockoutPanel', () => {
     expect(document.head.querySelectorAll('[data-specter-arena-blockout]')).toHaveLength(0);
   });
 });
+
+describe('BlockoutPanel selection', () => {
+  afterEach(unpublishSample);
+
+  async function zoomedOnBots(select = vi.fn()) {
+    publishSample(sampleFrameForPanel(), select);
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    for (let index = 0; index < 6; index += 1) fireEvent.click(button('Zoom in'));
+    await waitFor(() => expect(document.querySelectorAll('[data-testid="actor-labels"] [data-actor]').length).toBeGreaterThan(0));
+    const canvas = screen.getByTestId('blockout-canvas');
+    const label = document.querySelector<HTMLElement>('[data-testid="actor-labels"] [data-actor^="spike-test"]')!;
+    const head = { x: Number.parseInt(label.style.left, 10), y: Number.parseInt(label.style.top, 10) };
+    return { canvas, head, select, actor: label.dataset.actor! };
+  }
+
+  const clickAt = (canvas: HTMLElement, x: number, y: number) => {
+    fireEvent.pointerDown(canvas, { clientX: x, clientY: y, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: x, clientY: y, pointerId: 1 });
+  };
+
+  it('selects the actor under a click through the Arena seam, and not when the pointer was dragged', async () => {
+    const { canvas, head, select } = await zoomedOnBots();
+    let hit: string | null = null;
+    for (let dy = 0; dy < 140 && hit === null; dy += 2) {
+      select.mockClear();
+      clickAt(canvas, head.x, head.y + dy);
+      if (select.mock.calls.length > 0) hit = (select.mock.calls[0]![0] as { bindingId?: string; workId?: string }).bindingId ?? (select.mock.calls[0]![0] as { workId: string }).workId;
+    }
+    expect(hit).not.toBeNull();
+    select.mockClear();
+    const before = camera();
+    fireEvent.pointerDown(canvas, { clientX: head.x, clientY: head.y + 40, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: head.x + 30, clientY: head.y + 40, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: head.x + 30, clientY: head.y + 40, pointerId: 1 });
+    expect(select).not.toHaveBeenCalled();
+    expect(camera()).not.toBe(before);
+  });
+
+  it('does nothing when the click lands on open ground or no Arena is published', async () => {
+    const { canvas, select } = await zoomedOnBots();
+    clickAt(canvas, 2, 2);
+    expect(select).not.toHaveBeenCalled();
+    unpublishSample();
+    clickAt(canvas, 400, 200);
+  });
+
+  it('names the selected entity in a live region and shows it selected in the minimap and on its label', async () => {
+    const frame = sampleFrameForPanel();
+    publishSample({ ...frame, selection: { kind: 'specter', bindingId: frame.specters[1]!.bindingId } });
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    await waitFor(() => expect(screen.getByTestId('blockout-selected').textContent).toBe(`Selected: ${frame.specters[1]!.displayName}. Press Enter on the scene to move to the rail and List.`));
+    expect(screen.getByTestId('blockout-selected').getAttribute('aria-live')).toBe('polite');
+    await waitFor(() => expect(screen.getByTestId('blockout-minimap').querySelectorAll('.minimap-actor.is-selected')).toHaveLength(1));
+    expect(document.querySelector('.actor-label.is-selected')?.getAttribute('data-actor')).toBe(frame.specters[1]!.bindingId);
+    expect(screen.getByTestId('blockout-minimap').querySelectorAll('.minimap-actor')).toHaveLength(4);
+  });
+
+  it('says nothing is selected when nothing is', () => {
+    publishSample();
+    render(<BlockoutPanel createRenderer={createRenderer} />);
+    expect(screen.getByTestId('blockout-selected').textContent).toBe('Nothing selected.');
+  });
+
+  it('hands focus to the Arena rail on Enter or Space, clears the selection on Escape, and leaves other keys alone', async () => {
+    const select = vi.fn();
+    publishSample(sampleFrameForPanel(), select);
+    render(
+      <>
+        <button className="sa-arena-rail__row" aria-pressed="true">
+          Bot
+        </button>
+        <BlockoutPanel createRenderer={createRenderer} />
+      </>,
+    );
+    const canvas = screen.getByTestId('blockout-canvas');
+    expect(canvas.getAttribute('tabindex')).toBe('0');
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: 'Enter' });
+    expect(document.activeElement?.className).toBe('sa-arena-rail__row');
+    canvas.focus();
+    fireEvent.keyDown(canvas, { key: ' ' });
+    expect(document.activeElement?.className).toBe('sa-arena-rail__row');
+    fireEvent.keyDown(canvas, { key: 'Escape' });
+    expect(select).toHaveBeenCalledWith(null);
+    select.mockClear();
+    fireEvent.keyDown(canvas, { key: 'a' });
+    expect(select).not.toHaveBeenCalled();
+  });
+});

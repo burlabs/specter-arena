@@ -67,6 +67,18 @@ describe('the live Arena publishes its scene', () => {
     expect(token.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('lets a renderer set the Arena selection through the published seam, and clear it', async () => {
+    const { container } = mount();
+    await screen.findByRole('group', { name: 'Arena map' });
+    const token = container.querySelector<HTMLElement>('[data-sprite="specter"]')!;
+    const scene = await waitFor(() => publishedScene() ?? Promise.reject(new Error('nothing published')));
+    act(() => scene.select({ kind: 'specter', bindingId: token.dataset.token! }));
+    await waitFor(() => expect(token.getAttribute('aria-pressed')).toBe('true'));
+    expect(publishedScene()?.frame().selection).toEqual({ kind: 'specter', bindingId: token.dataset.token });
+    act(() => publishedScene()!.select(null));
+    await waitFor(() => expect(token.getAttribute('aria-pressed')).toBe('false'));
+  });
+
   it('reads no more from Crew than before, and only reads', async () => {
     const get = vi.spyOn(useAppApi(), 'get');
     const post = vi.spyOn(useAppApi(), 'post');

@@ -116,7 +116,7 @@ function RecapBody({ recap, kind, onExit, bots, collector, rosterRevision, spect
   const celebrating = useMemo(() => new Set(cues.map((cue) => cue.workId)), [cues]);
 
   const [selection, setSelection] = useState<ArenaSelection | null>(null);
-  useArenaSceneFrame({ mode: 'recap', target: `${kind}:${recap.fromMs}`, model: models.scene, placement, selection, exchanges, cues, summons: null, clock, animate });
+  useArenaSceneFrame({ mode: 'recap', target: `${kind}:${recap.fromMs}`, model: models.scene, placement, selection, exchanges, cues, summons: null, clock, animate, onSelect: setSelection });
   const [railOpen, setRailOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const listId = useId();
