@@ -22,17 +22,12 @@ describe('createActor', () => {
     expect(actor.root.userData.entityId).toBe('bnd_reeve');
   });
 
-  it('swaps to the sprite once and back to the placeholder once', () => {
+  it('swaps the placeholder for the sprite', () => {
     const actor = createActor(reeve);
     actor.setArt(new Texture());
     expect(actor.placeholder()).toBe(false);
     expect(actor.root.getObjectByName('placeholder')).toBeUndefined();
-    expect(actor.root.children.filter((child) => child.name === 'placeholder')).toHaveLength(0);
-    actor.setArt(null);
-    expect(actor.placeholder()).toBe(true);
-    expect(sprite(actor)).toBeUndefined();
-    actor.setArt(null);
-    expect(actor.root.getObjectByName('placeholder')).toBeDefined();
+    expect(sprite(actor)).toBeDefined();
   });
 
   it('draws the sprite on an unlit, premultiplied, non-depth-writing plane so art colours and alpha are untouched', () => {

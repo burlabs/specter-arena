@@ -31,7 +31,7 @@ export type Actor = {
   ring: Mesh;
   /** True while a labelled placeholder is drawn instead of art. */
   placeholder: () => boolean;
-  setArt: (texture: Texture | null) => void;
+  setArt: (texture: Texture) => void;
   setSelected: (selected: boolean) => void;
   /** Mirrors a minion inside its visual layer. A Specter is never mirrored. */
   setFlipped: (flipped: boolean) => void;
@@ -100,14 +100,6 @@ export function createActor(spec: ActorSpec): Actor {
     ring,
     placeholder: () => isPlaceholder,
     setArt(texture) {
-      if (texture === null) {
-        if (isPlaceholder) return;
-        const stand = placeholderMesh(spec);
-        root.add(stand);
-        show(stand);
-        isPlaceholder = true;
-        return;
-      }
       const sprite = spritePlane(spec, texture);
       visual.add(sprite);
       show(sprite);
