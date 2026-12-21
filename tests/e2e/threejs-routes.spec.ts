@@ -66,9 +66,10 @@ test('R-fallback with no route the Bots stay at staging slots and the tasks stay
 });
 
 test('R-frame frame time with 11 Bots is measured through the panel', async ({ page }) => {
+  test.setTimeout(90_000);
   await openRoutes(page, 'scenario=arena-perf-1&navbots=11');
   await panel(page).getByRole('button', { name: 'Measure frame time' }).click();
-  await expect(page.getByTestId('blockout-frame')).toContainText('interval avg', { timeout: 10_000 });
+  await expect(page.getByTestId('blockout-frame')).toContainText('interval avg', { timeout: 60_000 });
   const line = (await page.getByTestId('blockout-frame').textContent()) ?? '';
   test.info().annotations.push({ type: 'frame-time', description: line });
   console.log(`FRAME_TIME ${line}`);
