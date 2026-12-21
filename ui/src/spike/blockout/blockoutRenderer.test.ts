@@ -47,17 +47,17 @@ describe('startBlockout frame', () => {
 });
 
 describe('startBlockout walking', () => {
-  it('redraws on animation frames while a marker walks, then stops asking for frames', () => {
+  it('keeps one animation loop while actors walk or idle, and stops once motion is off', () => {
     let time = 0;
     const queue: ((time: number) => void)[] = [];
     const { handle, calls } = start({ now: () => time, raf: (callback) => queue.push(callback) });
     handle.update(FIT_CAMERA, VIEWPORT);
     const frame = sampleFrame();
-    handle.setFrame({ ...frame, animate: true });
+    handle.setFrame({ ...frame, animate: false });
     expect(queue).toHaveLength(0);
-    handle.setFrame({ ...frame, animate: true, specters: [...frame.specters, { ...frame.specters[0]!, bindingId: 'spike-test-c' }] });
-    expect(queue).toHaveLength(1);
-    handle.setFrame({ ...frame, animate: true, specters: [...frame.specters, { ...frame.specters[0]!, bindingId: 'spike-test-c' }] });
+    const joined = { ...frame, animate: true, specters: [...frame.specters, { ...frame.specters[0]!, bindingId: 'spike-test-c' }] };
+    handle.setFrame(joined);
+    handle.setFrame(joined);
     expect(queue).toHaveLength(1);
     const before = calls.render;
     time = 200;
@@ -66,8 +66,21 @@ describe('startBlockout walking', () => {
     expect(queue).toHaveLength(1);
     time = 120_000;
     queue.shift()!(time);
-    expect(queue).toHaveLength(0);
+    expect(queue).toHaveLength(1);
     expect(handle.assignment()!.seats.has('spike-test-c')).toBe(true);
+    handle.setFrame({ ...joined, animate: false });
+    queue.shift()!(time);
+    expect(queue).toHaveLength(0);
+  });
+
+  it('tells the overlay where the actors are after each draw', () => {
+    const onActors = vi.fn();
+    const { handle } = start({ onActors });
+    handle.update(FIT_CAMERA, VIEWPORT);
+    handle.setFrame(sampleFrame());
+    const anchors = onActors.mock.calls.at(-1)![0] as { id: string }[];
+    const frame = sampleFrame();
+    expect(anchors.map((anchor) => anchor.id).sort()).toEqual([...frame.specters.map((specter) => specter.bindingId), ...frame.tasks.map((task) => task.taskId)].sort());
   });
 
   it('stops walking when disposed', () => {

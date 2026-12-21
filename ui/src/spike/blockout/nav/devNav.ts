@@ -1,5 +1,7 @@
 // SPECTER-SPIKE-ONLY: T08 development variants of the pilot navigation data (FP-43), selected by a query flag in a spike build.
 import type { ArenaSceneFrame } from '../../../arena/frame/sceneFrame.ts';
+import { HERO_ANCHORS } from '../../../specters/heroes.ts';
+import type { HeroId } from '../../../contracts/types.ts';
 import { PILOT } from '../worldConfig.ts';
 import type { NavConfig } from './navTypes.ts';
 import { PILOT_NAV } from './pilotNav.ts';
@@ -38,4 +40,21 @@ export function limitBots(frame: ArenaSceneFrame | null, limit: number | null): 
   const specters = frame.specters.slice(0, limit);
   const kept = new Set(specters.map((specter) => specter.bindingId));
   return { ...frame, specters, tasks: frame.tasks.filter((task) => task.engagedBy.some((id) => kept.has(id))) };
+}
+
+const HERO_IDS = Object.keys(HERO_ANCHORS) as HeroId[];
+
+/** `?actorheroes=reeve,reeve` (or `all`, the eleven in roster order) dresses the panel's Bots in those heroes, in `bindingId` order, repeating the list. For screenshots only. */
+export function heroOverrideForSearch(search: string): readonly HeroId[] | null {
+  const requested = new URLSearchParams(search).get('actorheroes');
+  if (requested === null) return null;
+  if (requested === 'all') return HERO_IDS;
+  const known = requested.split(',').filter((id): id is HeroId => (HERO_IDS as readonly string[]).includes(id));
+  return known.length === 0 ? null : known;
+}
+
+/** The frame with its Bots' heroes replaced. The published frame is not touched; this copy only feeds the panel. */
+export function withHeroes(frame: ArenaSceneFrame | null, heroes: readonly HeroId[] | null): ArenaSceneFrame | null {
+  if (frame === null || heroes === null) return frame;
+  return { ...frame, specters: frame.specters.map((specter, index) => ({ ...specter, heroId: heroes[index % heroes.length]! })) };
 }

@@ -4,7 +4,10 @@ import { describeRenderer, disposeTree } from '../spikeRenderer.ts';
 import { threeCameraParams } from './blockoutCamera.ts';
 import type { CameraState, Viewport } from './blockoutCamera.ts';
 import { buildBlockoutScene } from './blockoutScene.ts';
-import { createEntityMarkers } from './entityMarkers.ts';
+import { createActorLayer } from './actors/actorLayer.ts';
+import type { ActorAnchor } from './actors/actorLayer.ts';
+import { createArtStore } from './actors/artStore.ts';
+import type { ArtSource, TextureMaker } from './actors/artStore.ts';
 import type { ArenaSceneFrame } from '../../arena/frame/sceneFrame.ts';
 import type { Assignment } from './nav/assignment.ts';
 import { createNavigator } from './nav/navigator.ts';
@@ -22,6 +25,11 @@ export type BlockoutOptions = {
   onInfo: (info: BlockoutInfo) => void;
   /** The navigation data the markers walk on. Defaults to the pilot slice. */
   nav?: NavConfig;
+  /** Where the approved sprites come from (the scene-assets route). Without one every actor keeps its labelled placeholder. */
+  loadArt?: ArtSource;
+  makeTexture?: TextureMaker;
+  /** Told where each actor's anchors are, so a DOM overlay can follow them. Called when actors move, settle or change. */
+  onActors?: (anchors: ActorAnchor[]) => void;
   now?: () => number;
   raf?: (callback: (time: number) => void) => number;
 };
@@ -54,7 +62,15 @@ export function startBlockout(options: BlockoutOptions): StartResult {
   options.onInfo(describeRenderer(renderer as WebGLRenderer));
 
   const { scene, world } = buildBlockoutScene();
-  const entities = createEntityMarkers(world, createNavigator(options.nav ?? PILOT_NAV));
+  const announce = () => options.onActors?.(entities.anchors());
+  const redraw = () => {
+    if (disposed) return;
+    const moving = entities.tick(now());
+    if (current !== null) renderer.render(scene, camera);
+    announce();
+    if (moving) scheduleWalk();
+  };
+  const entities = createActorLayer(world, createNavigator(options.nav ?? PILOT_NAV), createArtStore(options.loadArt, redraw, options.makeTexture));
   const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2);
   let current: { state: CameraState; viewport: Viewport } | null = null;
   let disposed = false;
@@ -65,7 +81,8 @@ export function startBlockout(options: BlockoutOptions): StartResult {
     if (disposed) return;
     const moving = entities.tick(now());
     if (current !== null) renderer.render(scene, camera);
-    if (moving) scheduleWalk();
+    announce();
+    if (moving || entities.animating()) scheduleWalk();
   };
   const scheduleWalk = () => {
     if (walking || disposed) return;
@@ -87,7 +104,8 @@ export function startBlockout(options: BlockoutOptions): StartResult {
         if (disposed) return;
         const moving = entities.sync(frame, now());
         if (current !== null) renderer.render(scene, camera);
-        if (moving) scheduleWalk();
+        announce();
+        if (moving || entities.animating()) scheduleWalk();
       },
       assignment: () => entities.navigator.assignment(),
       update: (state, viewport) => {
@@ -134,6 +152,7 @@ export function startBlockout(options: BlockoutOptions): StartResult {
       dispose: () => {
         if (disposed) return;
         disposed = true;
+        entities.dispose();
         disposeTree(scene);
         renderer.dispose();
       },

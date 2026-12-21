@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assignSlots } from './assignment.ts';
-import { botLimitForSearch, limitBots, navForSearch, walledNav } from './devNav.ts';
+import { sampleFrame } from '../../../../test-support/arena-frame.ts';
+import { botLimitForSearch, heroOverrideForSearch, limitBots, navForSearch, walledNav, withHeroes } from './devNav.ts';
 import { isWalkable } from './geometry.ts';
 import { botIds, frameOf, taskSpecs } from './navTestKit.ts';
 import { findPath } from './pathfinder.ts';
@@ -43,5 +44,24 @@ describe('devNav', () => {
     expect(botLimitForSearch('?navbots=5')).toBe(5);
     expect(botLimitForSearch('?navbots=0')).toBeNull();
     expect(botLimitForSearch('?spike=1')).toBeNull();
+  });
+});
+
+describe('hero override', () => {
+  it('reads a list, all eleven, or nothing', () => {
+    expect(heroOverrideForSearch('?actorheroes=reeve,reeve')).toEqual(['reeve', 'reeve']);
+    expect(heroOverrideForSearch('?actorheroes=all')).toHaveLength(11);
+    expect(heroOverrideForSearch('?actorheroes=nobody')).toBeNull();
+    expect(heroOverrideForSearch('?spike=1')).toBeNull();
+  });
+
+  it('dresses a copy of the frame by Bot order, repeating the list, and leaves the original alone', () => {
+    const frame = sampleFrame();
+    const dressed = withHeroes(frame, ['reeve', 'bur'])!;
+    expect(dressed.specters.map((specter) => specter.heroId)).toEqual(['reeve', 'bur']);
+    expect(frame.specters.map((specter) => specter.heroId)).toEqual(['vell', 'vell']);
+    expect(withHeroes(frame, ['moss'])!.specters.map((specter) => specter.heroId)).toEqual(['moss', 'moss']);
+    expect(withHeroes(frame, null)).toBe(frame);
+    expect(withHeroes(null, ['moss'])).toBeNull();
   });
 });
