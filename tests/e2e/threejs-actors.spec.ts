@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
+test.describe.configure({ timeout: 60_000 });
 
 const SHOT_DIR = process.env.BLOCKOUT_SHOT_DIR ?? '';
 
@@ -118,7 +119,6 @@ test('A6 a click on an actor selects it in the canvas, the List, the rail and th
 });
 
 test('A7 frame time with 11 actors is measured through the panel', async ({ page }) => {
-  test.setTimeout(90_000);
   await openActors(page, 'scenario=arena-perf-1&navbots=11&actorheroes=all');
   await expect(sprites(page)).toHaveCount(11, { timeout: 15_000 });
   await panel(page).getByRole('button', { name: 'Measure frame time' }).click();
