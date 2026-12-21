@@ -31,11 +31,11 @@ export type BlockoutOptions = {
   /** Where the approved sprites come from (the scene-assets route). Without one every actor keeps its labelled placeholder. */
   loadArt?: ArtSource;
   makeTexture?: TextureMaker;
-  /** Told where each actor's anchors are, so a DOM overlay can follow them. Called when actors move, settle or change. */
   /** Dev only (`?depthprobe=1`): an opaque pillar in front of the first Bot. */
   depthProbe?: boolean;
   /** Dev only (`?actorground=light`): a pale ground and background, to check sprite edges on both. */
   lightGround?: boolean;
+  /** Told where each actor's anchors are, so a DOM overlay can follow them. Called when actors move, settle or change. */
   onActors?: (anchors: ActorAnchor[]) => void;
   now?: () => number;
   raf?: (callback: (time: number) => void) => number;

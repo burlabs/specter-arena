@@ -2,7 +2,7 @@
 /** Proposed presentation choice, in CSS pixels. */
 export const CLICK_MOVE_PX = 5;
 
-export type Point = { x: number; y: number };
+type Point = { x: number; y: number };
 
 /** Nothing pans until the pointer has moved `threshold` px; after that every move pans and the release is a drag, not a click. */
 export function createGesture(threshold: number = CLICK_MOVE_PX) {
