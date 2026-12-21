@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PILOT } from '../worldConfig.ts';
+import { distanceToSegment, PILOT } from '../worldConfig.ts';
 import { distance, deckLocal, isWalkable, onDeck, segmentWalkable, signedDistance, surfaceY } from './geometry.ts';
 import { band, circle, corridor, rock, testNav } from './navTestKit.ts';
 import { findPath, samplePath } from './pathfinder.ts';
@@ -8,13 +8,6 @@ import { ACTOR_CLEARANCE, NAV_REVISION, PILOT_NAV } from './pilotNav.ts';
 import type { Blocker, NavConfig } from './navTypes.ts';
 
 const segmentsOf = (path: PlannedPath) => path.points.slice(1).map((point, index) => [path.points[index]!, point] as const);
-
-function distanceToSegment(p: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / ((dx * dx + dz * dz) || 1)));
-  return Math.hypot(p.x - (a.x + t * dx), p.z - (a.z + t * dz));
-}
 
 function expectClearOfCircles(config: NavConfig, path: PlannedPath) {
   const circles = config.blockers.flatMap((blocker: Blocker) => (blocker.shape.kind === 'circle' ? [blocker.shape] : []));
