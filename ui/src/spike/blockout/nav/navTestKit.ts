@@ -26,7 +26,6 @@ export function testNav(surfaces: readonly WalkableSurface[], blockers: readonly
 
 export const corridor = (points: readonly [number, number][], halfWidth: number): WalkableSurface => ({ id: 'corridor', shape: band(points, halfWidth) });
 
-
 export type TaskSpec = { taskId: string; engagedBy?: readonly string[]; placed?: boolean };
 
 /** A real frame (built the way the Arena builds it) with its Bots and tasks replaced by the given ids. `engagedBy` makes the pairs. */
