@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import css from '../../../arena/arena.css?raw';
 import { sampleFrame } from '../../../../test-support/arena-frame.ts';
 import { HERO_ANCHORS } from '../../../specters/heroes.ts';
 import type { FrameTask } from '../../../arena/frame/sceneFrame.ts';
@@ -71,5 +72,16 @@ describe('placement helpers', () => {
     expect(artKeyShown(minionKey('patchling'))).toBe(minionKey('patchling'));
     expect(artKeyShown('hero-vell-sprite')).toBeNull();
     expect(artKeyShown(null)).toBeNull();
+  });
+});
+
+describe('the 2D Arena values the minion specs copy', () => {
+  const block = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf('}', css.indexOf(`${selector} {`)));
+
+  it('still carry the same anchors and the patchbrute size in arena.css', () => {
+    expect(block('.specter-arena-root .sa-minion')).toContain('transform-origin: 53% 90%');
+    const encounter = block('.specter-arena-root .sa-token--encounter .sa-minion');
+    expect(encounter).toContain('transform-origin: 56% 90%');
+    expect(encounter).toContain('width: 34px');
   });
 });
