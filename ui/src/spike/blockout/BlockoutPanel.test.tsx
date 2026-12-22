@@ -1,3 +1,4 @@
+import { Group } from 'three';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { publishSample, sampleFrame as sampleFrameForPanel, unpublishSample } from '../../../test-support/arena-frame.ts';
@@ -72,7 +73,7 @@ describe('BlockoutPanel route overlay', () => {
     publishSample();
     render(<BlockoutPanel createRenderer={createRenderer} />);
     expect(screen.queryByTestId('route-overlay')).toBeNull();
-    await waitFor(() => expect(screen.getByTestId('blockout-routes').textContent).toBe('routes r1, obstacles r1; 4 seated, 0 list-only, 0 with no route'));
+    await waitFor(() => expect(screen.getByTestId('blockout-routes').textContent).toBe('routes r1, obstacles r2; 4 seated, 0 list-only, 0 with no route'));
     const toggle = button('Route overlay');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
@@ -299,5 +300,22 @@ describe('BlockoutPanel selection', () => {
     select.mockClear();
     fireEvent.keyDown(canvas, { key: 'a' });
     expect(select).not.toHaveBeenCalled();
+  });
+});
+
+describe('BlockoutPanel Haunted Tree readout', () => {
+  it('says "none" without a loader, then loading, then the placed asset with its sha256, and the failure reason otherwise', async () => {
+    const { unmount } = render(<BlockoutPanel createRenderer={createRenderer} />);
+    expect(screen.getByTestId('blockout-tree').textContent).toBe('none');
+    unmount();
+    let resolve: (asset: { scene: Group; clip: null; bytes: number; sha256: string }) => void = () => {};
+    const loadTree = () => new Promise<{ scene: Group; clip: null; bytes: number; sha256: string }>((next) => (resolve = next));
+    const placed = render(<BlockoutPanel createRenderer={createRenderer} loadTree={loadTree} />);
+    expect(screen.getByTestId('blockout-tree').textContent).toBe('loading');
+    await act(async () => resolve({ scene: new Group(), clip: null, bytes: 12, sha256: 'ff' }));
+    expect(screen.getByTestId('blockout-tree').textContent).toBe('placed, 1 instance, 12 bytes, sha256 ff');
+    placed.unmount();
+    render(<BlockoutPanel createRenderer={createRenderer} loadTree={() => Promise.reject(new Error('HTTP 403'))} />);
+    await waitFor(() => expect(screen.getByTestId('blockout-tree').textContent).toBe('failed: HTTP 403'));
   });
 });

@@ -38,7 +38,7 @@ const usedSlots = async (page: Page) => page.locator('[data-slot][data-used-by]:
 for (const working of [3, 5, 11]) {
   test(`R${working} ${working} Bots are each seated on their own slot, none inside an obstacle`, async ({ page }, testInfo) => {
     await openRoutes(page, `scenario=arena-perf-1&navbots=${working}`);
-    await expect(page.getByTestId('blockout-routes')).toContainText('routes r1, obstacles r1');
+    await expect(page.getByTestId('blockout-routes')).toContainText('routes r1, obstacles r2');
     await expect(page.getByTestId('blockout-entities')).toContainText(`${working} Bots`);
     const used = await usedSlots(page);
     expect(new Set(used).size).toBe(used.length);
@@ -57,7 +57,7 @@ test('R-bridge a staged pair crosses the river on the deck', async ({ page }, te
 
 test('R-fallback with no route the Bots stay at staging slots and the tasks stay in the Specter list', async ({ page }, testInfo) => {
   await openRoutes(page, 'scenario=arena&navwall=1');
-  await expect(page.getByTestId('blockout-routes')).toContainText('obstacles r2');
+  await expect(page.getByTestId('blockout-routes')).toContainText('obstacles r3');
   await expect(page.getByTestId('blockout-routes')).toContainText('with no route');
   await expect(page.getByTestId('blockout-routes')).not.toContainText('0 with no route');
   await shoot(stage(page), 'routes-no-route-fallback.png', testInfo);

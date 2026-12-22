@@ -1,6 +1,7 @@
+import { AnimationClip, BoxGeometry, Group, Mesh, MeshStandardMaterial, NumberKeyframeTrack } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { startBlockout } from './blockoutRenderer.ts';
-import type { BlockoutHandle, RendererLike } from './blockoutRenderer.ts';
+import type { BlockoutHandle, RendererLike, TreeStatus } from './blockoutRenderer.ts';
 import { BACK, FIT_CAMERA, UP, worldToScreen } from './blockoutCamera.ts';
 import type { ActorAnchor } from './actors/actorLayer.ts';
 import { sampleFrame } from '../../../test-support/arena-frame.ts';
@@ -256,5 +257,88 @@ describe('startBlockout', () => {
   it('exposes a handle type', () => {
     const handle: BlockoutHandle | null = null;
     expect(handle).toBeNull();
+  });
+});
+
+describe('startBlockout Haunted Tree', () => {
+  const makeAsset = () => {
+    const scene = new Group();
+    scene.add(new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial()));
+    const mesh = scene.children[0]!;
+    mesh.name = 'foliage_1';
+    return { scene, clip: new AnimationClip('ambient-creak', 5, [new NumberKeyframeTrack('foliage_1.position[y]', [0, 5], [0, 1])]), bytes: 7, sha256: 'abc' };
+  };
+  const trees = [{ id: 'tree', x: 3, z: 4, yaw: 0, scale: 6 }];
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('reports loading, places the clones in the world, and runs the loop while the creak plays', async () => {
+    const asset = makeAsset();
+    const statuses: TreeStatus[] = [];
+    const frames: Array<(time: number) => void> = [];
+    const { handle } = start({ loadTree: async () => asset, trees, onTree: (status) => statuses.push(status), reducedMotion: () => false, raf: (callback) => frames.push(callback), now: () => 1000 });
+    expect(statuses).toEqual([{ status: 'loading' }]);
+    await flush();
+    expect(statuses[1]).toEqual({ status: 'placed', instances: 1, bytes: 7, sha256: 'abc' });
+    expect(frames).toHaveLength(1);
+    frames.shift()!(0);
+    expect(frames).toHaveLength(1);
+    handle.dispose();
+  });
+
+  it('rests at frame 0 and schedules no loop under reduced motion, or when the frame says not to animate', async () => {
+    const frames: Array<(time: number) => void> = [];
+    const { handle } = start({ loadTree: async () => makeAsset(), trees, reducedMotion: () => true, raf: (callback) => frames.push(callback) });
+    await flush();
+    expect(frames).toHaveLength(0);
+    handle.dispose();
+    const second = start({ loadTree: async () => makeAsset(), trees, reducedMotion: () => false, raf: (callback) => frames.push(callback) });
+    second.handle.setFrame({ ...sampleFrame(), animate: false });
+    await flush();
+    expect(frames.filter(Boolean).length).toBe(0);
+    second.handle.dispose();
+  });
+
+  it('follows the prefers-reduced-motion media query by default', async () => {
+    const matchMedia = vi.fn(() => ({ matches: true }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    const frames: Array<(time: number) => void> = [];
+    const { handle } = start({ loadTree: async () => makeAsset(), trees, raf: (callback) => frames.push(callback) });
+    await flush();
+    expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+    expect(frames).toHaveLength(0);
+    handle.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  it('draws the placed tree when the camera is already set, and removes it on dispose', async () => {
+    const { handle, calls } = start({ loadTree: async () => makeAsset(), trees, reducedMotion: () => true });
+    handle.update(FIT_CAMERA, VIEWPORT);
+    const before = calls.render;
+    await flush();
+    expect(calls.render).toBe(before + 1);
+    handle.dispose();
+  });
+
+  it('reports a failed load by its reason, and ignores a result that arrives after dispose', async () => {
+    const statuses: TreeStatus[] = [];
+    start({ loadTree: async () => Promise.reject(new Error('HTTP 403')), onTree: (status) => statuses.push(status) });
+    start({ loadTree: async () => Promise.reject('plain'), onTree: (status) => statuses.push(status) });
+    await flush();
+    expect(statuses.filter((status) => status.status === 'failed')).toEqual([{ status: 'failed', reason: 'HTTP 403' }, { status: 'failed', reason: 'plain' }]);
+    const late: TreeStatus[] = [];
+    const first = start({ loadTree: async () => makeAsset(), onTree: (status) => late.push(status) });
+    first.handle.dispose();
+    await flush();
+    const failing = start({ loadTree: async () => Promise.reject(new Error('late')), onTree: (status) => late.push(status) });
+    failing.handle.dispose();
+    await flush();
+    expect(late.map((status) => status.status)).toEqual(['loading', 'loading']);
+  });
+
+  it('draws no tree and reports nothing without a loader', async () => {
+    const onTree = vi.fn();
+    start({ onTree });
+    await flush();
+    expect(onTree).not.toHaveBeenCalled();
   });
 });

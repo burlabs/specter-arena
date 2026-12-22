@@ -9,7 +9,9 @@ import type { Plugin } from 'vite';
 const fromUi = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 const SHEET_URL = /^\/(?:[^?]*\/)?ultimates\/((?:[a-z]+-(?:charge|launch|flight|impact|dissipate)\.webp)|manifest\.json)(?:\?.*)?$/;
-const SPIKE_URL = /^\/(?:[^?]*\/)?spike\/(test-fixture\.[a-z0-9.]+)(?:\?.*)?$/;
+const SPIKE_URL = /^\/(?:[^?]*\/)?spike\/(test-fixture\.[a-z0-9.]+|props\/[a-z0-9.-]+)(?:\?.*)?$/;
+/** The host answers 404 for a UI file over this size (`_UI_MAX_BYTES`, Crew 0.15.0). */
+const HOST_UI_MAX_BYTES = 8 * 1024 * 1024;
 /** The Crew host's UI route answers 403 to any extension outside this list (kiro_crew/apps/routes_static.py `_ALLOWED_EXTENSIONS`, Crew 0.15.0). */
 const HOST_UI_EXTENSIONS = ['.mjs', '.js', '.css', '.json', '.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.woff', '.woff2', '.ttf', '.map'];
 const STRIP_URL = /^\/(?:[^?]*\/)?summoning\/(abyssal-summoning-strip\.png)(?:\?.*)?$/;
@@ -26,6 +28,11 @@ function serveSpikeFile(name: string, response: ServerResponse, next: () => void
   }
   const file = fromUi(`./spike/${name}`);
   if (!existsSync(file)) return next();
+  if (statSync(file).size > HOST_UI_MAX_BYTES) {
+    response.statusCode = 404;
+    response.end(JSON.stringify({ error: 'not found' }));
+    return;
+  }
   response.setHeader('Content-Type', 'application/json');
   response.setHeader('Cache-Control', 'no-cache');
   createReadStream(file).pipe(response);

@@ -39,3 +39,11 @@ World mapping and camera for the one-lane blockout live in `ui/src/spike/blockou
 - `blockoutCamera.test.ts` imports real three on purpose: it checks the pure projection against a real `OrthographicCamera`, which needs no WebGL. The scene tests also use real three, because building geometry needs no WebGL; only the renderer is stubbed (`createRenderer` in `blockoutRenderer.ts`).
 - Panel: `BlockoutPanel.tsx` keeps the React toolbar, minimap overlay and inspector outside the canvas; the camera state lives in React and the renderer only draws it. The minimap outline comes from `viewportOutline`, the same function the tests use, not a second camera.
 - Owner check: `docs/release/threejs-blockout-runbook.md` (covers this and the FP-38 spike in one sitting).
+
+## T10 Haunted Tree A (spike build only)
+
+- Model: `ui/spike/props/haunted-tree-a-v03.glb.json`, the 1K-bark WebP variant of `env-haunted-tree-a-v03` (3,689,824 bytes, sha256 `8255822d...b372bf`, one `ambient-creak` clip). Same transport as the test fixture: the host serves `.json`, so the binary glTF ships under that name and `GLTFLoader.parse` reads the fetched bytes. The loader checks length and sha256 before parsing (`props/hauntedTree.ts`). `scene-asset.v1` is untouched; a production path needs the approval path for a new contract.
+- Textures are read through `TextureLoader` (an `<img>` on a blob URL). three's default `ImageBitmapLoader` `fetch`es the blob URL, which the host frame's `connect-src 'self'` refuses.
+- Scale: 6 world units per metre (tree 6.13 units, hero 2.5). Footprint: the trunk circle (r 0.255 m, centre -0.068, -0.052) times 6 is the navigation blocker `tree-trunk`; the canopy is drawn only. Placement is derived from the jungle branch (`props/treeConfig.ts`).
+- `?tree=0` leaves the model out (frame-time comparison). The creak rests at frame 0 under `prefers-reduced-motion` or when the Arena frame says not to animate.
+- Host check: `<Crew python> scripts/host-static-probe.py --crew-python-site <Crew site-packages>` runs the installed Crew's own `handle_app_ui_file` against a scratch data home. Browser check: `tests/e2e/threejs-tree.spec.ts` (applies the host frame's CSP).

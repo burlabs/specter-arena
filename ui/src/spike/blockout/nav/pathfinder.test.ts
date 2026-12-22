@@ -37,7 +37,7 @@ describe('pilot navigation data', () => {
     const canopy = PILOT_NAV.props.find((prop) => prop.kind === 'canopy')!;
     expect(canopy.blockerId).toBeNull();
     expect(canopy.shape).toMatchObject({ kind: 'circle', x: (trunk as { x: number }).x, z: (trunk as { z: number }).z });
-    expect((canopy.shape as { r: number }).r).toBeGreaterThan((trunk as { r: number }).r * 4);
+    expect((canopy.shape as { r: number }).r).toBeGreaterThan((trunk as { r: number }).r * 1.5);
     const underCanopy = { x: (trunk as { x: number }).x - 2, z: (trunk as { z: number }).z };
     expect(signedDistance(underCanopy, canopy.shape)).toBeLessThan(0);
     const branchPath = findPath(PILOT_NAV, PILOT_NAV.entries.ally, PILOT_NAV.entries.grove);

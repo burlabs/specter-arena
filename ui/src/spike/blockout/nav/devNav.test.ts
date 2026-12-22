@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assignSlots } from './assignment.ts';
 import { sampleFrame } from '../../../../test-support/arena-frame.ts';
-import { artFailureForSearch, botLimitForSearch, depthProbeForSearch, lightGroundForSearch, heroOverrideForSearch, limitBots, navForSearch, walledNav, withHeroes } from './devNav.ts';
+import { artFailureForSearch, botLimitForSearch, depthProbeForSearch, lightGroundForSearch, heroOverrideForSearch, limitBots, navForSearch, treeForSearch, walledNav, withHeroes } from './devNav.ts';
 import { isWalkable } from './geometry.ts';
 import { botIds, frameOf, taskSpecs } from './navTestKit.ts';
 import { findPath } from './pathfinder.ts';
@@ -10,7 +10,7 @@ import { PILOT_NAV } from './pilotNav.ts';
 describe('devNav', () => {
   it('walls the lane so the foe side cannot be reached, and bumps the obstacle revision', () => {
     const walled = walledNav();
-    expect(walled.revision).toEqual({ routes: 1, obstacles: 2 });
+    expect(walled.revision).toEqual({ routes: 1, obstacles: 3 });
     expect(findPath(walled, walled.entries.ally, walled.entries.foe)).toBeNull();
     expect(findPath(PILOT_NAV, PILOT_NAV.entries.ally, PILOT_NAV.entries.foe)).not.toBeNull();
   });
@@ -26,7 +26,7 @@ describe('devNav', () => {
   });
 
   it('is chosen by the navwall query flag only', () => {
-    expect(navForSearch('?spike=1&navwall=1').revision.obstacles).toBe(2);
+    expect(navForSearch('?spike=1&navwall=1').revision.obstacles).toBe(3);
     expect(navForSearch('?spike=1')).toBe(PILOT_NAV);
     expect(navForSearch('?navwall=0')).toBe(PILOT_NAV);
   });
@@ -80,5 +80,13 @@ describe('screenshot flags', () => {
     expect(lightGroundForSearch('?actorground=dark')).toBe(false);
     expect(artFailureForSearch('?actorart=none')).toBe(true);
     expect(artFailureForSearch('')).toBe(false);
+  });
+});
+
+describe('tree flag', () => {
+  it('leaves the tree out only for tree=0', () => {
+    expect(treeForSearch('?tree=0')).toBe(false);
+    expect(treeForSearch('?tree=1')).toBe(true);
+    expect(treeForSearch('')).toBe(true);
   });
 });

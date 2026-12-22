@@ -9,7 +9,7 @@ import type { ActorAnchor } from './actors/actorLayer.ts';
 import type { ArtSource } from './actors/artStore.ts';
 import { BlockoutMinimap } from './BlockoutMinimap.tsx';
 import { startBlockout } from './blockoutRenderer.ts';
-import type { BlockoutHandle, BlockoutOptions, FrameStats } from './blockoutRenderer.ts';
+import type { BlockoutHandle, BlockoutOptions, FrameStats, TreeStatus } from './blockoutRenderer.ts';
 import type { Assignment } from './nav/assignment.ts';
 import { limitBots, withHeroes } from './nav/devNav.ts';
 import type { HeroId } from '../../contracts/types.ts';
@@ -41,12 +41,12 @@ function useBlockoutStyle(): void {
 const format = (value: number | null) => (value === null ? 'n/a' : value.toFixed(2));
 const px = (value: number) => Math.round(value);
 
-export type BlockoutPanelProps = { createRenderer?: BlockoutOptions['createRenderer']; nav?: NavConfig; botLimit?: number | null; heroes?: readonly HeroId[] | null; depthProbe?: boolean; lightGround?: boolean; loadArt?: ArtSource; makeTexture?: BlockoutOptions['makeTexture'] };
+export type BlockoutPanelProps = { createRenderer?: BlockoutOptions['createRenderer']; nav?: NavConfig; botLimit?: number | null; heroes?: readonly HeroId[] | null; depthProbe?: boolean; lightGround?: boolean; loadArt?: ArtSource; makeTexture?: BlockoutOptions['makeTexture']; loadTree?: BlockoutOptions['loadTree'] };
 
 const sameAnchors = (a: readonly ActorAnchor[], b: readonly ActorAnchor[]) =>
   a.length === b.length && a.every((left, index) => JSON.stringify(left) === JSON.stringify(b[index]));
 
-export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null, heroes = null, depthProbe = false, lightGround = false, loadArt, makeTexture }: BlockoutPanelProps) {
+export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null, heroes = null, depthProbe = false, lightGround = false, loadArt, makeTexture, loadTree }: BlockoutPanelProps) {
   useBlockoutStyle();
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -62,6 +62,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
   const [info, setInfo] = useState<{ webgl2: boolean | null; renderer: string | null }>({ webgl2: null, renderer: null });
   const [stats, setStats] = useState<FrameStats | null>(null);
   const [anchors, setAnchors] = useState<ActorAnchor[]>([]);
+  const [tree, setTree] = useState<TreeStatus | null>(null);
 
   const setCamera = (next: CameraState) => {
     cameraRef.current = next;
@@ -72,7 +73,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null) return undefined;
-    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo, nav, loadArt, makeTexture, depthProbe, lightGround, onActors: (next) => setAnchors((last) => (sameAnchors(last, next) ? last : next)) });
+    const started = startBlockout({ canvas, createRenderer, onInfo: setInfo, nav, loadArt, makeTexture, loadTree, onTree: setTree, depthProbe, lightGround, onActors: (next) => setAnchors((last) => (sameAnchors(last, next) ? last : next)) });
     if ('failure' in started) {
       setFailure(started.failure);
       return undefined;
@@ -82,7 +83,7 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
       handleRef.current = null;
       started.handle.dispose();
     };
-  }, [createRenderer, nav, loadArt, makeTexture, depthProbe, lightGround]);
+  }, [createRenderer, nav, loadArt, makeTexture, loadTree, depthProbe, lightGround]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -253,6 +254,10 @@ export function BlockoutPanel({ createRenderer, nav = PILOT_NAV, botLimit = null
                 const screen = worldToScreen(camera, viewport, { x: marker.x, y: 1.2, z: marker.z });
                 return `${marker.id} ${px(screen.x)},${px(screen.y)}`;
               }).join('; ')}
+        </dd>
+        <dt>tree</dt>
+        <dd data-testid="blockout-tree">
+          {tree === null ? 'none' : tree.status === 'placed' ? `placed, ${tree.instances} instance, ${tree.bytes} bytes, sha256 ${tree.sha256}` : tree.status === 'failed' ? `failed: ${tree.reason}` : 'loading'}
         </dd>
         <dt>frame time</dt>
         <dd data-testid="blockout-frame">

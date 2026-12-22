@@ -20,7 +20,7 @@ describe('overlayGeometry', () => {
     expect(bounds(geometry.inflated, 'rock-1:inflated')).toBeGreaterThan(bounds(geometry.footprints, 'rock-1'));
     expect(geometry.visualBounds.map((polygon) => polygon.id)).toContain('tree-canopy');
     expect(geometry.footprints.map((polygon) => polygon.id)).toContain('tree-trunk');
-    expect(bounds(geometry.visualBounds, 'tree-canopy')).toBeGreaterThan(bounds(geometry.footprints, 'tree-trunk') * 4);
+    expect(bounds(geometry.visualBounds, 'tree-canopy')).toBeGreaterThan(bounds(geometry.footprints, 'tree-trunk') * 1.5);
     expect(geometry.decks).toHaveLength(1);
     expect(geometry.paths).toEqual([]);
     expect(geometry.slots.every((slot) => slot.usedBy === null)).toBe(true);

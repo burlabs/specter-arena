@@ -16,11 +16,20 @@ import type { Assignment } from './nav/assignment.ts';
 import { createNavigator } from './nav/navigator.ts';
 import type { NavConfig } from './nav/navTypes.ts';
 import { PILOT_NAV } from './nav/pilotNav.ts';
+import { createTreeLayer } from './props/hauntedTree.ts';
+import type { TreeAsset, TreeLayer } from './props/hauntedTree.ts';
+import { PILOT_TREES } from './props/treeConfig.ts';
+import type { TreePlacement } from './props/treeConfig.ts';
+import { surfaceHeight } from './worldConfig.ts';
 
 export type RendererLike = Pick<WebGLRenderer, 'setSize' | 'render' | 'dispose' | 'getContext' | 'capabilities'>;
 export type FrameStats = { frames: number; avgFrameMs: number | null; maxFrameMs: number | null; avgRenderMs: number | null };
 const NO_STATS: FrameStats = { frames: 0, avgFrameMs: null, maxFrameMs: null, avgRenderMs: null };
 export type BlockoutInfo = { webgl2: boolean | null; renderer: string | null };
+
+export type TreeStatus = { status: 'loading' } | { status: 'placed'; instances: number; bytes: number; sha256: string } | { status: 'failed'; reason: string };
+
+const prefersReducedMotion = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export type BlockoutOptions = {
   canvas: HTMLCanvasElement;
@@ -37,6 +46,13 @@ export type BlockoutOptions = {
   lightGround?: boolean;
   /** Told where each actor's anchors are, so a DOM overlay can follow them. Called when actors move, settle or change. */
   onActors?: (anchors: ActorAnchor[]) => void;
+  /** Where the Haunted Tree model comes from. Without one no tree is drawn (the footprint blocker is navigation data and stays). */
+  loadTree?: () => Promise<TreeAsset>;
+  /** Where the trees stand. Defaults to the pilot slice's. */
+  trees?: readonly TreePlacement[];
+  onTree?: (status: TreeStatus) => void;
+  /** True when the creak must rest at frame 0. Defaults to the `prefers-reduced-motion` media query. */
+  reducedMotion?: () => boolean;
   now?: () => number;
   raf?: (callback: (time: number) => void) => number;
 };
@@ -87,19 +103,25 @@ export function startBlockout(options: BlockoutOptions): StartResult {
     announce();
     if (moving) scheduleWalk();
   };
+  /** The creak runs unless the user asked for reduced motion or the Arena's frame says not to animate (hidden tab, pause). */
+  const animateTrees = () => !(options.reducedMotion ?? prefersReducedMotion)() && latest?.animate !== false;
+  const stepTrees = (): boolean => treeLayer?.tick(now(), animateTrees()) ?? false;
   const entities = createActorLayer(world, createNavigator(options.nav ?? PILOT_NAV), createArtStore(options.loadArt, redraw, options.makeTexture), (options.nav ?? PILOT_NAV).clickShapes);
   const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 2);
   let current: { state: CameraState; viewport: Viewport } | null = null;
   let disposed = false;
   let walking = false;
+  let treeLayer: TreeLayer | null = null;
+  let latest: ArenaSceneFrame | null = null;
 
   const walk = () => {
     walking = false;
     if (disposed) return;
     const moving = entities.tick(now());
+    const creaking = stepTrees();
     if (current !== null) renderer.render(scene, camera);
     announce();
-    if (moving || entities.animating()) scheduleWalk();
+    if (moving || entities.animating() || creaking) scheduleWalk();
   };
   const scheduleWalk = () => {
     if (walking || disposed) return;
@@ -115,14 +137,32 @@ export function startBlockout(options: BlockoutOptions): StartResult {
     camera.updateProjectionMatrix();
   };
 
+  if (options.loadTree !== undefined) {
+    options.onTree?.({ status: 'loading' });
+    const placements = options.trees ?? PILOT_TREES;
+    options.loadTree().then(
+      (asset) => {
+        if (disposed) return;
+        treeLayer = createTreeLayer(world, asset, placements, surfaceHeight);
+        options.onTree?.({ status: 'placed', instances: treeLayer.instances.length, bytes: asset.bytes, sha256: asset.sha256 });
+        if (stepTrees()) scheduleWalk();
+        if (current !== null) renderer.render(scene, camera);
+      },
+      (error: unknown) => {
+        if (!disposed) options.onTree?.({ status: 'failed', reason: error instanceof Error ? error.message : String(error) });
+      },
+    );
+  }
+
   return {
     handle: {
       setFrame: (frame) => {
         if (disposed) return;
+        latest = frame;
         const moving = entities.sync(frame, now());
         if (current !== null) renderer.render(scene, camera);
         announce();
-        if (moving || entities.animating()) scheduleWalk();
+        if (moving || entities.animating() || stepTrees()) scheduleWalk();
       },
       assignment: () => entities.navigator.assignment(),
       pick: (x, y) => {
@@ -179,6 +219,8 @@ export function startBlockout(options: BlockoutOptions): StartResult {
       dispose: () => {
         if (disposed) return;
         disposed = true;
+        treeLayer?.dispose();
+        treeLayer = null;
         entities.dispose();
         disposeTree(scene);
         renderer.dispose();

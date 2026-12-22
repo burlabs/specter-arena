@@ -67,3 +67,6 @@ export const lightGroundForSearch = (search: string): boolean => new URLSearchPa
 
 /** `?actorart=none` makes every art request fail, to show the missing-art placeholder. */
 export const artFailureForSearch = (search: string): boolean => new URLSearchParams(search).get('actorart') === 'none';
+
+/** `?tree=0` leaves the Haunted Tree model out of the panel (the footprint blocker stays), for the frame-time comparison. */
+export const treeForSearch = (search: string): boolean => new URLSearchParams(search).get('tree') !== '0';
