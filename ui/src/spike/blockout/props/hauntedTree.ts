@@ -13,8 +13,9 @@ export type TreeAsset = { scene: Object3D; clip: AnimationClip | null; bytes: nu
 type Parsed = { scene: Object3D; animations: AnimationClip[] };
 
 /**
- * Parses a binary glTF. Embedded textures go through `TextureLoader` (an `<img>` on a blob URL, allowed by the host frame's
- * `img-src blob:`), not three's default `ImageBitmapLoader`, which `fetch`es the blob URL and is refused by `connect-src 'self'`.
+ * Parses a binary glTF. Embedded textures go through `TextureLoader` (an `<img>` on a blob URL, covered by the host frame's
+ * `img-src blob:`) instead of three's default `ImageBitmapLoader`, which `fetch`es the blob URL under `connect-src 'self'`.
+ * Precaution: a Chromium run under the same policy loads with either loader (checked), but the installed Crew's frame was not run.
  */
 export function parseGlb(bytes: ArrayBuffer): Promise<Parsed> {
   return new Promise((resolve, reject) => {

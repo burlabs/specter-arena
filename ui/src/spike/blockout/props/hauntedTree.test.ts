@@ -57,7 +57,7 @@ describe('loadHauntedTree', () => {
 });
 
 describe('parseGlb', () => {
-  it('swaps three\'s fetch-based ImageBitmapLoader for an <img> TextureLoader (the host frame\'s connect-src is self only)', async () => {
+  it('swaps three\'s fetch-based ImageBitmapLoader for an <img> TextureLoader', async () => {
     let register: ((parser: { textureLoader: unknown; options: { manager: undefined } }) => { name: string }) | undefined;
     const parse = vi.spyOn(GLTFLoader.prototype, 'parse').mockImplementation(function (this: GLTFLoader, _data, _path, onLoad) {
       (onLoad as (gltf: unknown) => void)({ scene: new Group(), animations: [] });
