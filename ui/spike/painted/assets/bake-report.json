@@ -1,20 +1,20 @@
 {
  "sizes": {
-  "ground.webp": 437148,
-  "cutouts.webp": 241268,
+  "ground.webp": 437786,
+  "cutouts.webp": 242452,
   "falls.webp": 9122,
   "backdrop.webp": 246916,
-  "curtains.json": 84720,
-  "nav.json": 37670
+  "curtains.json": 85475,
+  "nav.json": 37782
  },
- "quads": 2860,
- "cards": 121,
+ "quads": 2882,
+ "cards": 122,
  "pineCards": 74,
  "groups": [
   [
    "pines",
    74,
-   1856
+   1855
   ],
   [
    "gate",
@@ -235,9 +235,14 @@
    "lamp-arch-ne",
    1,
    4
+  ],
+  [
+   "bridge-nw",
+   1,
+   23
   ]
  ],
  "blockers": 531,
- "inpaintedPx": 664429,
- "seconds": 2.022
+ "inpaintedPx": 666970,
+ "seconds": 2.02
 }
