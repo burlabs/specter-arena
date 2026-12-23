@@ -13,7 +13,8 @@ const button = (page: Page, name: string) => panel(page).getByRole('button', { n
 
 async function openRoutes(page: Page, query: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`./?spike=1&${query}`);
+  // `tree=0` leaves the tree model out (its footprint blocker stays): these specs check routes, and software GL in CI is too slow to draw the model as well.
+  await page.goto(`./?spike=1&tree=0&${query}`);
   await expect(panel(page)).toBeVisible();
   await expect(page.getByTestId('blockout-readout')).toContainText('WebGL2yes');
   await stage(page).scrollIntoViewIfNeeded();
