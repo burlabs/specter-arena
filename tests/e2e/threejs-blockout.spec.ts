@@ -249,9 +249,10 @@ test('B2 dragging the canvas pans and the wheel zooms about the pointer', async 
 });
 
 test('B2 frame time is measured and reported', async ({ page }, testInfo) => {
+  test.setTimeout(60_000); // 120 frames take several seconds under CI software GL
   await openBlockout(page);
   await button(page, 'Measure frame time').click();
-  await expect(page.getByTestId('blockout-frame')).toContainText('120 frames', { timeout: 15_000 });
+  await expect(page.getByTestId('blockout-frame')).toContainText('120 frames', { timeout: 45_000 });
   const text = (await page.getByTestId('blockout-frame').textContent()) ?? '';
   await testInfo.attach('frame-time.txt', { body: text, contentType: 'text/plain' });
   const renderer = (await page.getByTestId('blockout-readout').textContent()) ?? '';
