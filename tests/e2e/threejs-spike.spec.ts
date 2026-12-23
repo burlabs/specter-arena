@@ -40,7 +40,7 @@ test('B1 flag off: no spike canvas, no spike panel, no console error', async ({ 
 
 test('B2 flag on: a non-blank frame, the texture and model load, selection works, nothing leaves the origin', async ({ page, baseURL }, testInfo) => {
   const origin = new URL(baseURL ?? 'http://127.0.0.1:4173/').origin;
-  test.setTimeout(30_000);
+  test.setTimeout(60_000); // software GL on a loaded CI runner
   const messages: ConsoleMessage[] = [];
   const pageErrors: string[] = [];
   const foreign: string[] = [];

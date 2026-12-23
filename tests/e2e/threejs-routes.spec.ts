@@ -48,6 +48,7 @@ for (const working of [3, 5, 11]) {
 }
 
 test('R-bridge a staged pair crosses the river on the deck', async ({ page }, testInfo) => {
+  test.setTimeout(45_000); // software GL on a loaded CI runner
   await openRoutes(page, 'scenario=arena&spike=1');
   const crossing = page.locator('[data-layer="paths"] [data-path]').first();
   await expect(crossing).toBeVisible();

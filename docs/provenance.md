@@ -288,3 +288,14 @@ See `DEPENDENCIES.md`.
 ## Three.js spike test fixture (FP-38)
 
 `ui/spike/test-fixture.glb.json` is a TEST FIXTURE, not an approved asset and not a character. `scripts/gen-spike-fixture.mjs` generates it deterministically from a box and a cone (plain colours, no texture, no external buffer, no animation, about 3.4 KB). No third-party content is in it. The file carries a `.json` extension only because the Crew host refuses `.glb` (HTTP 403). The release artifact excludes `ui/spike/`. The spike's texture is the existing approved `ui/summoning/abyssal-summoning-strip.png`.
+
+### Painted-map spike bake (FP-45)
+
+The four files below are not new art: each is the already-approved `backend/specter_arena/specters/scene/arena-map.png` (row above, sha256 `58cac8daa5aa13448f075e203648f43c677cec5ef69e55b2638d7c7340565f7d`), decomposed and re-encoded by `ui/spike/painted/bake.mjs` using a locally run headless Chromium (`canvas.toDataURL('image/webp', q)`; no network, no paid tool). No image generation is used. `ground.webp` and `cutouts.webp` are the same painting's pixels split into the walkable-ground layer and the cut-out (tree/rock/structure) layer by the bake's segmentation and patch inpaint; `falls.webp` is an alpha mask for the painted waterfalls, read off the same pixels; `backdrop.webp` is the painting itself blurred, darkened and composited into a wider canvas for the margin behind the island. All four are 2.5D spike assets under `ui/spike/`, not approved production assets; the release artifact excludes `ui/spike/` (see the Three.js spike note above), and `UI_ALLOWED_RASTERS` in `scripts/check-provenance.mjs` names these four paths so the raster guard does not also require them in the named sidebar-icon/Ultimate/summoning-strip list.
+
+| File in this repository | Derived from | Pixels | Bytes | sha256 | Use |
+|---|---|---|---|---|---|
+| `ui/spike/painted/assets/ground.webp` | `arena-map.png`, ground layer, WebP quality 0.95 | 1672 x 941 | 437786 | `a72c4d4ec3e7681092ddc0478585d019e2a6d85cde9bc815581f531bb95d092e` | spike ground texture |
+| `ui/spike/painted/assets/cutouts.webp` | `arena-map.png`, cut-out curtain layer, WebP quality 0.95 | 1672 x 941 | 242452 | `2b4558ada4235cb309fe7de901b21d3d52303495afcc77d9b74dc169251ed3c5` | spike cut-out curtain texture |
+| `ui/spike/painted/assets/falls.webp` | `arena-map.png`, waterfall alpha mask, WebP quality 0.9 | 1672 x 941 | 9122 | `6b6ce9a242ef1ee8d94feb349344d6dce4d67cadc6a2a3fdf9615e11ba3abd42` | spike waterfall shader mask |
+| `ui/spike/painted/assets/backdrop.webp` | `arena-map.png`, blurred and darkened, composited into a 260 px margin, WebP quality 0.9 | 2192 x 1461 | 246916 | `ef69dc96cd27d95459663151f50aef6e701ebe7c5b780000dee03af7412aa689` | spike backdrop texture |
