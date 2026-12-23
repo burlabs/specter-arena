@@ -1,11 +1,11 @@
 {
  "sizes": {
-  "ground.webp": 486978,
+  "ground.webp": 438404,
   "cutouts.webp": 241264,
   "falls.webp": 9122,
-  "backdrop.webp": 254750,
-  "curtains.json": 84271,
-  "nav.json": 18507
+  "backdrop.webp": 246916,
+  "curtains.json": 84315,
+  "nav.json": 37534
  },
  "quads": 2851,
  "cards": 119,
@@ -227,7 +227,7 @@
    17
   ]
  ],
- "blockers": 2,
+ "blockers": 529,
  "inpaintedPx": 664260,
- "seconds": 1.897
+ "seconds": 1.974
 }

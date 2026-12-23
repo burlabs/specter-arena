@@ -43,8 +43,8 @@ log(`masks: tree px ${tree.reduce((a, b) => a + b, 0)}, object px ${objAll.reduc
 
 // 2. quads (curtains)
 const STEP = 4;
-const treeOpt = { step: STEP, gap: 8, minLen: 6, cardWidth: 200 };
-const objOpt = { step: STEP, gap: 3, minLen: 3, cardWidth: 400 };
+const treeOpt = { step: STEP, gap: 8, minLen: 6, cardWidth: 200, reach: 6 };
+const objOpt = { step: STEP, gap: 3, minLen: 3, cardWidth: 400, reach: 3 };
 const quads = []; const groups = []; let nextCard = 0;
 const add = (id, kind, mask, opt, footDepth) => {
   const r = C.quadsFromMask(mask, W, H, opt, nextCard);
@@ -102,10 +102,19 @@ const hole = new Uint8Array(W * H);
 for (let i = 0; i < hole.length; i++) hole[i] = tree[i] || objAll[i] ? 1 : 0;
 const card = R.dilate(hole, W, H, 1);
 const holeBig = R.dilate(hole, W, H, 3);
-const source = new Uint8Array(W * H);
-for (let i = 0; i < source.length; i++) source[i] = !holeBig[i] && !pathNear[i] ? 1 : 0;
 const ground = new Uint8ClampedArray(rgba);
-const filled = I.inpaint(ground, W, H, hole, source);
+// pass 1: under pines, copy dark forest floor (never the bright lawn); pass 2: under rocks and architecture, any nearby ground
+const dark = new Uint8Array(W * H);
+for (let i = 0; i < dark.length; i++) { const r = rgba[i * 4], g = rgba[i * 4 + 1]; dark[i] = !holeBig[i] && !pathNear[i] && g < 85 && r < g * 0.62 ? 1 : 0; }
+const treeHole = new Uint8Array(W * H);
+for (let i = 0; i < treeHole.length; i++) treeHole[i] = tree[i] ? 1 : 0;
+let filled = I.inpaint(ground, W, H, treeHole, dark);
+const objHole = new Uint8Array(W * H);
+for (let i = 0; i < objHole.length; i++) objHole[i] = objAll[i] && !tree[i] ? 1 : 0;
+const holeAll = R.dilate(hole, W, H, 3);
+const source = new Uint8Array(W * H);
+for (let i = 0; i < source.length; i++) source[i] = !holeAll[i] && !pathNear[i] ? 1 : 0;
+filled += I.inpaint(ground, W, H, objHole, source);
 log(`inpainted ${filled} px`);
 const island = R.rasterPolygon(spec.island, W, H);
 const islandFeather = R.dilate(island, W, H, 0);
@@ -127,8 +136,8 @@ const enc = async (data, q, name, extra) => {
     if (!extra) return c.toDataURL('image/webp', q);
     // backdrop: the painting stretched, blurred and darkened for the margin, the painting itself in the middle
     const M = 260; const o = document.createElement('canvas'); o.width = w + 2 * M; o.height = h + 2 * M; const g = o.getContext('2d');
-    g.filter = 'blur(36px)'; g.drawImage(c, -M * 0.5, -M * 0.5, o.width + M, o.height + M); g.filter = 'none';
-    g.fillStyle = 'rgba(21,10,38,0.35)'; g.fillRect(0, 0, o.width, o.height);
+    g.filter = 'blur(70px)'; g.drawImage(c, -M * 0.5, -M * 0.5, o.width + M, o.height + M); g.filter = 'none';
+    g.fillStyle = 'rgba(21,10,38,0.6)'; g.fillRect(0, 0, o.width, o.height);
     g.drawImage(c, M, M);
     return o.toDataURL('image/webp', q);
   }, { b64, w: W, h: H, q, extra: !!extra });
