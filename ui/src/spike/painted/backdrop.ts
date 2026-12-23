@@ -1,6 +1,9 @@
 // SPECTER-SPIKE-ONLY: far layer helpers for the painted map (FP-45): fog noise, animation clock, backdrop placement.
 import { COS_EL, SIN_EL } from './geometry.ts';
 
+/** Reduced motion: the `?motion=off` override or the OS preference. `matches` is the result of `(prefers-reduced-motion: reduce)`. */
+export const wantsReducedMotion = (search: string, matches: boolean): boolean => new URLSearchParams(search).get('motion') === 'off' || matches;
+
 /** Animation time in seconds. Reduced motion freezes every animated layer at 0, so nothing moves. */
 export const motionTime = (nowMs: number, reducedMotion: boolean): number => (reducedMotion ? 0 : nowMs / 1000);
 

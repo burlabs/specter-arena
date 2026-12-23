@@ -5,7 +5,7 @@ import {
   RedFormat, RepeatWrapping, Scene, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector2, WebGLRenderer,
 } from 'three';
 import type { Texture } from 'three';
-import { backdropShift, fogNoise, motionTime } from '../../src/spike/painted/backdrop.ts';
+import { backdropShift, fogNoise, motionTime, wantsReducedMotion } from '../../src/spike/painted/backdrop.ts';
 import { asPainted } from '../../src/spike/painted/actorBridge.ts';
 import { placeActor } from '../../src/spike/painted/actorAdapter.ts';
 import { buildCurtainGeometry, unpackQuads } from '../../src/spike/painted/curtain.ts';
@@ -25,7 +25,7 @@ import { sampleFrame } from '../../test-support/arena-frame.ts';
 import type { HeroId } from '../../src/contracts/types.ts';
 
 const search = new URLSearchParams(location.search);
-const reducedMotion = search.get('motion') === 'off' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const reducedMotion = wantsReducedMotion(location.search, typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const dpr = Number(search.get('dpr') ?? 1);
 const base = './assets/';
 const json = async <T>(name: string): Promise<T> => (await fetch(base + name)).json() as Promise<T>;
@@ -205,6 +205,8 @@ window.painted = {
     }
     draw();
   },
+  /** Moves a staged actor to image pixel (u, v); the scripted walk calls this once per frame. */
+  moveStaged(i: number, u: number, v: number) { const s = staged[i]; if (s !== undefined) { s.u = u; s.v = v; } draw(); },
   /** Starts the real navigator with a frame of Bots and tasks; `advance(ms)` then walks them. */
   async startWalk(heroes: string[], taskCount: number) {
     const frame = withHeroes(frameOf(botIds(heroes.length), taskSpecs(taskCount)), heroes as HeroId[])!;

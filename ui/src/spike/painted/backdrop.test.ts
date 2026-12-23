@@ -1,6 +1,6 @@
 // SPECTER-SPIKE-ONLY
 import { describe, expect, it } from 'vitest';
-import { backdropShift, fogNoise, motionTime } from './backdrop.ts';
+import { backdropShift, fogNoise, motionTime, wantsReducedMotion } from './backdrop.ts';
 
 describe('motionTime', () => {
   it('freezes every animated layer under reduced motion', () => {
@@ -27,5 +27,18 @@ describe('fogNoise', () => {
     expect(a).not.toEqual(c);
     expect(new Set(a).size).toBeGreaterThan(20);
     expect(a.length).toBe(32 * 32);
+  });
+});
+
+describe('wantsReducedMotion', () => {
+  it('is on for the OS preference or ?motion=off, and off otherwise', () => {
+    expect(wantsReducedMotion('', true)).toBe(true);
+    expect(wantsReducedMotion('?motion=off', false)).toBe(true);
+    expect(wantsReducedMotion('?motion=on', false)).toBe(false);
+    expect(wantsReducedMotion('', false)).toBe(false);
+  });
+  it('stops the waterfall and fog clock: every frame of a reduced-motion run has t = 0', () => {
+    const reduced = wantsReducedMotion('', true);
+    for (const ms of [0, 1000, 60000]) expect(motionTime(ms, reduced)).toBe(0);
   });
 });
