@@ -295,7 +295,7 @@ The four files below are not new art: each is the already-approved `backend/spec
 
 | File in this repository | Derived from | Pixels | Bytes | sha256 | Use |
 |---|---|---|---|---|---|
-| `ui/spike/painted/assets/ground.webp` | `arena-map.png`, ground layer, WebP quality 0.95 | 1672 x 941 | 438404 | `ebeee9373344c23e61279fed42605f448ceb53c6d310fc6d9ffd61c568e6549b` | spike ground texture |
-| `ui/spike/painted/assets/cutouts.webp` | `arena-map.png`, cut-out curtain layer, WebP quality 0.95 | 1672 x 941 | 241264 | `7f4981379c2b453e540899332303e85049173e6b0b1c135a16bb15838706eb63` | spike cut-out curtain texture |
+| `ui/spike/painted/assets/ground.webp` | `arena-map.png`, ground layer, WebP quality 0.95 | 1672 x 941 | 437786 | `a72c4d4ec3e7681092ddc0478585d019e2a6d85cde9bc815581f531bb95d092e` | spike ground texture |
+| `ui/spike/painted/assets/cutouts.webp` | `arena-map.png`, cut-out curtain layer, WebP quality 0.95 | 1672 x 941 | 242452 | `2b4558ada4235cb309fe7de901b21d3d52303495afcc77d9b74dc169251ed3c5` | spike cut-out curtain texture |
 | `ui/spike/painted/assets/falls.webp` | `arena-map.png`, waterfall alpha mask, WebP quality 0.9 | 1672 x 941 | 9122 | `6b6ce9a242ef1ee8d94feb349344d6dce4d67cadc6a2a3fdf9615e11ba3abd42` | spike waterfall shader mask |
 | `ui/spike/painted/assets/backdrop.webp` | `arena-map.png`, blurred and darkened, composited into a 260 px margin, WebP quality 0.9 | 2192 x 1461 | 246916 | `ef69dc96cd27d95459663151f50aef6e701ebe7c5b780000dee03af7412aa689` | spike backdrop texture |
