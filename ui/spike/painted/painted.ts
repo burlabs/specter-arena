@@ -184,6 +184,8 @@ function draw() {
   for (const u of uniforms) u.t.value = t;
   seatLayer(clock);
   for (const s of staged) placeActor(asPainted(s.actor), { ...pixelToNav(s.u, s.v), y: 0 }, orbit, false);
+  // hold an actor back until its art has loaded: the stand-in is unlit in this scene and would draw as a black blob on the first frames
+  for (const a of [...(layer?.actors.values() ?? []), ...staged.map((x) => x.actor)]) a.root.visible = !a.placeholder();
   renderer.render(scene, camera);
 }
 
@@ -195,7 +197,7 @@ window.painted = {
   setTime(ms: number) { clock = ms; draw(); },
   draw,
   /** Seats actors at image pixels through the actor system (createActor), for the occlusion and orbit shots. */
-  async stage(list: { hero: string; u: number; v: number }[]) {
+  async stage(list: { hero: string; u: number; v: number }[], wait = true) {
     for (const s of staged) { world.remove(s.actor.root); s.actor.dispose(); }
     staged.length = 0;
     for (const [i, s] of list.entries()) {
@@ -203,6 +205,7 @@ window.painted = {
       const actor = createActor(specterSpec({ ...frame.specters[0]!, bindingId: `stage-${i}` }), 0.9);
       world.add(actor.root);
       staged.push({ actor, u: s.u, v: s.v });
+      if (!wait) continue;
       const state = art.state(heroSpriteKey(s.hero));
       for (let n = 0; n < 100 && state.status === 'loading'; n++) { await new Promise((r) => setTimeout(r, 30)); if (art.state(heroSpriteKey(s.hero)).status !== 'loading') break; }
       const ready = art.state(heroSpriteKey(s.hero));

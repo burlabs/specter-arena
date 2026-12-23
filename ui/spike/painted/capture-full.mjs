@@ -79,6 +79,10 @@ async function shots(kind) {
   const shot = async (name) => { await page.evaluate('window.painted.draw()'); await page.locator('canvas').screenshot({ path: `${raw}/${name}.png` }); };
   await page.evaluate('window.painted.stage([])');
   await shot('full-headon-ground');
+  // first frame of a hero whose art has not loaded yet (stage without waiting): must not show a black stand-in
+  await page.evaluate(() => window.painted.stage([{ hero: 'vell', u: 430, v: 205 }, { hero: 'reeve', u: 830, v: 430 }], false));
+  await shot('firstframe-vell');
+  await page.evaluate('window.painted.stage([])');
   // orbit: clamp check and shots
   const clamp = await page.evaluate(() => [window.painted.setOrbit(25), window.painted.setOrbit(-25), window.painted.setOrbit(10), window.painted.setOrbit(-10), window.painted.setOrbit(0)]);
   await page.evaluate('window.painted.setOrbit(10)'); await shot('orbit-plus10-ground');
