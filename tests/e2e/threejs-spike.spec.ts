@@ -20,7 +20,7 @@ async function firstEntity(page: Page) {
   return { button, id: ((await button.textContent()) ?? '').replace(/^Select /, '').trim() };
 }
 
-async function openSpike(page: Page, query = '?spike=1&scenario=arena') {
+async function openSpike(page: Page, query = '?spike=1&scenario=arena&tree=0') {
   await page.goto(`./${query}`);
   await expect(page.getByRole('region', { name: 'Three.js spike (developer only)' })).toBeVisible();
 }

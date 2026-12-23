@@ -16,7 +16,8 @@ const panel = (page: Page) => page.getByRole('region', { name: 'Three.js blockou
 const stage = (page: Page) => page.getByTestId('blockout-stage');
 const button = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true });
 
-async function openBlockout(page: Page, size = { width: 1440, height: 900 }, query = '?spike=1') {
+// These B2 specs check the procedural blockout (its deck, river and markers), so they open it with `tree=0`: the tree has its own spec, threejs-tree.spec.ts. Software GL in CI is too slow to draw it as well.
+async function openBlockout(page: Page, size = { width: 1440, height: 900 }, query = '?spike=1&tree=0') {
   await page.setViewportSize(size);
   await page.goto(`./${query}`);
   await expect(panel(page)).toBeVisible();
@@ -157,7 +158,7 @@ test('B2 map corners, bridge alignment and stationary markers land on the pixels
 });
 
 test('B7 the blockout draws the Arena’s real entities from the published frame and the Arena is unchanged', async ({ page }, testInfo) => {
-  await openBlockout(page, { width: 1440, height: 900 }, '?spike=1&scenario=arena');
+  await openBlockout(page, { width: 1440, height: 900 }, '?spike=1&scenario=arena&tree=0');
   const entities = page.getByTestId('blockout-entities');
   await expect(entities).toHaveText(/^[1-9]\d* Bots and \d+ tasks, live frame, generation 0$/);
   const png = await shoot(stage(page), 'blockout-arena-entities.png', testInfo);

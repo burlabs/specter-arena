@@ -8,7 +8,7 @@ import type { CameraState, Viewport } from '../../ui/src/spike/blockout/blockout
 import { PILOT_TREES, TREE_BYTES, TREE_HEIGHT_M, TREE_SHA256 } from '../../ui/src/spike/blockout/props/treeConfig.ts';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
-test.describe.configure({ timeout: 90_000 });
+test.describe.configure({ timeout: 300_000 });
 
 const SHOT_DIR = process.env.BLOCKOUT_SHOT_DIR ?? '';
 const MODEL = '/spike/props/haunted-tree-a-v03.glb.json';
