@@ -1,14 +1,14 @@
 {
  "sizes": {
-  "ground.webp": 438404,
-  "cutouts.webp": 241264,
+  "ground.webp": 437148,
+  "cutouts.webp": 241268,
   "falls.webp": 9122,
   "backdrop.webp": 246916,
-  "curtains.json": 84315,
-  "nav.json": 37597
+  "curtains.json": 84720,
+  "nav.json": 37670
  },
- "quads": 2851,
- "cards": 119,
+ "quads": 2860,
+ "cards": 121,
  "pineCards": 74,
  "groups": [
   [
@@ -225,9 +225,19 @@
    "crystal-e",
    1,
    17
+  ],
+  [
+   "lamp-rock-nw",
+   1,
+   5
+  ],
+  [
+   "lamp-arch-ne",
+   1,
+   4
   ]
  ],
- "blockers": 529,
- "inpaintedPx": 664260,
- "seconds": 1.954
+ "blockers": 531,
+ "inpaintedPx": 664429,
+ "seconds": 2.022
 }
