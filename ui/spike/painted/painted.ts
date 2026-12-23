@@ -83,6 +83,9 @@ const noiseTexture = (size: number, seed: number): DataTexture => {
   return t;
 };
 
+/** Image-pixel boxes [x0, y0, x1, y1] kept clear of fog: the moon and castles top left, the ruin top right. */
+const FOG_FREE: [number, number, number, number][] = [[0, 0, 520, 250], [1480, 10, 1672, 200]];
+
 type Curtains = { quads: number[][]; step: number; groups: { id: string; kind: string; cards: number; quads: number }[] };
 type Layers = { margin: number; backdropDrop: number; island: [number, number][] };
 
@@ -146,6 +149,8 @@ async function init() {
   g.beginPath();
   layers.island.forEach(([x, y], i) => (i ? g.lineTo((x / MAP_W) * 512, (y / MAP_H) * 288) : g.moveTo((x / MAP_W) * 512, (y / MAP_H) * 288)));
   g.fill();
+  // no fog over the moon and the castles: they are painted far layers and the fog only dims them against the painting
+  for (const [x0, y0, x1, y1] of FOG_FREE) g.fillRect((x0 / MAP_W) * 512, (y0 / MAP_H) * 288, ((x1 - x0) / MAP_W) * 512, ((y1 - y0) / MAP_H) * 288);
   const fogU = { noise: { value: noiseTexture(128, 9) }, mask: { value: new TextureLoader().load(maskCanvas.toDataURL()) }, t: { value: 0 }, tint: { value: new Color(0x6f56b8) } };
   const fogMat = new ShaderMaterial({ uniforms: fogU, vertexShader: FOG_VERT, fragmentShader: FOG_FRAG, transparent: true, depthWrite: false });
   const fog = horizontal(MAP_W, MAP_H, fogMat, c.x, c.z, 3);
