@@ -1,6 +1,6 @@
 // SPECTER-SPIKE-ONLY
 import { describe, expect, it } from 'vitest';
-import { buildCurtainGeometry, footprintRects, packQuads, quadsFromMask, smoothContacts, unpackQuads } from './curtain.ts';
+import { OVERLAP, buildCurtainGeometry, footprintRects, packQuads, quadsFromMask, smoothContacts, unpackQuads } from './curtain.ts';
 import type { Quad } from './curtain.ts';
 
 describe('quadsFromMask', () => {
@@ -101,6 +101,12 @@ describe('buildCurtainGeometry', () => {
     expect(index.length).toBe(quads.length * 6);
     // uvs stay within the unit square
     for (const v of uv) expect(v).toBeGreaterThanOrEqual(0);
+  });
+
+  it('widens each quad by OVERLAP on both sides so neighbours overlap under orbit', () => {
+    const { position } = buildCurtainGeometry([{ x: 20, y0: 0, y1: 2, vc: 3, card: 0 }], 5);
+    expect(position[3]! - position[0]!).toBe(5 + 2 * OVERLAP);
+    expect(OVERLAP).toBeGreaterThanOrEqual(4);
   });
 
   it('clamps overlap to the texture edges at x = 0', () => {

@@ -36,7 +36,7 @@ export function quadsFromMask(mask: Uint8Array, w: number, h: number, opts: Quad
 }
 
 /** Each quad is this many pixels wider on both sides, so a depth step between neighbours cannot open a seam under a small orbit. */
-export const OVERLAP = 1;
+export const OVERLAP = 4;
 
 /** Index-and-vertex arrays for the quads, with uv into the full-map cut-out texture. `step` is the quad width. */
 export function buildCurtainGeometry(quads: readonly Quad[], step: number, w = MAP_W, h = MAP_H) {
