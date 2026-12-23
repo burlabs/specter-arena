@@ -5,7 +5,7 @@
   "falls.webp": 9122,
   "backdrop.webp": 246916,
   "curtains.json": 84315,
-  "nav.json": 37534
+  "nav.json": 37597
  },
  "quads": 2851,
  "cards": 119,
@@ -229,5 +229,5 @@
  ],
  "blockers": 529,
  "inpaintedPx": 664260,
- "seconds": 1.974
+ "seconds": 1.954
 }

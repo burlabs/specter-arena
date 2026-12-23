@@ -213,6 +213,13 @@ window.painted = {
     for (let n = 0; n < 80; n++) { layer!.tick(0); await new Promise((r) => setTimeout(r, 40)); if ([...layer!.actors.values()].every((a) => !a.placeholder())) break; }
     draw();
   },
+  /** A later frame with more Bots and tasks: the newcomers walk in from the entries along the lanes. */
+  async addWalkers(heroes: string[], taskCount: number) {
+    const frame = withHeroes(frameOf(botIds(heroes.length + 1), taskSpecs(taskCount)), ['reeve', ...heroes] as HeroId[])!;
+    layer!.sync({ ...frame, animate: true }, 0);
+    for (let n = 0; n < 80; n++) { layer!.tick(0); await new Promise((r) => setTimeout(r, 40)); if ([...layer!.actors.values()].every((a) => !a.placeholder())) break; }
+    draw();
+  },
   advance(ms: number) { clock = ms; draw(); },
   poses: () => (navigator === null ? [] : [...navigator.poses(clock)].map(([id, p]) => ({ id, ...navToPixel(p.x, p.z), layer: p.layer }))),
   blocked: (u: number, v: number) => (navData === null || footBits === null ? null : isFootprint(navData.foot, footBits, u, v)),

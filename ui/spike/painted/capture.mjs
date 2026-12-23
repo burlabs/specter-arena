@@ -18,17 +18,17 @@ await page.waitForFunction('window.paintedReady === true', null, { timeout: 6000
 const shot = async (name) => { await page.evaluate('window.painted.draw()'); await page.locator('canvas').screenshot({ path: `${out}/${name}.png` }); };
 await shot('ground-only-headon');
 const chars = [
-  { name: 'reeve', u: 818, v: 494 },   // on the path above the pine: stands behind it
-  { name: 'bur', u: 214, v: 668 },     // on the plaza in front of the gate base
-  { name: 'lume', u: 448, v: 806 },    // behind the lime pine
+  { hero: 'reeve', u: 818, v: 494 },   // on the path above the pine: stands behind it
+  { hero: 'bur', u: 214, v: 668 },     // on the plaza in front of the gate base
+  { hero: 'lume', u: 448, v: 806 },    // behind the lime pine
 ];
-await page.evaluate((c) => window.painted.setSprites(c), chars);
+await page.evaluate((c) => window.painted.stage(c), chars);
 await shot('chars-headon');
 await page.evaluate('window.painted.setOrbit(15)');
 await shot('chars-orbit15');
 await page.evaluate('window.painted.setOrbit(-15)');
 await shot('chars-orbit-15');
-await page.evaluate('window.painted.setOrbit(0)'); await page.evaluate((c) => window.painted.setSprites([]), chars);
+await page.evaluate('window.painted.setOrbit(0)'); await page.evaluate(() => window.painted.stage([]));
 await page.evaluate('window.painted.setOrbit(15)');
 await shot('orbit15-nochars');
 await page.evaluate('window.painted.setOrbit(0)');
@@ -37,5 +37,5 @@ const ms = await page.evaluate(() => { const t = performance.now(); for (let i =
 const stats = await page.evaluate('window.painted.stats()');
 fs.writeFileSync(out + '/perf.json', JSON.stringify({ avgDrawMs: ms, note: 'headless Chromium on SwiftShader (software GL), CPU-bound: an upper bound, not a GPU figure', stats, errors }, null, 1));
 await browser.close();
-process.kill(vite.pid);
+try { process.kill(vite.pid); } catch { /* vite already exited */ }
 console.log(JSON.stringify({ ms, stats, errors }));

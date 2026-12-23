@@ -76,7 +76,7 @@ export function smoothContacts(quads: readonly Quad[], step: number, reach: numb
   if (reach <= 0) return [...quads];
   const near = (a: Quad, b: Quad) => a.card === b.card && Math.abs(a.x - b.x) <= reach * step && a.y0 <= b.y1 + 12 && a.y1 + 12 >= b.y0;
   const deepest = quads.map((q) => quads.reduce((m, o) => (near(q, o) ? Math.max(m, o.y1 + 1) : m), q.y1 + 1));
-  return quads.map((q, i) => {
+  return quads.map((q) => {
     let sum = 0;
     let n = 0;
     quads.forEach((o, j) => {

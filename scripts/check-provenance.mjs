@@ -52,8 +52,13 @@ export const ULTIMATE_SHEETS = ULTIMATE_HEROES.flatMap((hero) => ULTIMATE_PHASES
  * second raster under ui/summoning/ fails the raster guard.
  */
 export const SUMMONING_STRIP = 'ui/summoning/abyssal-summoning-strip.png';
-/** Rasters allowed under ui/ besides the icons: the named, hash-pinned sheets and strip that are never inlined into ui/dist. */
-export const UI_ALLOWED_RASTERS = [...UI_ICON_RASTERS, ...ULTIMATE_SHEETS, SUMMONING_STRIP];
+/**
+ * The four painted-map spike assets baked from the approved arena-map.png (FP-45, docs/provenance.md "Painted-map spike bake").
+ * Spike-only, never built into ui/dist; the release artifact excludes ui/spike/.
+ */
+export const PAINTED_SPIKE_ASSETS = ['ui/spike/painted/assets/ground.webp', 'ui/spike/painted/assets/cutouts.webp', 'ui/spike/painted/assets/falls.webp', 'ui/spike/painted/assets/backdrop.webp'];
+/** Rasters allowed under ui/ besides the icons: the named, hash-pinned sheets, strip and spike bake that are never inlined into ui/dist. */
+export const UI_ALLOWED_RASTERS = [...UI_ICON_RASTERS, ...ULTIMATE_SHEETS, SUMMONING_STRIP, ...PAINTED_SPIKE_ASSETS];
 /** The only rasters allowed under store/: the Crew app store hero and screenshots, which Crew serves from the installed app folder. */
 export const STORE_ART = /^store\/(?:hero|screenshot-[a-z0-9-]+)\.png$/;
 const ALLOWED_ENV_FILES = new Set(['.env.example']);

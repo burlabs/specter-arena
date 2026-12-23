@@ -74,7 +74,8 @@ const L1 = L.ARENA_LAYOUT;
 const toPx = (p) => [p.x * W, p.y * H];
 const centerlines = L1.paths.map((p) => {
   const snapped = S.snapCenterline(p.points.map(toPx), path, W, H);
-  return { id: p.id, points: S.simplify(snapped, 2.5) };
+  // each lane runs from the allied plaza centre to the far plaza centre, so the walkable surfaces are one connected network
+  return { id: p.id, points: [[272, 692], ...S.simplify(snapped, 2.5), [1405, 185]] };
 });
 const discs = (list, r, prefix) => list.map((c) => ({ id: `${prefix}-${c.id}`, u: Math.round(c.x * W), v: Math.round(c.y * H), r }));
 const plazas = [{ id: 'plaza-ally', u: 272, v: 692, r: 82 }, { id: 'plaza-foe', u: 1405, v: 185, r: 64 }];
