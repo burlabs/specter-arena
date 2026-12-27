@@ -9,12 +9,13 @@ interface Props {
   xpReading: XpReading;
   bindingId: string;
   mode: Exclude<EligibilityMode, 'practice'>;
+  heroId?: string | null;
 }
 
 function noteOf(status: AbilityStatus, mode: Props['mode']): string {
   if (status.state === 'available') return INSPECTOR.unlocked;
   if (status.state === 'locked') return INSPECTOR.unlocksAt(status.unlockLevel);
-  if (status.state === 'not-implemented') return INSPECTOR.exaltedNotAvailable;
+  if (status.state === 'not-implemented') return INSPECTOR.notAvailableYet;
   return mode === 'recap' ? INSPECTOR.recapAttackOnly : INSPECTOR.levelNotKnown;
 }
 
@@ -22,8 +23,8 @@ function noteOf(status: AbilityStatus, mode: Props['mode']): string {
  * The four ability slots for one Bot, from the one resolver. A slot the Bot cannot play shows as a disabled button that says
  * why; an unknown level is never shown as Level 1.
  */
-export function AbilityRow({ level, xpReading, bindingId, mode }: Props) {
-  const { statuses } = resolveAbilities({ bindingId, level, xpReading, mode });
+export function AbilityRow({ level, xpReading, bindingId, mode, heroId }: Props) {
+  const { statuses } = resolveAbilities({ bindingId, level, xpReading, mode, heroId });
   return (
     <ul className="sa-arena-abilities" aria-label={INSPECTOR.abilities}>
       {ABILITY_SLOTS.map((slot) => {

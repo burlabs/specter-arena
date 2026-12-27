@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EMPTY_SNAPSHOT, build, initialPlanner, snapshotOf } from './exchangePlanner';
 import type { Exchange, ExchangeSnapshot } from './exchangePlanner';
 import type { MinionType } from './AnimatedMinion';
@@ -11,8 +11,10 @@ import { ultimateStatusOf } from './ultimateAssets';
 export const PRACTICE_HERO = 'practice-hero';
 export const PRACTICE_TARGET = 'practice-target';
 
-/** The showcase is unbound: every implemented ability is open, and no Bot's level or unlock is read or changed. */
-export const PRACTICE_ABILITIES = resolveAbilities({ bindingId: PRACTICE_HERO, level: 1, xpReading: 'loading', mode: 'practice' });
+/** The showcase is unbound: every ability the hero has is open, and no Bot's level or unlock is read or changed. */
+export const practiceAbilitiesOf = (heroId: string | undefined): AbilityResolution => resolveAbilities({ bindingId: PRACTICE_HERO, level: 1, xpReading: 'loading', mode: 'practice', heroId });
+/** The practice abilities of no hero in particular. */
+export const PRACTICE_ABILITIES = practiceAbilitiesOf(undefined);
 
 export interface PracticeExchange {
   snapshot: ExchangeSnapshot;
@@ -26,7 +28,8 @@ export interface PracticeExchange {
  * the arena draws, started by a button instead of a cadence. `abilities` defaults to the unbound showcase's; the Roster profile passes its Bot's own resolution so a locked ability cannot start. An Ultimate starts only when the hero's sheets are decoded. Presentation only: no task, no XP and no request. With `enabled`
  * false (reduced motion) nothing starts, and turning it off mid-way drops the exchange.
  */
-export function usePracticeExchange(heroId: string | undefined, minionType: MinionType, enabled: boolean, abilities: AbilityResolution = PRACTICE_ABILITIES): PracticeExchange {
+export function usePracticeExchange(heroId: string | undefined, minionType: MinionType, enabled: boolean, given?: AbilityResolution): PracticeExchange {
+  const abilities = useMemo(() => given ?? practiceAbilitiesOf(heroId), [given, heroId]);
   const [exchange, setExchange] = useState<Exchange | null>(null);
   const [snapshot, setSnapshot] = useState<ExchangeSnapshot>(EMPTY_SNAPSHOT);
   const nextId = useRef(1);

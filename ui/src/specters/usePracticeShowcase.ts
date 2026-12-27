@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { HeroAnimation } from '../arena/AnimatedSpecter';
 import type { AbilityResolution } from '../arena/abilityEligibility';
 import { RETRY_AFTER_MS, useUltimateAssets, warmUltimate } from '../arena/ultimateAssets';
 import { ultimateNameOf } from '../arena/ultimateManifest';
-import { PRACTICE_ABILITIES, PRACTICE_HERO, PRACTICE_TARGET, usePracticeExchange } from '../arena/usePracticeExchange';
+import { PRACTICE_HERO, PRACTICE_TARGET, practiceAbilitiesOf, usePracticeExchange } from '../arena/usePracticeExchange';
 import { useSceneAsset } from '../arena/useSceneAsset';
 import { STAGE_DEFAULT_WIDTH, showcaseUltimateShot, stageLayout } from './showcaseStage';
 import { useMotionAllowed } from './useMotionAllowed';
@@ -14,8 +14,9 @@ import { useMotionAllowed } from './useMotionAllowed';
  * and the animation each actor plays. Presentation only; it reads no Bot's work and writes no task or XP.
  * `abilities` is the unbound showcase's by default; the Roster profile passes its own Bot's resolution.
  */
-export function usePracticeShowcase(heroId: string | undefined, abilities: AbilityResolution = PRACTICE_ABILITIES) {
+export function usePracticeShowcase(heroId: string | undefined, given?: AbilityResolution) {
   const motion = useMotionAllowed();
+  const abilities = useMemo(() => given ?? practiceAbilitiesOf(heroId), [given, heroId]);
   const practice = usePracticeExchange(heroId, 'patchling', motion, abilities);
   const patchling = useSceneAsset('minion-patchling-sprite');
   // The stage mounts only once a hero is known, so it is observed through a callback ref, not a ref read on first mount.

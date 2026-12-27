@@ -1,6 +1,7 @@
 import { ABILITY_SLOTS } from '../specters/abilitySlots';
 import type { AbilitySlotId } from '../specters/abilitySlots';
 import type { XpReading } from './sceneModel';
+import { ultimateTimingOf } from './ultimateTiming';
 
 /**
  * `live` and `recap` read a real Bot. `recap` has no historical level, so it never borrows today's. `practice` is the unbound
@@ -25,7 +26,9 @@ export interface EligibilityInput {
   level: number;
   xpReading: XpReading;
   mode: EligibilityMode;
-  /** Which abilities have an animation to play. Defaults to `IMPLEMENTED_ABILITIES`. */
+  /** The Bot's hero, when known. Only readiness reads it: a hero with no Ultimate sheets has no Ultimate to play. */
+  heroId?: string | null;
+  /** Which abilities have an animation to play. Defaults to `implementedFor(heroId)`. */
   implemented?: Readonly<Record<AbilitySlotId, boolean>>;
 }
 
@@ -36,6 +39,13 @@ export interface AbilityResolution {
 
 /** Exalted has no animation until a later batch adds one. */
 export const IMPLEMENTED_ABILITIES: Readonly<Record<AbilitySlotId, boolean>> = { attack: true, cast: true, ultimate: true, exalted: false };
+
+/**
+ * What can be played for one hero. Attack and Cast are global; the Ultimate exists only for a hero with a timing row (and so
+ * sheets). No hero (an unbound showcase) keeps the global default. An id the app does not know has no Ultimate.
+ */
+export const implementedFor = (heroId: string | null | undefined): Readonly<Record<AbilitySlotId, boolean>> =>
+  heroId === undefined || heroId === null ? IMPLEMENTED_ABILITIES : { ...IMPLEMENTED_ABILITIES, ultimate: ultimateTimingOf(heroId) !== null };
 
 /** The Exalted presentation limits, proposed and tunable. Data only until an Exalted animation exists. */
 export const EXALTED_COOLDOWN_MS = [35_000, 50_000] as const;
@@ -50,11 +60,11 @@ const statusOf = (slot: (typeof ABILITY_SLOTS)[number], input: EligibilityInput,
 };
 
 /**
- * The one place that decides which abilities a Bot may play. Keyed by `bindingId` and fed the level the app already read;
- * it never looks at the hero and never works a level out from XP. Pure: no clock, no I/O, nothing written.
+ * The one place that decides which abilities a Bot may play. Keyed by `bindingId` and fed the level the app already read.
+ * The hero matters only to whether an Ultimate exists to play; it never works a level out from XP. Pure: no clock, no I/O, nothing written.
  */
 export function resolveAbilities(input: EligibilityInput): AbilityResolution {
-  const implemented = input.implemented ?? IMPLEMENTED_ABILITIES;
+  const implemented = input.implemented ?? implementedFor(input.heroId);
   return { bindingId: input.bindingId, statuses: ABILITY_SLOTS.map((slot) => ({ id: slot.id, unlockLevel: slot.unlockLevel, state: statusOf(slot, input, implemented) })) };
 }
 

@@ -41,7 +41,7 @@ export function HeroProfile({ bot, specter, xp }: Props) {
   const nameId = useId();
   const level = xp.status === 'ready' ? (xp.summary?.level ?? 1) : 1;
   const reading = xpReadingOf(xp);
-  const abilities = useMemo(() => resolveAbilities({ bindingId: bot.bindingId, level, xpReading: reading, mode: 'live' }), [bot.bindingId, level, reading]);
+  const abilities = useMemo(() => resolveAbilities({ bindingId: bot.bindingId, level, xpReading: reading, mode: 'live', heroId: specter.heroId }), [bot.bindingId, level, reading, specter.heroId]);
   const showcase = usePracticeShowcase(specter.heroId, abilities);
 
   return (

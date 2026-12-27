@@ -1,4 +1,4 @@
-import type { HeroId } from '../contracts/types';
+import type { UltimateHeroId } from './ultimateTiming';
 
 /** The five phases of an Ultimate, in play order. */
 export const ULTIMATE_PHASES = ['charge', 'launch', 'flight', 'impact', 'dissipate'] as const;
@@ -19,7 +19,7 @@ export const ULTIMATE_ANCHOR: Readonly<Record<UltimatePhase, readonly [number, n
 };
 
 /** The Ultimates' names, from the kit manifest. */
-export const ULTIMATE_NAMES: Readonly<Record<HeroId, string>> = {
+export const ULTIMATE_NAMES: Readonly<Record<UltimateHeroId, string>> = {
   vell: 'Veil Lance',
   stitch: 'Rewire Bolt',
   reeve: 'Soul Crescent',
@@ -33,7 +33,7 @@ export const ULTIMATE_NAMES: Readonly<Record<HeroId, string>> = {
   bur: 'Avalanche Shard',
 };
 
-export const ultimateNameOf = (heroId: string): string | null => (Object.hasOwn(ULTIMATE_NAMES, heroId) ? ULTIMATE_NAMES[heroId as HeroId] : null);
+export const ultimateNameOf = (heroId: string): string | null => (Object.hasOwn(ULTIMATE_NAMES, heroId) ? ULTIMATE_NAMES[heroId as UltimateHeroId] : null);
 
 /** The URL of one sheet below `base`, which ends in a slash. */
 export const ultimateSheetUrl = (base: string, heroId: string, phase: UltimatePhase): string => `${base}${heroId}-${phase}.webp`;

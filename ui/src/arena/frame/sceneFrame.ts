@@ -112,7 +112,7 @@ export function buildSceneFrame(input: FrameInputs): ArenaSceneFrame {
       engagedTaskIds: specter.engagedWorkIds,
       level: specter.level,
       levelReading: specter.xpReading,
-      abilities: resolveAbilities({ bindingId: specter.bindingId, level: specter.level, xpReading: specter.xpReading, mode: input.mode }),
+      abilities: resolveAbilities({ bindingId: specter.bindingId, level: specter.level, xpReading: specter.xpReading, mode: input.mode, heroId: specter.heroId }),
       placement: placement.specters.get(specter.bindingId) ?? null,
       summon: slot(specter.bindingId),
       motion: specterMotion(exchanges, specter.bindingId),
