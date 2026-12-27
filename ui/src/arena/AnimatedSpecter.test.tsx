@@ -80,6 +80,20 @@ describe('AnimatedSpecter', () => {
     expect(still.container.querySelector('.sa-hero__fx')).toBeNull();
   });
 
+  it('mounts Vi\'s Quill Dart and Slipstream layers only while animate is true, and never mirrors the sprite', async () => {
+    const attack = render(<AnimatedSpecter heroId="vi" animate animation="attack" angle={-20} flip={-1} initials="V" />);
+    await waitFor(() => expect(sprite(attack.container)).not.toBeNull());
+    expect(attack.container.querySelector('.sa-fx-vi-quill')).not.toBeNull();
+    expect(attack.container.querySelector<HTMLElement>('.sa-hero__fx')?.style.getPropertyValue('--sa-fx-flip')).toBe('-1');
+    expect(sprite(attack.container)?.style.transform).toBe('');
+    const cast = render(<AnimatedSpecter heroId="vi" animate animation="cast" initials="V" />);
+    await waitFor(() => expect(cast.container.querySelector('.sa-fx-vi-slipstream')).not.toBeNull());
+    const still = render(<AnimatedSpecter heroId="vi" animate={false} animation="cast" initials="V" />);
+    await waitFor(() => expect(sprite(still.container)).not.toBeNull());
+    expect(still.container.querySelector('.sa-hero__fx')).toBeNull();
+    expect(sprite(still.container)?.className).toContain('sa-is-static');
+  });
+
   it('flinches away from the minion with no effect layer, and stays idle when motion is off', async () => {
     const flinch = render(<AnimatedSpecter heroId="vell" animate animation="flinch" flip={-1} initials="V" />);
     await waitFor(() => expect(sprite(flinch.container)).not.toBeNull());

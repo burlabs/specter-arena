@@ -116,6 +116,18 @@ test('A-5 selecting, zooming, resizing, pausing and reloading under reduced moti
   expect((await calls(page)).length).toBeGreaterThan(0);
 });
 
+test('FP-64 Vi in the live Arena: pausing the animation leaves a static Vi with no layer and no running animation', async ({ page }) => {
+  await openArena(page, 'arena-perf-1', { list: false });
+  const vi = page.locator('.sa-hero--vi').first();
+  await expect(vi).toHaveClass(/sa-is-animated/);
+  await page.getByRole('button', { name: 'Pause animation' }).click();
+  await expect(vi).toHaveClass(/sa-is-static/);
+  await expect(vi.locator('.sa-hero__fx')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(await vi.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(0);
+  expect(await writes(page)).toEqual([]);
+});
+
 test('A-6 with reduced motion nothing animates and no animation frame callback runs', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __raf: number };

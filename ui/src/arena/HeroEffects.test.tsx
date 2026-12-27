@@ -4,11 +4,8 @@ import { HERO_IDS } from '../contracts/types';
 import css from './arena.css?raw';
 import { AttackEffect, CastEffect } from './HeroEffects';
 
-// Vi has no effect layers until PR 4 (Quill Dart and Slipstream); PR 4 removes this filter.
-const EFFECT_HERO_IDS = HERO_IDS.filter((id) => id !== 'vi');
-
 describe('HeroEffects', () => {
-  it.each(EFFECT_HERO_IDS)('draws an attack and a cast layer for %s, hidden from assistive technology, with every class styled', (heroId) => {
+  it.each(HERO_IDS)('draws an attack and a cast layer for %s, hidden from assistive technology, with every class styled', (heroId) => {
     for (const Layer of [AttackEffect, CastEffect]) {
       const { container, unmount } = render(<Layer heroId={heroId} />);
       const root = container.firstElementChild;
@@ -21,9 +18,32 @@ describe('HeroEffects', () => {
     }
   });
 
-  it('draws nothing yet for vi, whose effect layers arrive in PR 4', () => {
-    expect(render(<AttackEffect heroId="vi" />).container.innerHTML).toBe('');
-    expect(render(<CastEffect heroId="vi" />).container.innerHTML).toBe('');
+  it('draws the Quill Dart tree for vi: trail, two feathers, burst and three flecks, following the target angle', () => {
+    const { container } = render(<AttackEffect heroId="vi" />);
+    const root = container.firstElementChild!;
+    expect(root.className).toBe('sa-fx-vi-quill sa-fx-directional');
+    expect([...root.children].map((child) => child.className)).toEqual([
+      'sa-fx-vi-quill__trail',
+      'sa-fx-vi-quill__feather sa-fx-vi-quill__feather--one',
+      'sa-fx-vi-quill__feather sa-fx-vi-quill__feather--two',
+      'sa-fx-vi-quill__burst',
+      'sa-fx-vi-quill__fleck sa-fx-vi-quill__fleck--one',
+      'sa-fx-vi-quill__fleck sa-fx-vi-quill__fleck--two',
+      'sa-fx-vi-quill__fleck sa-fx-vi-quill__fleck--three',
+    ]);
+  });
+
+  it('draws the Slipstream tree for vi: wake, updraft and three feathers, local to the figure', () => {
+    const { container } = render(<CastEffect heroId="vi" />);
+    const root = container.firstElementChild!;
+    expect(root.className).toBe('sa-fx-vi-slipstream');
+    expect([...root.children].map((child) => child.className)).toEqual([
+      'sa-fx-vi-slipstream__wake',
+      'sa-fx-vi-slipstream__updraft',
+      'sa-fx-vi-slipstream__feather sa-fx-vi-slipstream__feather--one',
+      'sa-fx-vi-slipstream__feather sa-fx-vi-slipstream__feather--two',
+      'sa-fx-vi-slipstream__feather sa-fx-vi-slipstream__feather--three',
+    ]);
   });
 
   it('draws nothing for a hero id it does not know', () => {

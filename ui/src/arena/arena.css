@@ -1549,6 +1549,29 @@
   animation: sa-arena-vi-cast 1000ms ease-in-out both;
 }
 
+/* FP-64: Vi lifts during Slipstream, so its shadow is on the root, which never moves. The other heroes keep the sprite's own drop-shadow. */
+.specter-arena-root .sa-hero--vi .sa-hero__img {
+  filter: none;
+}
+
+.specter-arena-root .sa-hero--vi::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 49.9%;
+  top: 90.8%;
+  width: 54%;
+  height: 11%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.22) 55%, transparent 75%);
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-hero--vi.sa-is-summoning.sa-is-animated::after {
+  animation: sa-arena-summon-reveal 1280ms linear var(--sa-summon-delay, 0ms) 1 both;
+}
+
 .specter-arena-root .sa-fx-directional {
   pointer-events: none;
 }
@@ -2734,6 +2757,298 @@
   animation-delay: var(--sa-fx-delay, 0ms);
 }
 
+/* FP-64: Vi's Quill Dart (attack). Two ink-violet feathers fly along the angle toward the target; a small feather burst lands at the impact time. */
+.specter-arena-root .sa-fx-vi-quill {
+  position: absolute;
+  z-index: 3;
+  left: 51%;
+  top: 43%;
+  width: 56px;
+  height: 14px;
+  transform: rotate(var(--sa-fx-angle, 0deg));
+  transform-origin: 0 50%;
+}
+
+.specter-arena-root .sa-fx-vi-quill__trail {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 44px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(160, 130, 230, 0.55));
+  transform-origin: 0 50%;
+}
+
+.specter-arena-root .sa-fx-vi-quill__feather {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 11px;
+  height: 5px;
+  border-radius: 100% 0 100% 0;
+  background: rgb(160, 130, 230);
+  box-shadow: 0 0 4px rgba(210, 190, 255, 0.8);
+}
+
+.specter-arena-root .sa-fx-vi-quill__feather--one {
+  --sa-quill-lift: -2px;
+}
+
+.specter-arena-root .sa-fx-vi-quill__feather--two {
+  --sa-quill-lift: 3px;
+  --sa-fx-delay: 60ms;
+}
+
+.specter-arena-root .sa-fx-vi-quill__burst {
+  position: absolute;
+  left: 46px;
+  top: 3px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgb(226, 214, 255);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.specter-arena-root .sa-fx-vi-quill__fleck {
+  position: absolute;
+  left: 49px;
+  top: 6px;
+  width: 4px;
+  height: 2px;
+  border-radius: 100% 0 100% 0;
+  background: rgb(203, 185, 255);
+  opacity: 0;
+}
+
+.specter-arena-root .sa-fx-vi-quill__fleck--one {
+  --sa-fleck-x: 7px;
+  --sa-fleck-y: -7px;
+}
+
+.specter-arena-root .sa-fx-vi-quill__fleck--two {
+  --sa-fleck-x: 9px;
+  --sa-fleck-y: 1px;
+}
+
+.specter-arena-root .sa-fx-vi-quill__fleck--three {
+  --sa-fleck-x: 5px;
+  --sa-fleck-y: 8px;
+}
+
+.specter-arena-root .sa-fx-vi-quill__trail {
+  animation: sa-arena-vi-quill-trail 560ms ease-out both;
+}
+
+.specter-arena-root .sa-fx-vi-quill__feather {
+  animation: sa-arena-vi-quill-fly 560ms cubic-bezier(0.3, 0.05, 0.2, 1) both;
+  animation-delay: var(--sa-fx-delay, 0ms);
+}
+
+.specter-arena-root .sa-fx-vi-quill__burst {
+  animation: sa-arena-vi-quill-burst 560ms ease-out both;
+}
+
+.specter-arena-root .sa-fx-vi-quill__fleck {
+  animation: sa-arena-vi-quill-fleck 560ms ease-out both;
+}
+
+@keyframes sa-arena-vi-quill-trail {
+  0%,
+  30% {
+    opacity: 0;
+    transform: scaleX(0.1);
+  }
+  52% {
+    opacity: 0.9;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes sa-arena-vi-quill-fly {
+  0%,
+  26% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.6);
+  }
+  34% {
+    opacity: 1;
+    transform: translate3d(2px, var(--sa-quill-lift, 0px), 0) rotate(-6deg) scale(1);
+  }
+  54% {
+    opacity: 1;
+    transform: translate3d(46px, 0, 0) rotate(0deg) scale(1);
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translate3d(50px, 0, 0) rotate(0deg) scale(0.8);
+  }
+}
+
+@keyframes sa-arena-vi-quill-burst {
+  0%,
+  52% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes sa-arena-vi-quill-fleck {
+  0%,
+  52% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--sa-fleck-x, 6px), var(--sa-fleck-y, 0px), 0) rotate(120deg);
+  }
+}
+
+/* FP-64: Vi's Slipstream (cast). A soft updraft ellipse under the figure and three feathers rising in its wake; the lift itself is in sa-arena-vi-cast. */
+.specter-arena-root .sa-fx-vi-slipstream {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__updraft {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 26px;
+  height: 40px;
+  margin-left: -13px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    rgba(203, 185, 255, 0.42),
+    rgba(160, 130, 230, 0.12) 60%,
+    transparent 76%
+  );
+  filter: blur(1px);
+  opacity: 0;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__wake {
+  position: absolute;
+  left: 50%;
+  top: 86%;
+  width: 30px;
+  height: 8px;
+  margin-left: -15px;
+  border: 1px solid rgba(203, 185, 255, 0.7);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__feather {
+  position: absolute;
+  top: 60%;
+  width: 7px;
+  height: 3px;
+  border-radius: 100% 0 100% 0;
+  background: rgb(176, 150, 240);
+  box-shadow: 0 0 3px rgba(226, 214, 255, 0.8);
+  opacity: 0;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__feather--one {
+  left: 34%;
+  --sa-fx-delay: 80ms;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__feather--two {
+  left: 52%;
+  --sa-fx-delay: 200ms;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__feather--three {
+  left: 66%;
+  --sa-fx-delay: 320ms;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__updraft {
+  animation: sa-arena-vi-updraft 1000ms ease-in-out both;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__wake {
+  animation: sa-arena-vi-wake 1000ms ease-out both;
+}
+
+.specter-arena-root .sa-fx-vi-slipstream__feather {
+  animation: sa-arena-vi-feather-rise 1000ms ease-out both;
+  animation-delay: var(--sa-fx-delay, 0ms);
+}
+
+@keyframes sa-arena-vi-updraft {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scaleY(0.6);
+  }
+  40%,
+  70% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scaleY(1.1);
+  }
+}
+
+@keyframes sa-arena-vi-wake {
+  0%,
+  20% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes sa-arena-vi-feather-rise {
+  0%,
+  14% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) rotate(-20deg);
+  }
+  36% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0) rotate(-10deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(8px, -26px, 0) rotate(40deg);
+  }
+}
+
 @keyframes sa-arena-reeve-attack {0%,
   100% {
     transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
@@ -3117,16 +3432,22 @@
   }
 }
 
-@keyframes sa-arena-vi-cast {0%,
+@keyframes sa-arena-vi-cast {
+  0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
   }
-  30% {
-    transform: translate3d(0, -3px, 0) scale(1.01);
+  18% {
+    transform: translate3d(0, 2px, 0) rotate(0deg) scaleX(1.02) scaleY(0.985);
   }
-  64%,
-  78% {
-    transform: translate3d(0, -4px, 0) scale(1.015);
+  40% {
+    transform: translate3d(1px, -9px, 0) rotate(-5deg) scale(1.02);
+  }
+  64% {
+    transform: translate3d(3px, -11px, 0) rotate(7deg) scale(1.025);
+  }
+  84% {
+    transform: translate3d(1px, -4px, 0) rotate(2deg) scale(1.005);
   }
 }
 
