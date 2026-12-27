@@ -15,12 +15,12 @@ ART_DIR: Final = Path(__file__).with_name("art")
 class BundledArt:
     slug: str
     label: str
-    pack: str  # provenance only ("A01", "A02", "A03", "bur", "poly"), never a category
+    pack: str  # provenance only ("A01", "A02", "A03", "bur", "poly", "vi"), never a category
     sha256: str  # of the shipped file; for A01 it is the pack's portrait.png hash
     source: str  # where the file came from, provenance only
 
 
-# Bundled portrait gallery (A01 roster art, then the A02, A03, bur and poly exports). A gallery,
+# Bundled portrait gallery (A01 roster art, then the A02, A03, bur, poly and vi exports). A gallery,
 # never a class: the generated name and text remain the identity. Asset ids derive from the file
 # bytes, so the three A01 ids do not change when the pin field is renamed or art is added.
 BUNDLED: Final[tuple[BundledArt, ...]] = (
@@ -100,6 +100,13 @@ BUNDLED: Final[tuple[BundledArt, ...]] = (
         "poly",
         "5e932feb493e778ea81a97e8abcbbe4fac17b34c61bbcd21a01083a804d28c51",
         "poly-portrait.png",
+    ),
+    BundledArt(
+        "vi",
+        "Vi (art)",
+        "vi",
+        "3a6229407c9be9b531ad33adff030b9bccbe7bbdd54c658f203007f7efcd26fc",
+        "vi-portrait.png",
     ),
 )
 

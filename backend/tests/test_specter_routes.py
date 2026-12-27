@@ -25,7 +25,7 @@ from .specter_fakes import ALPHA, BETA, FakeClock, bind, table_counts
 
 SECRET = "specter-route-secret"
 REGISTRY = load_registry()
-HEROES_V1 = compile_schema("urn:specter-arena:contract:heroes:v1", REGISTRY)
+HEROES_V2 = compile_schema("urn:specter-arena:contract:heroes:v2", REGISTRY)
 URN = "urn:specter-arena:contract:"
 AVATAR_TABLES = ("hero_assignment", "avatar_revision", "asset")
 
@@ -128,9 +128,9 @@ ROUTES: list[tuple[str, str, Any]] = [
     ("GET", "/api/scene-assets/arena-map", None),
 ]
 EXPECTED_CALLS = [
-    ("list_specters", ()),
+    ("list_assignment", ()),
     ("list_heroes", ()),
-    ("get_specter", (BID,)),
+    ("get_assignment", (BID,)),
     ("set_portrait", (BID, 1, None)),
     ("list_assignment", ()),
     ("get_assignment", (BID,)),
@@ -209,15 +209,14 @@ def test_heroes_over_http_is_the_whole_roster_and_follows_the_bots(rig: tuple[Ri
     empty_start = api.get("/api/heroes")
     assert empty_start.status_code == 200
     assert empty_start.headers["x-content-type-options"] == "nosniff"
-    validator("heroes")(empty_start.json())
-    HEROES_V1(empty_start.json())
+    HEROES_V2(empty_start.json())
     items = empty_start.json()["items"]
     assert [item["heroId"] for item in items] == [hero.id for hero in load_heroes()]
     assert [item["assignedCount"] for item in items][:3] == [1, 0, 0]  # one bot: Vell
 
     bind(made.store, BETA, "Second Bot")
     after = api.get("/api/heroes").json()
-    HEROES_V1(after)
+    HEROES_V2(after)
     assert [item["assigned"] for item in after["items"]][:3] == [True, True, False]
     assert [item["assignedCount"] for item in after["items"]][:3] == [1, 1, 0]
     assert table_counts(made.store, except_prefixes=("hero_assignment", "bot_", "binding")) == {
@@ -344,12 +343,12 @@ def test_the_whole_flow_over_http_validates_against_the_contracts_and_writes_no_
 
     listing = api.get("/api/specters")
     assert listing.status_code == 200
-    validator("specters", 2)(listing.json())
+    validator("specters", 4)(listing.json())
     assert [item["displayName"] for item in listing.json()["items"]] == ["Vell", "Stitch"]
     assert [item["bindingId"] for item in listing.json()["items"]] == [made.binding, other]
 
     one = api.get(f"/api/specters/{made.binding}")
-    validator("specter", 2)(one.json())
+    validator("specter", 4)(one.json())
     assert one.json()["version"] == 0 and one.json()["avatarChosen"] is False
 
     upload = api.post(
@@ -377,7 +376,7 @@ def test_the_whole_flow_over_http_validates_against_the_contracts_and_writes_no_
         f"/api/specters/{made.binding}/portrait", {"expectedVersion": 0, "assetId": asset_id}
     )
     assert chosen.status_code == 200, chosen.text
-    validator("specter", 2)(chosen.json())
+    validator("specter", 4)(chosen.json())
     assert chosen.json()["portrait"]["assetId"] == asset_id
     assert chosen.json()["avatarChosen"] is True and chosen.json()["version"] == 1
 
@@ -391,7 +390,7 @@ def test_the_whole_flow_over_http_validates_against_the_contracts_and_writes_no_
         f"/api/specters/{made.binding}/portrait", {"expectedVersion": 1, "assetId": None}
     )
     assert reset.status_code == 200
-    validator("specter", 2)(reset.json())
+    validator("specter", 4)(reset.json())
     assert reset.json()["avatarChosen"] is False and reset.json()["version"] == 2
     assert reset.json()["portrait"]["assetId"] != asset_id
 

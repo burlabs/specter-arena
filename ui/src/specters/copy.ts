@@ -73,13 +73,13 @@ export const ASSIGN = {
   heroesLoading: 'Loading heroes…',
   heroesFailed: 'The heroes could not be loaded. You can still randomize.',
   botGone: 'This bot is no longer on the roster.',
-  detailHelp: 'Pick one of the 11 heroes, or let the app pick. A bot keeps its Specter once assigned.',
+  detailHelp: 'Pick one of the heroes, or let the app pick. A bot keeps its Specter once assigned.',
 } as const;
 
 export const SHOWCASE = {
   label: 'Specter designs',
   heading: 'Specter designs',
-  intro: 'The 11 approved designs. A design is not a bot: pick one for a practice preview and to see the bots wearing it.',
+  intro: 'The approved designs. A design is not a bot: pick one for a practice preview and to see the bots wearing it.',
   back: 'Back to bots',
   browse: 'Browse Specter designs',
   assignButton: (count: number): string => `Assign Specters (${count})`,

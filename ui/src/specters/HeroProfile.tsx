@@ -1,7 +1,7 @@
 import { useId, useMemo } from 'react';
 import { resolveAbilities } from '../arena/abilityEligibility';
 import type { XpReading } from '../arena/sceneModel';
-import type { RosterItemV1, SpecterV3 } from '../contracts/types';
+import type { RosterItemV1, SpecterV4 } from '../contracts/types';
 import { nameOf } from '../observatory/model';
 import { XpMeter } from '../work/XpMeter';
 import { XP } from '../work/copy';
@@ -14,7 +14,7 @@ import { usePracticeShowcase } from './usePracticeShowcase';
 
 interface Props {
   bot: RosterItemV1;
-  specter: SpecterV3;
+  specter: SpecterV4;
   xp: XpView;
 }
 

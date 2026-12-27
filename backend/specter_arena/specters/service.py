@@ -20,9 +20,8 @@ T = TypeVar("T")
 
 _LOG = logging.getLogger("specter_arena.specters.service")
 ASSET_CONTRACT_VERSION: Final = 1  # portrait-asset.v1 (FROZEN)
-SPECTER_CONTRACT_VERSION: Final = 2  # specter.v2 and specters.v2
-SPECTER_V3_CONTRACT_VERSION: Final = 3  # specter.v3 and specters.v3 (assignment view)
-HEROES_CONTRACT_VERSION: Final = 1  # heroes.v1
+SPECTER_CONTRACT_VERSION: Final = 4  # specter.v4 and specters.v4 (every Specter route)
+HEROES_CONTRACT_VERSION: Final = 2  # heroes.v2
 
 ASSET_ID: Final = re.compile(r"ast_[0-9a-f]{24}")
 BINDING_ID: Final = re.compile(r"bnd_[0-9a-f]{24}")
@@ -78,6 +77,7 @@ _BUNDLED_BY_SLUG: Final = {art.slug: art for art in BUNDLED}
 
 
 def specter_wire(record: db.HeroRecord, hero: Hero, portrait: db.AssetRecord) -> dict[str, Any]:
+    """`specter.v4`: one binding's hero and avatar, with how the hero was assigned."""
     return {
         "contractVersion": SPECTER_CONTRACT_VERSION,
         "bindingId": record.binding_id,
@@ -91,22 +91,15 @@ def specter_wire(record: db.HeroRecord, hero: Hero, portrait: db.AssetRecord) ->
         "appearance": hero.appearance,
         "portrait": asset_wire(portrait, with_data=False),
         "avatarChosen": record.asset_id is not None,
+        "assignedBy": record.assigned_by,
         "source": "roster",
         "createdAtMs": record.assigned_ms,
         "updatedAtMs": record.updated_ms,
     }
 
 
-def specter_v3_wire(record: db.HeroRecord, hero: Hero, portrait: db.AssetRecord) -> dict[str, Any]:
-    """`specter.v3`: the v2 body at contract version 3 plus how the hero was assigned."""
-    body = specter_wire(record, hero, portrait)
-    body["contractVersion"] = SPECTER_V3_CONTRACT_VERSION
-    body["assignedBy"] = record.assigned_by
-    return body
-
-
 def heroes_wire(heroes: Iterable[Hero], counts: Mapping[str, int]) -> dict[str, Any]:
-    """`heroes.v1`: every roster hero in roster order with how many bindings hold it."""
+    """`heroes.v2`: every roster hero in roster order with how many bindings hold it."""
     return {
         "contractVersion": HEROES_CONTRACT_VERSION,
         "items": [
@@ -186,14 +179,6 @@ class SpecterService:
 
     # ---- reads ----------------------------------------------------------------------------
 
-    async def list_specters(self) -> dict[str, Any]:
-        records = await self._call(db.list_heroes)
-        portraits = await self._call(self._portraits, records)
-        return {
-            "contractVersion": SPECTER_CONTRACT_VERSION,
-            "items": [self._wire(r, portraits) for r in records],
-        }
-
     async def list_heroes(self) -> dict[str, Any]:
         counts = await self._call(self._hero_counts)
         return heroes_wire(self._heroes.values(), counts)
@@ -204,11 +189,6 @@ class SpecterService:
         if not counts.keys() <= self._heroes.keys():
             raise store_errors.StoreUnavailable("hero assignment names an unknown hero")
         return counts
-
-    async def get_specter(self, binding_id: str) -> dict[str, Any]:
-        record = await self._call(db.get_hero, self._binding(binding_id))
-        portraits = await self._call(self._portraits, [record])
-        return self._wire(record, portraits)
 
     def _default_asset_id(self, record: db.HeroRecord) -> str:
         return hero_default_asset_id(_BUNDLED_BY_SLUG[self._heroes[record.hero_id].portrait_slug])
@@ -237,19 +217,19 @@ class SpecterService:
     # ---- assignment -----------------------------------------------------------------------
 
     async def list_assignment(self) -> dict[str, Any]:
-        """`specters.v3`: assigned bindings and the bindings that hold no hero yet."""
+        """`specters.v4`: assigned bindings and the bindings that hold no hero yet."""
         records, unassigned = await self._call(db.list_assignment)
         portraits = await self._call(self._portraits, records)
         return {
-            "contractVersion": SPECTER_V3_CONTRACT_VERSION,
-            "items": [self._wire_v3(r, portraits) for r in records],
+            "contractVersion": SPECTER_CONTRACT_VERSION,
+            "items": [self._wire(r, portraits) for r in records],
             "unassignedBindingIds": list(unassigned),
         }
 
     async def get_assignment(self, binding_id: str) -> dict[str, Any]:
         record = await self._call(db.get_assignment, self._binding(binding_id))
         portraits = await self._call(self._portraits, [record])
-        return self._wire_v3(record, portraits)
+        return self._wire(record, portraits)
 
     async def assign_hero(
         self, binding_id: str, expected_version: object, hero_id: object
@@ -261,14 +241,7 @@ class SpecterService:
             raise SpecterError("invalid_body", 400)
         saved = await self._call(db.choose_hero, binding_id, expected, hero_id, self._clock())
         portraits = await self._call(self._portraits, [saved])
-        return self._wire_v3(saved, portraits)
-
-    def _wire_v3(
-        self, record: db.HeroRecord, portraits: Mapping[str, db.AssetRecord]
-    ) -> dict[str, Any]:
-        hero = self._heroes[record.hero_id]
-        asset_id = record.asset_id or self._default_asset_id(record)
-        return specter_v3_wire(record, hero, portraits[asset_id])
+        return self._wire(saved, portraits)
 
     # ---- avatar ---------------------------------------------------------------------------
 

@@ -18,6 +18,21 @@ describe('resolveAbilities', () => {
     expect(states(at(level))).toEqual(expected);
   });
 
+  it.each([
+    [1, ['attack:available', 'cast:locked', 'ultimate:locked', 'exalted:locked']],
+    [4, ['attack:available', 'cast:available', 'ultimate:locked', 'exalted:locked']],
+    [5, ['attack:available', 'cast:available', 'ultimate:not-implemented', 'exalted:locked']],
+    [10, ['attack:available', 'cast:available', 'ultimate:not-implemented', 'exalted:not-implemented']],
+  ])('vi has no Ultimate to play at level %i', (level, expected) => {
+    expect(states(at(level, { heroId: 'vi' }))).toEqual(expected);
+    expect(canPlay(at(level, { heroId: 'vi' }), 'ultimate')).toBe(false);
+  });
+
+  it('keeps Vi out of the Ultimate hero ids', () => {
+    expect(ULTIMATE_HERO_IDS).toHaveLength(11);
+    expect(ULTIMATE_HERO_IDS).not.toContain('vi');
+  });
+
   it('keeps the level 5 Ultimate at level 10 (additive)', () => {
     expect(canPlay(at(10), 'ultimate')).toBe(true);
   });

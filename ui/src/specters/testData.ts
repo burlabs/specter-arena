@@ -1,4 +1,4 @@
-import type { HeroId, PortraitAssetV1, SpecterV3 } from '../contracts/types';
+import type { HeroId, PortraitAssetV1, SpecterV4 } from '../contracts/types';
 
 export const BINDING = `bnd_${'a'.repeat(20)}0001`;
 
@@ -15,8 +15,8 @@ export const portraitOf = (assetId = `ast_${'3'.repeat(24)}`, extra: Partial<Por
   ...extra,
 });
 
-export const heroOf = (extra: Partial<SpecterV3> = {}): SpecterV3 => ({
-  contractVersion: 3,
+export const heroOf = (extra: Partial<SpecterV4> = {}): SpecterV4 => ({
+  contractVersion: 4,
   bindingId: BINDING,
   version: 0,
   heroId: 'vell' satisfies HeroId,

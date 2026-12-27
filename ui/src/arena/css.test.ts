@@ -80,17 +80,17 @@ describe('arena.css', () => {
     expect(css.slice(at)).toContain('transition: none !important');
   });
 
-  it('defines an idle keyframe and an animation rule for each of the 11 heroes, and no keyframe without a rule', () => {
-    expect(HERO_IDS).toHaveLength(11);
+  it('defines an idle keyframe and an animation rule for each of the 12 heroes, and no keyframe without a rule', () => {
+    expect(HERO_IDS).toHaveLength(12);
     for (const id of HERO_IDS) {
       expect(keyframes, id).toContain(`sa-arena-${id}-idle`);
       expect(selectors, id).toContain(`.specter-arena-root .sa-hero--${id}.sa-is-animated .sa-hero__img`);
       expect(css, id).toContain(`animation-name: sa-arena-${id}-idle;`);
     }
-    expect(keyframes.filter((name) => name.endsWith('-idle'))).toHaveLength(11);
+    expect(keyframes.filter((name) => name.endsWith('-idle'))).toHaveLength(12);
   });
 
-  it('defines an attack and a cast keyframe and animation rule for each of the 11 heroes', () => {
+  it('defines an attack and a cast keyframe and animation rule for each of the 12 heroes', () => {
     for (const id of HERO_IDS) {
       for (const move of ['attack', 'cast']) {
         expect(keyframes, `${id} ${move}`).toContain(`sa-arena-${id}-${move}`);

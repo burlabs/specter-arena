@@ -42,6 +42,18 @@
       "name": "assignedBy",
       "reason": "Provenance of one assignment: automatic (before migration 0011), picked by the user, or random at the user's request. It is not a category of the character and selects no behaviour.",
       "approvedBy": "FP-23 backend worker building to the planner's design, under Eric's 2026-11-17 delegation (all gates self-approved)"
+    },
+    {
+      "file": "contracts/schemas/specter.v4.schema.json",
+      "name": "heroId",
+      "reason": "The identifier of one of 12 fixed, authored, cosmetic characters (Eric's art; the twelfth, vi, is the FP-64 addition). It selects no behaviour, role, capability, lane or tier, and the closed list is the roster itself, so a thirteenth hero needs a new migration and a v5 contract.",
+      "approvedBy": "FP-64 specter-identity design worker under bur@github's 2026-12-26 instruction 'Implement end to end. No human in the loop.' (gate self-approved; review after the fact)"
+    },
+    {
+      "file": "contracts/schemas/specter.v4.schema.json",
+      "name": "assignedBy",
+      "reason": "Provenance of one assignment: automatic (before migration 0011), picked by the user, or random at the user's request. It is not a category of the character and selects no behaviour.",
+      "approvedBy": "FP-64 specter-identity design worker under bur@github's 2026-12-26 instruction 'Implement end to end. No human in the loop.' (gate self-approved; review after the fact)"
     }
   ]
 }

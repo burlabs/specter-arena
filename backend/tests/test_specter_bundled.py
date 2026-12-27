@@ -24,6 +24,7 @@ PINNED = {
     "tide": "59fcffd06949711f7df0f821f602548420abc7d3d7875a69076e51bbc91977ea",
     "bur": "f5c5c7bec8d2a890905c3b6a9531e1ceb84126cfb88efff78ccd512490b608a4",
     "poly": "5e932feb493e778ea81a97e8abcbbe4fac17b34c61bbcd21a01083a804d28c51",
+    "vi": "3a6229407c9be9b531ad33adff030b9bccbe7bbdd54c658f203007f7efcd26fc",
 }
 # The three A01 ids existed before the gallery grew; they must never move.
 A01_ASSET_IDS = {
@@ -33,14 +34,14 @@ A01_ASSET_IDS = {
 }
 
 
-def test_the_eleven_files_exist_and_match_their_pinned_hashes() -> None:
+def test_the_twelve_files_exist_and_match_their_pinned_hashes() -> None:
     assert {art.slug: art.sha256 for art in BUNDLED} == PINNED
     assert [art.slug for art in BUNDLED][:3] == ["vell", "stitch", "reeve"]  # A01 stays first
     for slug, digest in PINNED.items():
         assert hashlib.sha256((ART_DIR / f"{slug}.png").read_bytes()).hexdigest() == digest
 
 
-def test_prepare_returns_eleven_square_portraits_with_hash_derived_data() -> None:
+def test_prepare_returns_twelve_square_portraits_with_hash_derived_data() -> None:
     items = prepare()
     assert [(i.art.slug, i.width, i.height) for i in items] == [(slug, 256, 256) for slug in PINNED]
     for item in items:
@@ -57,9 +58,9 @@ def test_the_a01_asset_ids_did_not_move() -> None:
 
 def test_labels_are_unique_safe_and_name_the_picture_only() -> None:
     labels = [art.label for art in BUNDLED]
-    assert len(set(labels)) == len(labels) == 11
+    assert len(set(labels)) == len(labels) == 12
     assert all(re.fullmatch(r"[^\x00-\x1f\x7f<>]{1,80}", label) for label in labels)
-    assert {art.pack for art in BUNDLED} == {"A01", "A02", "A03", "bur", "poly"}
+    assert {art.pack for art in BUNDLED} == {"A01", "A02", "A03", "bur", "poly", "vi"}
 
 
 def test_a_tampered_file_is_never_served() -> None:
@@ -87,3 +88,15 @@ def test_hero_default_asset_id_equals_the_inserted_asset_id(tmp_path: Path) -> N
             assert inserted.record.asset_id == hero_default_asset_id(item.art)
     finally:
         store.close()
+
+
+def test_the_vi_asset_id_derives_from_the_pinned_hash() -> None:
+    ids = {i.art.slug: "ast_" + i.sha256[:24] for i in prepare()}
+    assert ids["vi"] == "ast_3a6229407c9be9b531ad33ad"
+
+
+def test_the_vi_portrait_is_a_256_square_rgba_png() -> None:
+    header = (ART_DIR / "vi.png").read_bytes()[:33]
+    assert header[12:16] == b"IHDR"
+    width, height = int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")
+    assert (width, height, header[24], header[25]) == (256, 256, 8, 6)  # 8 bit, colour type 6

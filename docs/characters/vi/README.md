@@ -1,6 +1,6 @@
 # Vi — approved art and implementation handoff
 
-**Draft handoff status: PNG import pending.** The GitHub draft initially contains the character brief, feature-planner prompt, exact asset manifest and provenance addendum. The binary upload from the chat environment was not completed. Do not report this as a completed asset PR or merge it before the actual PNGs and their provenance rows are added and checked.
+**Status: imported and moved.** The three approved PNGs were staged by the asset-only commit on PR #283 and moved byte for byte to the runtime art and scene folders by FP-64 PR 3; `docs/characters/vi/assets/` no longer exists. Keep this README as the handoff record.
 
 The companion **`vi-coder-handoff.zip`** is provided in the originating chat. It contains the exact three approved PNGs, a Git binary patch, and an import helper. No artwork was regenerated, recoloured or redesigned for this handoff.
 
@@ -40,7 +40,7 @@ Do not commit `vi-master.png`, the source inspiration photograph, rejected varia
 | `assets/vi-portrait.png` | 256 x 256 RGBA | `backend/specter_arena/specters/art/vi.png` |
 | `assets/hero-vi-thumbnail.png` | 96 x 96 RGBA | `backend/specter_arena/specters/scene/hero-vi-thumbnail.png` |
 
-Staging does not register a twelfth hero or change the eleven existing ones. Runtime registration, contract/validator updates, ability support and avatar-pack decisions belong to the subsequent approved implementation plan. Update provenance paths when moving the files into runtime directories.
+FP-64 PR 3 registered Vi as the twelfth hero at the destinations in the table above. Runtime registration, contracts and abilities are specified in `.kiro/specs/fp-64-vi-twelfth-hero/`.
 
 ## Feature-planner entry point
 

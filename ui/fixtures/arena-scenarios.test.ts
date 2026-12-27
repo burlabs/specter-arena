@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import Ajv from 'ajv';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { RosterItemV1, SpecterV2, TaskItemV1, TasksV1, XpHistoryV1, XpSummariesV3 } from '../src/contracts/types.ts';
+import type { RosterItemV1, SpecterV4, TaskItemV1, TasksV1, XpHistoryV1, XpSummariesV3 } from '../src/contracts/types.ts';
 import { PING_PATH, ROSTER_PATH, SPECTERS_PATH, TASKS_PATH, XP_PATH, taskPath, tasksPath, xpHistoryPath, xpPagedPath } from '../src/host/paths.ts';
 import {
   ARENA_PERF_1,
@@ -125,13 +125,13 @@ describe('arena-perf-1 as the real fixture routes serve it', () => {
     for (const task of open) expect(task.sizeClass).toBe(task.runMs < 120_000 ? 'small' : task.runMs < 900_000 ? 'medium' : 'large');
   });
 
-  it('gives every one of the 20 bots a hero, wrapping at 11', async () => {
+  it('gives every one of the 20 bots a hero, wrapping at 12', async () => {
     setArenaScenario('arena-perf-1');
-    const specters = await read<{ items: SpecterV2[] }>(SPECTERS_PATH);
+    const specters = await read<{ items: SpecterV4[] }>(SPECTERS_PATH);
     expect(specters.body.items).toHaveLength(20);
     expect(specters.body.items.map((specter) => specter.displayName).slice(0, 3)).toEqual(['Vell', 'Stitch', 'Reeve']);
-    expect(specters.body.items[11]?.displayName).toBe('Vell II');
-    expect(specters.body.items[19]?.displayName).toBe('Lume II');
+    expect(specters.body.items[12]?.displayName).toBe('Vell II');
+    expect(specters.body.items[19]?.displayName).toBe('Tide II');
     const roster = await read<{ items: RosterItemV1[] }>(ROSTER_PATH);
     const withSpecter = new Set(specters.body.items.map((specter) => specter.bindingId));
     expect(roster.body.items.filter((bot) => !withSpecter.has(bot.bindingId))).toHaveLength(0);

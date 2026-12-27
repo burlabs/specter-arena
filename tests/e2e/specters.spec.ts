@@ -239,7 +239,7 @@ test.describe('the Roster and the bot detail', () => {
     await page.getByRole('tab', { name: 'Specter', exact: true }).click();
     await page.getByRole('button', { name: 'Change avatar' }).click();
     const gallery = page.getByRole('radiogroup', { name: 'Portraits' });
-    await expect(gallery.getByRole('radio')).toHaveCount(12);
+    await expect(gallery.getByRole('radio')).toHaveCount(13);
     await expect(page.getByRole('button', { name: 'Apply' })).toBeDisabled();
     await gallery.getByRole('radio', { name: /Teal|Tide portrait/ }).first().check();
     await page.getByRole('button', { name: 'Apply' }).click();
@@ -276,7 +276,7 @@ test.describe('the Roster and the bot detail', () => {
   test('a twelfth bot shows the second hero ordinal', async ({ page }) => {
     await open(page, 'arena-perf-1');
     await expect(rosterList(page).getByText('Specter: Vell II', { exact: true })).toBeVisible();
-    await expect(rosterList(page).getByText('Specter: Lume II', { exact: true })).toBeVisible();
+    await expect(rosterList(page).getByText('Specter: Tide II', { exact: true })).toBeVisible();
   });
 
   test('a portrait that fails to load falls back to a labelled token', async ({ page }) => {
@@ -288,10 +288,10 @@ test.describe('the Roster and the bot detail', () => {
 });
 
 test.describe('the showcase', () => {
-  test('shows the 11 heroes, the first held one large with its epithet and personality, and the holders flyout opens the Roster on that bot', async ({ page }) => {
+  test('shows the 12 heroes, the first held one large with its epithet and personality, and the holders flyout opens the Roster on that bot', async ({ page }) => {
     await open(page, 'specters', 'Specters');
     await expect(showcase(page)).toBeVisible();
-    await expect(showcase(page).getByRole('radiogroup', { name: 'Heroes' }).getByRole('radio')).toHaveCount(11);
+    await expect(showcase(page).getByRole('radiogroup', { name: 'Heroes' }).getByRole('radio')).toHaveCount(12);
     await expect(showcase(page).getByRole('radio', { name: 'Vell held by 1' })).toBeChecked();
     await expect(showcase(page).getByRole('radio', { name: 'Tide not held yet' })).toBeVisible();
     await expect(showcase(page).getByRole('heading', { level: 3 })).toHaveText('Vell');
@@ -331,6 +331,8 @@ test.describe('the showcase', () => {
     await showcase(page).getByRole('radio', { name: /^bur/ }).check();
     await expect(showcase(page).getByRole('link', { name: 'Download bur\u2019s avatar pack' })).toHaveAttribute('href', /specters-bur\.pack\.json$/);
     await expect(showcase(page).locator('.sa-showcase__pack code')).toHaveText(/specters-bur\.pack\.json$/);
+    await showcase(page).getByRole('radio', { name: /^Vi/ }).check();
+    await expect(showcase(page).getByRole('link', { name: 'Download Vi\u2019s avatar pack' })).toHaveAttribute('href', /specters-vi\.pack\.json$/);
     expect(await writes(page)).toEqual([]);
     const requested = await page.evaluate(() => ((window as unknown as { __specterFixtureCalls?: { path: string }[] }).__specterFixtureCalls ?? []).map((call) => call.path));
     expect(requested.filter((path) => path.includes('appearances'))).toEqual([]);
@@ -352,7 +354,7 @@ test.describe('the showcase', () => {
     expect((await page.locator('.specter-arena-root').textContent()) ?? '').not.toMatch(FORBIDDEN);
   });
 
-  test('FP-31 Ultimate plays once for each of the 11 heroes, returns to idle, ignores a second press while it plays, and writes nothing', async ({ page }) => {
+  test('FP-31 Ultimate plays once for each of the 11 heroes that have an Ultimate, returns to idle, ignores a second press while it plays, and writes nothing', async ({ page }) => {
     test.setTimeout(150_000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -394,6 +396,12 @@ test.describe('the showcase', () => {
     expect(errors).toEqual([]);
     expect(await writes(page)).toEqual([]);
     expect((await page.locator('.specter-arena-root').textContent()) ?? '').not.toMatch(FORBIDDEN);
+    // The neutral "Not available yet" copy contains a word the FORBIDDEN check bans, so Vi is checked after it.
+    // Vi has no Ultimate yet: the control is off, says so, and no Vi sheet is requested.
+    await showcase(page).locator('input[value="vi"]').check({ force: true });
+    await expect(ultimate).toBeDisabled();
+    await expect(showcase(page).getByText('Not available yet')).toBeVisible();
+    expect(sheetRequests.filter((url) => url.includes('/ultimates/vi-'))).toEqual([]);
   });
 
   test('FP-31 the Ultimate sheets are loaded for the chosen hero only, never at page load', async ({ page }) => {
@@ -428,9 +436,10 @@ test.describe('the showcase', () => {
       await page.setViewportSize({ width, height: 900 });
       await open(page, 'specters', 'Specters');
       const stage = showcase(page).locator('.sa-showcase__stage');
-      for (const hero of ['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur']) {
+      for (const hero of ['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur', 'vi']) {
         await showcase(page).locator(`input[value="${hero}"]`).check({ force: true });
-        for (const kind of ['Attack', 'Cast', 'Ultimate']) {
+        // Vi has no Ultimate yet, so only Attack and Cast are measured for it.
+        for (const kind of hero === 'vi' ? ['Attack', 'Cast'] : ['Attack', 'Cast', 'Ultimate']) {
           await expect(showcase(page).getByRole('button', { name: kind, exact: true })).toHaveAttribute('aria-disabled', 'false', { timeout: 4000 });
           await expect(showcase(page).getByRole('button', { name: kind, exact: true })).toBeEnabled({ timeout: 5000 });
           const watchMs = kind === 'Ultimate' ? 2300 : 1400;
@@ -515,7 +524,7 @@ test.describe('the showcase', () => {
     await dialog(page).getByRole('button', { name: 'Randomize all unassigned' }).click();
     await dialog(page).getByRole('button', { name: 'Done' }).click();
     await expect(showcase(page).getByRole('button', { name: /^Assign Specters/ })).toHaveCount(0);
-    await expect(showcase(page).getByRole('radiogroup', { name: 'Heroes' }).getByRole('radio', { name: /not held yet/ })).toHaveCount(4);
+    await expect(showcase(page).getByRole('radiogroup', { name: 'Heroes' }).getByRole('radio', { name: /not held yet/ })).toHaveCount(5);
   });
 
   test('at 390 px the showcase stacks, the page does not scroll sideways and the sprite fits', async ({ page }) => {

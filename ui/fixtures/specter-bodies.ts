@@ -1,6 +1,6 @@
 // SPECTER-FIXTURE-ONLY: FIXTURE Specter routes for the preview harness and unit tests; never imported by ui/src.
 import { appApiPath } from '../src/host/paths.ts';
-import type { AssignedBy, HeroesV1, PortraitAssetV1, SpecterV2, SpecterV3 } from '../src/contracts/types.ts';
+import type { HeroesV2, PortraitAssetV1, SpecterV4 } from '../src/contracts/types.ts';
 import roster from '../../backend/specter_arena/specters/heroes.json';
 import { canonicalArenaScenario } from './arena-scenarios.ts';
 
@@ -166,6 +166,7 @@ export const HERO_COLOURS: ReadonlyArray<readonly [number, number, number]> = [
   [240, 200, 100],
   [110, 170, 100],
   [225, 220, 245],
+  [96, 84, 140],
 ];
 
 /** One bundled portrait per hero, in roster order, as the backend's gallery lists them. */
@@ -190,7 +191,7 @@ export const FIXTURE_BOT_COUNT: Record<SpecterScenarioName, number> = {
   'specters-assign-fail': 3,
 };
 
-/** Bindings with no hero at the start of each scenario, oldest first (specters.v3 `unassignedBindingIds`). Every other scenario has none. */
+/** Bindings with no hero at the start of each scenario, oldest first (specters.v4 `unassignedBindingIds`). Every other scenario has none. */
 export const FIXTURE_UNASSIGNED_COUNT: Record<SpecterScenarioName, number> = {
   'specters-none': 0,
   specters: 0,
@@ -223,7 +224,7 @@ export function displayNameOf(name: string, ordinal: number): string {
 
 interface FixtureState {
   scenario: SpecterScenarioName;
-  specters: Map<string, SpecterV2 & { assignedBy?: AssignedBy }>;
+  specters: Map<string, SpecterV4>;
   /** Binding numbers 1..bindingCount exist; the ones not in `specters` hold no hero. */
   bindingCount: number;
   uploaded: Map<string, StoredAsset>;
@@ -245,8 +246,8 @@ export function activeSpecterScenario(): SpecterScenarioName {
   return isSpecterScenario(named) ? named : 'specters-none';
 }
 
-/** Assignment n: hero n mod 11, ordinal n div 11 + 1, for the n-th binding (n starts at 1). */
-function specterOf(n: number, avatar: StoredAsset | null): SpecterV2 {
+/** Assignment n: hero n mod 12, ordinal n div 12 + 1, for the n-th binding (n starts at 1). */
+function specterOf(n: number, avatar: StoredAsset | null): SpecterV4 {
   const assignmentNo = n - 1;
   const index = assignmentNo % HEROES.length;
   const hero = HEROES[index] ?? HEROES[0];
@@ -255,10 +256,10 @@ function specterOf(n: number, avatar: StoredAsset | null): SpecterV2 {
   if (hero === undefined || portrait === undefined) throw new Error('fixture roster is empty');
   const ordinal = Math.floor(assignmentNo / HEROES.length) + 1;
   return {
-    contractVersion: 2,
+    contractVersion: 4,
     bindingId: bindingIdOf(n),
     version: avatar === null ? 0 : 1,
-    heroId: hero.id as SpecterV2['heroId'],
+    heroId: hero.id as SpecterV4['heroId'],
     ordinal,
     displayName: displayNameOf(hero.name, ordinal),
     name: hero.name,
@@ -267,13 +268,14 @@ function specterOf(n: number, avatar: StoredAsset | null): SpecterV2 {
     appearance: hero.appearance,
     portrait,
     avatarChosen: avatar !== null,
+    assignedBy: 'auto',
     source: 'roster',
     createdAtMs: FIXTURE_NOW_MS - 3_600_000,
     updatedAtMs: FIXTURE_NOW_MS - 3_600_000,
   };
 }
 
-function seed(scenario: SpecterScenarioName): SpecterV2[] {
+function seed(scenario: SpecterScenarioName): SpecterV4[] {
   const count = FIXTURE_BOT_COUNT[scenario];
   const chosen = scenario === 'specters' ? new Map<number, StoredAsset | null>([[2, bundled[10] ?? null]]) : new Map<number, StoredAsset | null>();
   return Array.from({ length: count }, (_, index) => specterOf(index + 1, chosen.get(index + 1) ?? null));
@@ -316,7 +318,7 @@ const isVersion = (value: unknown): value is number => typeof value === 'number'
 const findAsset = (state: FixtureState, assetId: string): StoredAsset | undefined =>
   [...bundled, ...state.uploaded.values()].find((asset) => asset.meta.assetId === assetId);
 
-const heroIndexOf = (specter: SpecterV2): number => HEROES.findIndex((hero) => hero.id === specter.heroId);
+const heroIndexOf = (specter: SpecterV4): number => HEROES.findIndex((hero) => hero.id === specter.heroId);
 
 /** `version` is the avatar revision. `assetId: null` resets to the hero's own bundled portrait. A same-avatar write is a no-op. */
 function setPortrait(state: FixtureState, bindingId: string, body: unknown): Response {
@@ -334,10 +336,10 @@ function setPortrait(state: FixtureState, bindingId: string, body: unknown): Res
   const portrait = (chosen ?? bundled[heroIndexOf(existing)])?.meta;
   if (portrait === undefined) return apiError(404, 'unknown_asset');
   const same = chosen === undefined ? !existing.avatarChosen : existing.avatarChosen && existing.portrait.assetId === portrait.assetId;
-  if (same) return json(withoutAssignedBy(existing));
-  const next: SpecterV2 = { ...existing, version: existing.version + 1, portrait, avatarChosen: chosen !== undefined, updatedAtMs: existing.updatedAtMs + 1 };
+  if (same) return json(existing);
+  const next: SpecterV4 = { ...existing, version: existing.version + 1, portrait, avatarChosen: chosen !== undefined, updatedAtMs: existing.updatedAtMs + 1 };
   state.specters.set(bindingId, next);
-  return json(withoutAssignedBy(next));
+  return json(next);
 }
 
 function uploadAsset(state: FixtureState, body: unknown): Response {
@@ -362,24 +364,21 @@ function getAsset(state: FixtureState, assetId: string): Response {
   return asset === undefined ? apiError(404, 'unknown_asset') : json({ ...asset.meta, dataBase64: asset.data });
 }
 
-/** `heroes.v1`: the whole roster, with each hero's count taken from the specters this scenario serves, so the two bodies always agree. */
-function heroesBody(state: FixtureState): HeroesV1 {
+/** `heroes.v2`: the whole roster, with each hero's count taken from the specters this scenario serves, so the two bodies always agree. */
+function heroesBody(state: FixtureState): HeroesV2 {
   const held = new Map<string, number>();
   for (const specter of state.specters.values()) held.set(specter.heroId, (held.get(specter.heroId) ?? 0) + 1);
   return {
-    contractVersion: 1,
+    contractVersion: 2,
     items: HEROES.map((hero) => {
       const assignedCount = held.get(hero.id) ?? 0;
-      return { heroId: hero.id as SpecterV2['heroId'], name: hero.name, epithet: hero.epithet, personality: hero.personality, assigned: assignedCount > 0, assignedCount };
+      return { heroId: hero.id as SpecterV4['heroId'], name: hero.name, epithet: hero.epithet, personality: hero.personality, assigned: assignedCount > 0, assignedCount };
     }),
   };
 }
 
 const knownBinding = (state: FixtureState, bindingId: string): boolean =>
   Array.from({ length: state.bindingCount }, (_, index) => bindingIdOf(index + 1)).includes(bindingId);
-
-/** The v2 record as specter.v3: the fixture's seeded Specters came from the first assignment step, so they read `auto`. */
-const v3Of = (specter: SpecterV2 & { assignedBy?: AssignedBy }): SpecterV3 => ({ ...specter, contractVersion: 3, assignedBy: specter.assignedBy ?? 'auto' });
 
 const unassignedIds = (state: FixtureState): string[] =>
   Array.from({ length: state.bindingCount }, (_, index) => bindingIdOf(index + 1)).filter((id) => !state.specters.has(id));
@@ -400,18 +399,18 @@ function assignHero(state: FixtureState, bindingId: string, body: unknown): Resp
   const requested = body.heroId;
   if (requested !== null && !HEROES.some((hero) => hero.id === requested)) return apiError(400, 'invalid_body');
   const existing = state.specters.get(bindingId);
-  if (existing !== undefined) return requested === existing.heroId ? json(v3Of(existing)) : apiError(409, 'version_conflict');
+  if (existing !== undefined) return requested === existing.heroId ? json(existing) : apiError(409, 'version_conflict');
   if (body.expectedVersion !== 0) return apiError(409, 'version_conflict');
   const index = requested === null ? leastHeldHeroIndex(state) : HEROES.findIndex((hero) => hero.id === requested);
   const hero = HEROES[index];
   const own = bundled[index];
   if (hero === undefined || own === undefined) return apiError(503, 'store_unavailable');
   const ordinal = holdersOf(state, hero.id) + 1;
-  const assigned: SpecterV2 & { assignedBy?: AssignedBy } = {
-    contractVersion: 2,
+  const assigned: SpecterV4 = {
+    contractVersion: 4,
     bindingId,
     version: 0,
-    heroId: hero.id as SpecterV2['heroId'],
+    heroId: hero.id as SpecterV4['heroId'],
     ordinal,
     displayName: displayNameOf(hero.name, ordinal),
     name: hero.name,
@@ -426,18 +425,13 @@ function assignHero(state: FixtureState, bindingId: string, body: unknown): Resp
     assignedBy: requested === null ? 'random' : 'picked',
   };
   state.specters.set(bindingId, assigned);
-  return json(v3Of(assigned));
+  return json(assigned);
 }
 
-const withoutAssignedBy = (specter: SpecterV2 & { assignedBy?: AssignedBy }): SpecterV2 => {
-  const { assignedBy: _assignedBy, ...rest } = specter;
-  return rest;
-};
-
-/** `?view=assignment` is the only accepted query on the Specter reads; the plain routes keep their v2 bodies. */
-const viewOf = (search: string): 'v2' | 'assignment' | 'invalid' => {
+/** `?view=assignment` is the only accepted query on the Specter reads; the plain routes answer the same specter.v4 bodies. */
+const viewOf = (search: string): 'plain' | 'assignment' | 'invalid' => {
   const view = new URLSearchParams(search).get('view');
-  return view === null ? 'v2' : view === 'assignment' ? 'assignment' : 'invalid';
+  return view === null ? 'plain' : view === 'assignment' ? 'assignment' : 'invalid';
 };
 
 const SEGMENT = '([^/]+)';
@@ -448,8 +442,7 @@ const routes: ReadonlyArray<{ pattern: RegExp; method: 'GET' | 'POST'; handle: (
     handle: (state, _match, _body, search) => {
       const view = viewOf(search);
       if (view === 'invalid') return apiError(400, 'invalid_view');
-      if (view === 'v2') return json({ contractVersion: 2, items: [...state.specters.values()].map(withoutAssignedBy) });
-      return json({ contractVersion: 3, items: [...state.specters.values()].map(v3Of), unassignedBindingIds: unassignedIds(state) });
+      return json({ contractVersion: 4, items: [...state.specters.values()], unassignedBindingIds: unassignedIds(state) });
     },
   },
   { pattern: new RegExp(`^${appApiPath('/heroes')}$`), method: 'GET', handle: (state) => json(heroesBody(state)) },
@@ -461,8 +454,7 @@ const routes: ReadonlyArray<{ pattern: RegExp; method: 'GET' | 'POST'; handle: (
       if (view === 'invalid') return apiError(400, 'invalid_view');
       const bindingId = decodeURIComponent(match[1] ?? '');
       const found = state.specters.get(bindingId);
-      if (view === 'v2') return found === undefined ? apiError(404, 'unknown_binding') : json(withoutAssignedBy(found));
-      if (found !== undefined) return json(v3Of(found));
+      if (found !== undefined) return json(found);
       return apiError(404, knownBinding(state, bindingId) ? 'no_hero' : 'unknown_binding');
     },
   },

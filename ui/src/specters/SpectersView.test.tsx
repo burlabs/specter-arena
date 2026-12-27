@@ -115,7 +115,7 @@ describe('SpectersView states', () => {
 
   it('shows the heroes even when no bot is on the roster', async () => {
     await open('specters-none', { items: [] });
-    expect(heroNames()).toHaveLength(11);
+    expect(heroNames()).toHaveLength(12);
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Vell');
   });
 
@@ -133,9 +133,9 @@ describe('SpectersView states', () => {
 });
 
 describe('the hero strip and the stage', () => {
-  it('lists the 11 heroes with how many bots hold each, and starts on the first hero a bot holds', async () => {
+  it('lists the 12 heroes with how many bots hold each, and starts on the first hero a bot holds', async () => {
     await open('specters');
-    expect(heroNames()).toEqual(['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur']);
+    expect(heroNames()).toEqual(['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur', 'vi']);
     const group = within(screen.getByRole('radiogroup', { name: 'Heroes' }));
     expect(group.getByRole('radio', { name: 'Vell held by 1' })).toBeTruthy();
     expect(group.getByRole('radio', { name: 'Tide not held yet' })).toBeTruthy();

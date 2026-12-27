@@ -69,7 +69,7 @@ describe('hero card', () => {
     setSpecterScenario('heroes-wrapped');
     const more = [...bots];
     const wrapped = (await ((await useAppApi().get('/apps/specter-arena/api/specters')) as Response).json()) as { items: { displayName: string }[] };
-    expect(wrapped.items[11]?.displayName).toBe('Vell II');
+    expect(wrapped.items[12]?.displayName).toBe('Vell II');
     expect(more.length).toBeGreaterThan(0);
   });
 
@@ -96,12 +96,12 @@ describe('a bot with no hero', () => {
 });
 
 describe('avatar picker', () => {
-  it('lists the eleven bundled portraits and a hero-portrait choice, and applies one with the record version', async () => {
+  it('lists the twelve bundled portraits and a hero-portrait choice, and applies one with the record version', async () => {
     await open('specters', 'Atlas');
     fireEvent.click(button('Change avatar'));
     await flush();
     const group = within(detail()).getByRole('radiogroup', { name: 'Portraits' });
-    expect(within(group).getAllByRole('radio')).toHaveLength(12);
+    expect(within(group).getAllByRole('radio')).toHaveLength(13);
     expect((within(group).getByRole('radio', { name: /Use the hero portrait/ }) as HTMLInputElement).checked).toBe(true);
     expect((within(detail()).getByRole('button', { name: 'Apply' }) as HTMLButtonElement).disabled).toBe(true);
     const post = vi.spyOn(useAppApi(), 'post');

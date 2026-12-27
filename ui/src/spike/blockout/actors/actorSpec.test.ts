@@ -17,8 +17,8 @@ describe('hero specs', () => {
     expect(spec.label).toBe(specter.displayName);
   });
 
-  it('covers all eleven heroes', () => {
-    expect(HEROES).toHaveLength(11);
+  it('covers all twelve heroes', () => {
+    expect(HEROES).toHaveLength(12);
   });
 
   it('gives a Bot with no hero no art and the centre anchor', () => {

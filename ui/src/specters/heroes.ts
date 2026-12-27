@@ -1,9 +1,9 @@
-import type { HeroId, HeroesItemV1 } from '../contracts/types';
+import type { HeroId, HeroesItemV2 } from '../contracts/types';
 
 export const heroSpriteKey = (heroId: string): string => `hero-${heroId}-sprite`;
 export const heroThumbnailKey = (heroId: string): string => `hero-${heroId}-thumbnail`;
 
-/** Where each 512 px sprite stands, as a fraction of its width and height. The export calls these suggested, not runtime verified. */
+/** Where each 512 px sprite stands, as a fraction of its width and height. The export calls these suggested, not runtime verified. Vi's is measured from `hero-vi-sprite.png` (alpha at or above 16: bbox centre x 0.4990, bottom y 465/512 = 0.9082) and confirmed in a browser check (FP-64). */
 export const HERO_ANCHORS: Readonly<Record<HeroId, readonly [number, number]>> = {
   vell: [0.60742188, 0.90039062],
   stitch: [0.51905382, 0.90039062],
@@ -16,6 +16,7 @@ export const HERO_ANCHORS: Readonly<Record<HeroId, readonly [number, number]>> =
   lume: [0.49503801, 0.90039062],
   moss: [0.56576046, 0.90039062],
   bur: [0.5, 0.90039062],
+  vi: [0.499, 0.9082],
 };
 
 export const CENTER_ANCHOR: readonly [number, number] = [0.5, 0.9];
@@ -33,6 +34,7 @@ export const HERO_IDLE_MS: Readonly<Record<HeroId, number>> = {
   lume: 2100,
   moss: 2000,
   bur: 1800,
+  vi: 1700,
 };
 
 const DEFAULT_IDLE_MS = 1900;
@@ -46,7 +48,7 @@ export const anchorOf = (heroId: string): readonly [number, number] => anchors[h
 export const idleMsOf = (heroId: string): number => idleLengths[heroId] ?? DEFAULT_IDLE_MS;
 
 /** Fewest holders first, ties in roster order (the order `heroes.v1` lists them). Stable. */
-export const heroesByHeld = (heroes: readonly HeroesItemV1[]): HeroesItemV1[] =>
+export const heroesByHeld = (heroes: readonly HeroesItemV2[]): HeroesItemV2[] =>
   heroes
     .map((hero, index) => ({ hero, index }))
     .sort((a, b) => a.hero.assignedCount - b.hero.assignedCount || a.index - b.index)

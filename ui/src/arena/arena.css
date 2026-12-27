@@ -496,6 +496,10 @@
   animation-name: sa-arena-bur-idle;
 }
 
+.specter-arena-root .sa-hero--vi.sa-is-animated .sa-hero__img {
+  animation-name: sa-arena-vi-idle;
+}
+
 .specter-arena-root .sa-token--specter {
   z-index: 2;
 }
@@ -1411,6 +1415,16 @@
   }
 }
 
+@keyframes sa-arena-vi-idle {
+  0%,
+  100% {
+    transform: translate3d(0, 1px, 0) rotate(-0.4deg);
+  }
+  50% {
+    transform: translate3d(0, -2px, 0) rotate(0.5deg);
+  }
+}
+
 .specter-arena-root .sa-arena-plate--paused {
   right: auto;
   bottom: auto;
@@ -1525,6 +1539,14 @@
 
 .specter-arena-root .sa-hero--bur.sa-is-cast.sa-is-animated .sa-hero__img {
   animation: sa-arena-bur-cast 1200ms ease-in-out both;
+}
+
+.specter-arena-root .sa-hero--vi.sa-is-attack.sa-is-animated .sa-hero__img {
+  animation: sa-arena-vi-attack 560ms cubic-bezier(0.3, 0.05, 0.2, 1) both;
+}
+
+.specter-arena-root .sa-hero--vi.sa-is-cast.sa-is-animated .sa-hero__img {
+  animation: sa-arena-vi-cast 1000ms ease-in-out both;
 }
 
 .specter-arena-root .sa-fx-directional {
@@ -3077,6 +3099,34 @@
   58%,
   76% {
     transform: translate3d(0, -3px, 0) scale(1.018);
+  }
+}
+
+@keyframes sa-arena-vi-attack {0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  30% {
+    transform: translate3d(-3px, 1px, 0) rotate(-5deg) scale(0.99);
+  }
+  56% {
+    transform: translate3d(8px, -1px, 0) rotate(6deg) scaleX(1.03) scaleY(0.98);
+  }
+  78% {
+    transform: translate3d(3px, 0, 0) rotate(2deg);
+  }
+}
+
+@keyframes sa-arena-vi-cast {0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  30% {
+    transform: translate3d(0, -3px, 0) scale(1.01);
+  }
+  64%,
+  78% {
+    transform: translate3d(0, -4px, 0) scale(1.015);
   }
 }
 

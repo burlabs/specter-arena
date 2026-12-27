@@ -122,6 +122,12 @@ _HERO_PINS: Final[tuple[tuple[str, str, str, str], ...]] = (
         "c345fb7a0964868518ce28c53977eb05f2cef214a1672cb2362d494f0ca9df57",
         "fdd4655829f953bcbb6f1ff1da8371022c072c46b23987f22dcafefebd347909",
     ),
+    (
+        "vi",
+        "hero-vi",
+        "a78771731bf5c44fb308aba655089a772952e86fd5fdcfbd2b33133fc92444db",
+        "a8a508e7f53fdff740535265e318c69b15148ccf745bf4d5b317c1996b3c23fa",
+    ),
 )
 
 HERO_SCENE: Final[tuple[SceneArt, ...]] = tuple(

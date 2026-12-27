@@ -43,6 +43,7 @@ BACKEND = Path(__file__).resolve().parents[1] / "specter_arena"
 HEROES_JSON = BACKEND / "specters" / "heroes.json"
 MIGRATION_0007 = BACKEND / "store" / "migrations" / "0007_hero_roster.sql"
 MIGRATION_0011 = BACKEND / "store" / "migrations" / "0011_hero_choice.sql"
+MIGRATION_0013 = BACKEND / "store" / "migrations" / "0013_hero_vi.sql"
 PNG = sp.PNG_SIGNATURE + b"\x00" * 24
 
 
@@ -109,7 +110,7 @@ def roster_ids() -> list[str]:
 # --- the roster order is written down in four places; they must agree ------------------------
 
 
-def test_the_hero_ids_are_the_eleven_in_roster_order() -> None:
+def test_the_hero_ids_are_the_twelve_in_roster_order() -> None:
     assert HERO_IDS == (
         "vell",
         "stitch",
@@ -122,8 +123,9 @@ def test_the_hero_ids_are_the_eleven_in_roster_order() -> None:
         "lume",
         "moss",
         "bur",
+        "vi",
     )
-    assert ROSTER_SIZE == 11
+    assert ROSTER_SIZE == 12
 
 
 def test_heroes_json_lists_the_same_ids_in_the_same_order() -> None:
@@ -138,11 +140,15 @@ def test_the_migration_checks_and_backfill_list_the_same_ids_in_the_same_order(
     assert re.findall(r"'([a-z]+)'", allowed) == list(HERO_IDS)
     file_sql = MIGRATION_0007.read_text(encoding="utf-8")
     backfill = file_sql[file_sql.index("INSERT INTO hero_assignment") :]
-    assert case_ids(backfill) == list(HERO_IDS)
+    assert case_ids(backfill) == list(HERO_IDS[:11])  # 0007 is history
     new_sql = MIGRATION_0011.read_text(encoding="utf-8")
     start = new_sql.index("hero_id IN (")
     created = new_sql[start : new_sql.index("ordinal ", start)]
-    assert re.findall(r"'([a-z]+)'", created) == list(HERO_IDS)
+    assert re.findall(r"'([a-z]+)'", created) == list(HERO_IDS[:11])  # 0011 is history
+    vi_sql = MIGRATION_0013.read_text(encoding="utf-8")
+    vi_start = vi_sql.index("hero_id IN (")
+    vi_created = vi_sql[vi_start : vi_sql.index("ordinal ", vi_start)]
+    assert re.findall(r"'([a-z]+)'", vi_created) == list(HERO_IDS)
 
 
 # --- the roster walk (bindings given the next hero in creation order) --------------------------
@@ -156,16 +162,17 @@ def test_a_new_binding_gets_the_first_hero_at_ordinal_one(store: Store) -> None:
     assert hero.assigned_ms == hero.updated_ms == T0
 
 
-def test_twenty_three_bindings_walk_the_roster_twice_then_start_a_third_lap(store: Store) -> None:
-    ids = bind_many(store, 23)
+def test_twenty_five_bindings_walk_the_roster_twice_then_start_a_third_lap(store: Store) -> None:
+    ids = bind_many(store, 25)
     heroes = list_heroes(store)
     assert [h.binding_id for h in heroes] == ids
-    assert [h.assignment_no for h in heroes] == list(range(23))
-    assert [h.hero_id for h in heroes] == [HERO_IDS[n % 11] for n in range(23)]
-    assert [h.ordinal for h in heroes] == [n // 11 + 1 for n in range(23)]
-    assert (heroes[11].hero_id, heroes[11].ordinal) == ("vell", 2)
+    assert [h.assignment_no for h in heroes] == list(range(25))
+    assert [h.hero_id for h in heroes] == [HERO_IDS[n % 12] for n in range(25)]
+    assert [h.ordinal for h in heroes] == [n // 12 + 1 for n in range(25)]
+    assert (heroes[11].hero_id, heroes[11].ordinal) == ("vi", 1)
     assert (heroes[10].hero_id, heroes[10].ordinal) == ("bur", 1)
-    assert (heroes[22].hero_id, heroes[22].ordinal) == ("vell", 3)
+    assert (heroes[12].hero_id, heroes[12].ordinal) == ("vell", 2)
+    assert (heroes[24].hero_id, heroes[24].ordinal) == ("vell", 3)
 
 
 def test_a_repeat_sight_of_a_known_binding_adds_no_assignment(store: Store) -> None:
@@ -308,7 +315,7 @@ def test_count_hero_assignments_of_an_empty_store_is_empty(store: Store) -> None
 
 
 def test_count_hero_assignments_walks_the_roster_and_counts_each_lap(store: Store) -> None:
-    bind_many(store, 13)
+    bind_many(store, 14)  # vell and stitch twice, every other hero once, including vi
     counts = sp.count_hero_assignments(store)
     assert counts == {hero_id: 2 if hero_id in ("vell", "stitch") else 1 for hero_id in HERO_IDS}
     assert list(counts) != [] and set(counts) <= set(HERO_IDS)
@@ -319,16 +326,17 @@ def test_count_hero_assignments_leaves_out_a_hero_nobody_holds(store: Store) -> 
     counts = sp.count_hero_assignments(store)
     assert counts == dict.fromkeys(HERO_IDS[:7], 1)
     assert "bur" not in counts
+    assert "vi" not in counts
 
 
 def test_count_hero_assignments_is_not_limited_by_the_listing_cap(store: Store) -> None:
-    total = sp.MAX_LISTED_HEROES + 11
+    total = sp.MAX_LISTED_HEROES + 12
     for first in range(0, total, 100):
         bind_many(store, min(100, total - first), first)
     assert len(list_heroes(store)) == sp.MAX_LISTED_HEROES
     counts = sp.count_hero_assignments(store)
     assert sum(counts.values()) == total
-    assert counts["vell"] == total // 11 + 1
+    assert counts["vell"] == total // 12 + 1
 
 
 def test_count_hero_assignments_counts_a_binding_that_left_the_roster(store: Store) -> None:

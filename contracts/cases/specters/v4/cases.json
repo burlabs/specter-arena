@@ -1,0 +1,58 @@
+[
+  {
+    "file": "valid/empty.json",
+    "valid": true
+  },
+  {
+    "file": "valid/one-assigned-one-unassigned.json",
+    "valid": true
+  },
+  {
+    "file": "valid/only-unassigned.json",
+    "valid": true
+  },
+  {
+    "file": "valid/vi-and-vell-assigned.json",
+    "valid": true
+  },
+  {
+    "file": "invalid/missing-unassigned.json",
+    "valid": false,
+    "instancePath": ""
+  },
+  {
+    "file": "invalid/unassigned-bad-id.json",
+    "valid": false,
+    "instancePath": "/unassignedBindingIds/0"
+  },
+  {
+    "file": "invalid/unassigned-not-array.json",
+    "valid": false,
+    "instancePath": "/unassignedBindingIds"
+  },
+  {
+    "file": "invalid/extra-cursor.json",
+    "valid": false,
+    "instancePath": ""
+  },
+  {
+    "file": "invalid/contract-version-five.json",
+    "valid": false,
+    "instancePath": "/contractVersion"
+  },
+  {
+    "file": "invalid/contract-version-three.json",
+    "valid": false,
+    "instancePath": "/contractVersion"
+  },
+  {
+    "file": "invalid/item-v3-shape.json",
+    "valid": false,
+    "instancePath": "/items/0/contractVersion"
+  },
+  {
+    "file": "invalid/item-hero-id-unknown.json",
+    "valid": false,
+    "instancePath": "/items/0/heroId"
+  }
+]

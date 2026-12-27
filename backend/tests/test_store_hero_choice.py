@@ -143,14 +143,14 @@ def test_malformed_arguments_are_usage_errors(store: Store, kwargs: dict[str, An
     assert count(store, "hero_assignment") == 0
 
 
-def test_the_first_eleven_random_picks_are_eleven_different_heroes(store: Store) -> None:
-    ids = bind_many(store, 22, assign=False)
+def test_the_first_twelve_random_picks_are_twelve_different_heroes(store: Store) -> None:
+    ids = bind_many(store, 24, assign=False)
     made = [choose_hero(store, binding, 0, None, T0 + n) for n, binding in enumerate(ids)]
     assert all(m.assigned_by == "random" for m in made)
-    assert len({m.hero_id for m in made[:11]}) == 11
-    assert len({m.hero_id for m in made[11:]}) == 11
-    assert [m.ordinal for m in made] == [1] * 11 + [2] * 11
-    assert [m.assignment_no for m in made] == list(range(22))
+    assert len({m.hero_id for m in made[:12]}) == 12
+    assert len({m.hero_id for m in made[12:]}) == 12
+    assert [m.ordinal for m in made] == [1] * 12 + [2] * 12
+    assert [m.assignment_no for m in made] == list(range(24))
 
 
 def test_a_random_pick_chooses_only_among_the_least_held_heroes(store: Store) -> None:
@@ -166,21 +166,36 @@ def test_a_random_pick_chooses_only_among_the_least_held_heroes(store: Store) ->
 
     made = choose_hero(store, target, 0, None, T0 + 9, pick=record)
     assert seen == [[h for h in HERO_IDS if h not in ("vell", "stitch", "reeve")]]
-    assert made.hero_id == "bur"
+    assert made.hero_id == "vi"
 
 
 def test_a_random_pick_among_equals_can_land_on_every_candidate(store: Store) -> None:
-    ids = bind_many(store, 11, assign=False)
+    ids = bind_many(store, 12, assign=False)
     landed = Counter(choose_hero(store, binding, 0, None, T0).hero_id for binding in ids)
     assert set(landed) == set(HERO_IDS)
 
 
 def test_random_after_all_heroes_are_held_once_starts_a_second_lap(store: Store) -> None:
+    ids = bind_many(store, 13, assign=False)
+    for n in range(12):
+        choose_hero(store, ids[n], 0, HERO_IDS[n], T0 + n)
+    made = choose_hero(store, ids[12], 0, None, T0 + 20, pick=first)
+    assert (made.hero_id, made.ordinal) == ("vell", 2)
+
+
+def test_random_with_only_vi_unheld_offers_only_vi(store: Store) -> None:
     ids = bind_many(store, 12, assign=False)
     for n in range(11):
         choose_hero(store, ids[n], 0, HERO_IDS[n], T0 + n)
-    made = choose_hero(store, ids[11], 0, None, T0 + 20, pick=first)
-    assert (made.hero_id, made.ordinal) == ("vell", 2)
+    seen: list[list[str]] = []
+
+    def record(candidates: Sequence[str]) -> str:
+        seen.append(list(candidates))
+        return candidates[0]
+
+    made = choose_hero(store, ids[11], 0, None, T0 + 20, pick=record)
+    assert seen == [["vi"]]
+    assert (made.hero_id, made.ordinal) == ("vi", 1)
 
 
 def test_choosing_writes_one_hero_row_and_nothing_else(store: Store) -> None:
