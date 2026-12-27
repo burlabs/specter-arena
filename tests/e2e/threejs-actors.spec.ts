@@ -45,10 +45,10 @@ test('A1 two Bots on Reeve stay two actors wearing the approved sprite', async (
   await shoot(stage(page), 'actors-two-reeve.png', testInfo);
 });
 
-test('A2 all eleven heroes wear their own approved sprite', async ({ page }, testInfo) => {
-  await openActors(page, 'scenario=arena-perf-1&navbots=11&actorheroes=all');
-  await expect(page.getByTestId('blockout-entities')).toContainText('11 Bots');
-  await expect(sprites(page)).toHaveCount(11, { timeout: 15_000 });
+test('A2 all twelve heroes wear their own approved sprite', async ({ page }, testInfo) => {
+  await openActors(page, 'scenario=arena-perf-1&navbots=12&actorheroes=all');
+  await expect(page.getByTestId('blockout-entities')).toContainText('12 Bots');
+  await expect(sprites(page)).toHaveCount(12, { timeout: 15_000 });
   await zoom(page, 4);
   await shoot(stage(page), 'actors-all-heroes.png', testInfo);
 });
@@ -118,9 +118,9 @@ test('A6 a click on an actor selects it in the canvas, the List, the rail and th
   await expect(page.getByTestId('blockout-selected')).toHaveText('Nothing selected.');
 });
 
-test('A7 frame time with 11 actors is measured through the panel', async ({ page }) => {
-  await openActors(page, 'scenario=arena-perf-1&navbots=11&actorheroes=all');
-  await expect(sprites(page)).toHaveCount(11, { timeout: 15_000 });
+test('A7 frame time with 12 actors is measured through the panel', async ({ page }) => {
+  await openActors(page, 'scenario=arena-perf-1&navbots=12&actorheroes=all');
+  await expect(sprites(page)).toHaveCount(12, { timeout: 15_000 });
   await panel(page).getByRole('button', { name: 'Measure frame time' }).click();
   await expect(page.getByTestId('blockout-frame')).toContainText('interval avg', { timeout: 60_000 });
   const line = (await page.getByTestId('blockout-frame').textContent()) ?? '';

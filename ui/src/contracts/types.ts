@@ -188,9 +188,11 @@ export interface SceneAssetV1 {
   dataBase64: string;
 }
 
-/** The 11 hero ids in roster order. A test compares this list with the `heroId` enum of specter.v2. */
-export const HERO_IDS = ['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur'] as const;
+/** The 12 hero ids in roster order. A test compares this list with the `heroId` enum of specter.v4. */
+export const HERO_IDS = ['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur', 'vi'] as const;
 export type HeroId = (typeof HERO_IDS)[number];
+/** The ids of the retired majors (specter.v2, specter.v3, specters.v2, specters.v3, heroes.v1), whose schemas keep their 11-id enum. */
+export type LegacyHeroId = Exclude<HeroId, 'vi'>;
 
 /**
  * One bot's assigned hero. `portrait` is never null: it is the hero's bundled portrait while `avatarChosen` is false.
@@ -200,7 +202,7 @@ export interface SpecterV2 {
   contractVersion: 2;
   bindingId: string;
   version: number;
-  heroId: HeroId;
+  heroId: LegacyHeroId;
   ordinal: number;
   displayName: string;
   name: string;
@@ -227,7 +229,7 @@ export interface SpecterV3 {
   contractVersion: 3;
   bindingId: string;
   version: number;
-  heroId: HeroId;
+  heroId: LegacyHeroId;
   ordinal: number;
   displayName: string;
   name: string;
@@ -260,8 +262,24 @@ export type AssignmentErrorCode =
   | 'invalid_body' | 'invalid_view' | 'unauthorized' | 'unknown_binding' | 'no_hero'
   | 'version_conflict' | 'body_too_large' | 'store_not_ready' | 'store_unavailable';
 
-/** One roster hero in `heroes.v1`. `assignedCount` is how many bots were ever given it; `assigned` is `assignedCount > 0`. */
+/** RETIRED (heroes.v2 replaces it). One roster hero in `heroes.v1`. `assignedCount` is how many bots were ever given it; `assigned` is `assignedCount > 0`. */
 export interface HeroesItemV1 {
+  heroId: LegacyHeroId;
+  name: string;
+  epithet: string;
+  personality: string;
+  assigned: boolean;
+  assignedCount: number;
+}
+
+/** RETIRED. Body of GET /api/heroes: all 11 roster heroes, in roster order. */
+export interface HeroesV1 {
+  contractVersion: 1;
+  items: HeroesItemV1[];
+}
+
+/** One roster hero in `heroes.v2`: the heroes.v1 shape with twelve ids possible. */
+export interface HeroesItemV2 {
   heroId: HeroId;
   name: string;
   epithet: string;
@@ -270,10 +288,37 @@ export interface HeroesItemV1 {
   assignedCount: number;
 }
 
-/** Body of GET /api/heroes: all 11 roster heroes, in roster order. */
-export interface HeroesV1 {
-  contractVersion: 1;
-  items: HeroesItemV1[];
+/** Body of GET /api/heroes: all 12 roster heroes, in roster order. */
+export interface HeroesV2 {
+  contractVersion: 2;
+  items: HeroesItemV2[];
+}
+
+/** One bot's hero in `specter.v4`: the specter.v3 shape with the 12-id enum. Every route that answers a specter answers this. */
+export interface SpecterV4 {
+  contractVersion: 4;
+  bindingId: string;
+  version: number;
+  heroId: HeroId;
+  ordinal: number;
+  displayName: string;
+  name: string;
+  epithet: string;
+  personality: string;
+  appearance: string;
+  portrait: PortraitAssetV1;
+  avatarChosen: boolean;
+  assignedBy: AssignedBy;
+  source: 'roster';
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+/** GET /api/specters (plain and `?view=assignment`). A binding is in `items` or in `unassignedBindingIds`, never both. */
+export interface SpectersV4 {
+  contractVersion: 4;
+  items: SpecterV4[];
+  unassignedBindingIds: string[];
 }
 
 /** Body of GET /api/portraits. The route has no schema of its own. */
@@ -312,6 +357,10 @@ export const SPECTER_V3_KEYS: Record<keyof SpecterV3, true> = { contractVersion:
 export const SPECTERS_V3_KEYS: Record<keyof SpectersV3, true> = { contractVersion: true, items: true, unassignedBindingIds: true };
 export const HEROES_ITEM_KEYS: Record<keyof HeroesItemV1, true> = { heroId: true, name: true, epithet: true, personality: true, assigned: true, assignedCount: true };
 export const HEROES_KEYS: Record<keyof HeroesV1, true> = { contractVersion: true, items: true };
+export const SPECTER_V4_KEYS: Record<keyof SpecterV4, true> = { contractVersion: true, bindingId: true, version: true, heroId: true, ordinal: true, displayName: true, name: true, epithet: true, personality: true, appearance: true, portrait: true, avatarChosen: true, assignedBy: true, source: true, createdAtMs: true, updatedAtMs: true };
+export const SPECTERS_V4_KEYS: Record<keyof SpectersV4, true> = { contractVersion: true, items: true, unassignedBindingIds: true };
+export const HEROES_V2_ITEM_KEYS: Record<keyof HeroesItemV2, true> = HEROES_ITEM_KEYS;
+export const HEROES_V2_KEYS: Record<keyof HeroesV2, true> = HEROES_KEYS;
 
 /** startedMs, endedMs and endSignal are null for an attempt that is no longer in the attempts record (present: false). */
 export interface WorkAttemptV1 {

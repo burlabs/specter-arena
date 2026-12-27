@@ -67,7 +67,7 @@ describe('the Crew app store listing in app.json', () => {
     assert.match(app.description, /demo data/);
     const heroes = JSON.parse(readFileSync(join(root, 'backend/specter_arena/specters/heroes.json'), 'utf8')).heroes;
     const names = (Array.isArray(heroes) ? heroes : Object.values(heroes)).map((hero) => hero.name);
-    assert.equal(names.length, 11);
+    assert.equal(names.length, 12);
     for (const name of names) assert.ok(app.highlights[0].includes(name), name);
   });
 

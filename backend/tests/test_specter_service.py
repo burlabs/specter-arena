@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from backend.specter_arena.specters import service as service_module
-from backend.specter_arena.specters.bundled import BUNDLED, BundledArtError
+from backend.specter_arena.specters.bundled import BUNDLED, BundledArtError, prepare
 from backend.specter_arena.specters.heroes import load_heroes
 from backend.specter_arena.specters.service import SpecterError, SpecterService
 from backend.specter_arena.store import DmKey, Store, open_store
@@ -67,8 +67,8 @@ def test_list_returns_items_in_assignment_order_with_hero_text(store: Store) -> 
     async def scenario() -> None:
         rig = Rig(store)
         await rig.service.start()
-        listed = await rig.service.list_specters()
-        assert listed["contractVersion"] == 2
+        listed = await rig.service.list_assignment()
+        assert listed["contractVersion"] == 4
         first, second = listed["items"]
         assert [first["bindingId"], second["bindingId"]] == [rig.b1, rig.b2]
         assert (first["heroId"], first["displayName"], first["ordinal"]) == ("vell", "Vell", 1)
@@ -88,7 +88,7 @@ def test_unchosen_avatar_is_the_bundled_portrait_with_null_data(store: Store) ->
     async def scenario() -> None:
         rig = Rig(store)
         await rig.service.start()
-        item = await rig.service.get_specter(rig.b1)
+        item = await rig.service.get_assignment(rig.b1)
         assert item["avatarChosen"] is False
         assert item["portrait"]["assetId"] == default_asset_id("vell")
         assert item["portrait"]["origin"] == "bundled" and item["portrait"]["dataBase64"] is None
@@ -104,8 +104,8 @@ def test_chosen_avatar_is_the_picked_asset_and_avatar_chosen_true(store: Store) 
         changed = await rig.service.set_portrait(rig.b1, 0, art["assetId"])
         assert changed["avatarChosen"] is True and changed["version"] == 1
         assert changed["portrait"]["assetId"] == art["assetId"]
-        assert (await rig.service.get_specter(rig.b1))["portrait"]["assetId"] == art["assetId"]
-        listed = (await rig.service.list_specters())["items"]
+        assert (await rig.service.get_assignment(rig.b1))["portrait"]["assetId"] == art["assetId"]
+        listed = (await rig.service.list_assignment())["items"]
         assert listed[0]["portrait"]["assetId"] == art["assetId"]
         assert listed[1]["portrait"]["assetId"] == default_asset_id("stitch")
 
@@ -131,7 +131,7 @@ def test_changing_the_avatar_never_changes_hero_text_name_or_ordinal(store: Stor
     async def scenario() -> None:
         rig = Rig(store)
         await rig.service.start()
-        before = await rig.service.get_specter(rig.b1)
+        before = await rig.service.get_assignment(rig.b1)
         art = await rig.service.upload_asset(up(png()))
         after = await rig.service.set_portrait(rig.b1, 0, art["assetId"])
         fixed = ("heroId", "ordinal", "displayName", "name", "epithet", "personality", "appearance")
@@ -145,15 +145,16 @@ def test_second_round_gets_a_roman_display_name(store: Store) -> None:
     async def scenario() -> None:
         bindings = [
             bind(store, DmKey(f"bot{n:02d}-0123456789ab", f"memory-{n:02d}"), f"Bot {n}")
-            for n in range(12)
+            for n in range(13)
         ]
         service = SpecterService(store, clock=FakeClock())
         await service.start()
-        items = (await service.list_specters())["items"]
+        items = (await service.list_assignment())["items"]
         assert [i["bindingId"] for i in items] == bindings
-        assert [i["name"] for i in items[:11]] == HERO_NAMES
-        assert (items[11]["displayName"], items[11]["ordinal"]) == ("Vell II", 2)
+        assert [i["name"] for i in items[:12]] == HERO_NAMES
+        assert (items[12]["displayName"], items[12]["ordinal"]) == ("Vell II", 2)
         assert items[10]["displayName"] == "bur"
+        assert items[11]["displayName"] == "Vi"
 
     run(scenario)
 
@@ -163,7 +164,7 @@ def test_unknown_and_malformed_binding_are_404_unknown_binding(store: Store) -> 
         rig = Rig(store)
         unknown = "bnd_" + "f" * 24
         for bad in (unknown, "bnd_short", "../x", 7):
-            assert await code_of(rig.service.get_specter(bad)) == ("unknown_binding", 404)  # type: ignore[arg-type]
+            assert await code_of(rig.service.get_assignment(bad)) == ("unknown_binding", 404)  # type: ignore[arg-type]
             assert await code_of(rig.service.set_portrait(bad, 0, None)) == (  # type: ignore[arg-type]
                 "unknown_binding",
                 404,
@@ -219,13 +220,13 @@ def test_a_malformed_asset_id_is_404_unknown_asset(store: Store) -> None:
     run(scenario)
 
 
-def test_start_installs_all_eleven_bundled_portraits_once(store: Store) -> None:
+def test_start_installs_all_twelve_bundled_portraits_once(store: Store) -> None:
     async def scenario() -> None:
         rig = Rig(store)
         await rig.service.start()
         await rig.service.start()
         items = (await rig.service.list_portraits())["items"]
-        assert len(items) == len(BUNDLED) == 11
+        assert len(items) == len(BUNDLED) == 12
         assert sorted(i["label"] for i in items) == sorted(a.label for a in BUNDLED)
         assert all(i["origin"] == "bundled" and i["dataBase64"] is None for i in items)
         assert sorted(i["assetId"] for i in items) == sorted(
@@ -252,19 +253,19 @@ def test_start_with_tampered_art_logs_once_by_type_only_and_reads_fail_503(
         ]
         assert "vell" not in caplog.text  # the file name is not logged
         assert db.list_assets(store) == ()  # none served
-        assert await code_of(rig.service.get_specter(rig.b1)) == ("store_unavailable", 503)
-        assert await code_of(rig.service.list_specters()) == ("store_unavailable", 503)
+        assert await code_of(rig.service.get_assignment(rig.b1)) == ("store_unavailable", 503)
+        assert await code_of(rig.service.list_assignment()) == ("store_unavailable", 503)
 
     run(scenario)
 
 
-HEROES_V1 = "urn:specter-arena:contract:heroes:v1"
+HEROES_V2 = "urn:specter-arena:contract:heroes:v2"
 
 
 def test_list_heroes_of_an_empty_store_is_the_whole_roster_unassigned(store: Store) -> None:
     async def scenario() -> None:
         listed = await SpecterService(store, clock=FakeClock()).list_heroes()
-        assert listed["contractVersion"] == 1
+        assert listed["contractVersion"] == 2
         assert [item["heroId"] for item in listed["items"]] == [h.id for h in load_heroes()]
         assert all(item["assigned"] is False for item in listed["items"])
         assert all(item["assignedCount"] == 0 for item in listed["items"])
@@ -276,7 +277,7 @@ def test_list_heroes_counts_each_hero_and_carries_the_roster_text(store: Store) 
     async def scenario() -> None:
         rig = Rig(store)  # two bots: vell and stitch
         listed = await rig.service.list_heroes()
-        validate = compile_schema(HEROES_V1, load_registry())
+        validate = compile_schema(HEROES_V2, load_registry())
         validate(listed)
         by_id = {item["heroId"]: item for item in listed["items"]}
         assert [by_id[h]["assignedCount"] for h in ("vell", "stitch", "reeve")] == [1, 1, 0]
@@ -404,7 +405,7 @@ def test_the_gallery_lists_bundled_art_first(store: Store) -> None:
         await rig.service.start()
         await rig.service.upload_asset(up(png()))
         origins = [i["origin"] for i in (await rig.service.list_portraits())["items"]]
-        assert origins == ["bundled"] * 11 + ["uploaded"]
+        assert origins == ["bundled"] * 12 + ["uploaded"]
 
     run(scenario)
 
@@ -425,7 +426,7 @@ def test_uploads_stop_at_the_cap_so_no_stored_asset_leaves_the_gallery(store: St
         again = await rig.service.upload_asset(up(png(1 + 7 % 50, 1 + 7 // 50)))
         assert again["assetId"] == ids[6]  # the same image is not new, so it is not refused
         listed = {i["assetId"] for i in (await rig.service.list_portraits())["items"]}
-        assert len(listed) == 111 and set(ids) <= listed
+        assert len(listed) == 112 and set(ids) <= listed
 
     run(scenario)
 
@@ -495,3 +496,26 @@ def test_the_service_has_no_summoner_budget_or_request_surface(store: Store) -> 
         "_tasks",
     ):
         assert not hasattr(service, name), name
+
+
+def test_start_on_an_existing_eleven_art_store_adds_only_vi(store: Store) -> None:
+    async def scenario() -> None:
+        rig = Rig(store)
+        base = 5_000
+        for index, art in enumerate(BUNDLED[:-1]):
+            item = next(i for i in prepare() if i.art.slug == art.slug)
+            db.insert_asset(
+                store,
+                data=item.data,
+                width=item.width,
+                height=item.height,
+                origin="bundled",
+                label=item.art.label,
+                now_ms=base + index,
+            )
+        await rig.service.start()
+        items = (await rig.service.list_portraits())["items"]
+        assert [i["assetId"] for i in items] == ["ast_" + a.sha256[:24] for a in BUNDLED]
+        assert items[-1]["assetId"] == "ast_3a6229407c9be9b531ad33ad"
+
+    run(scenario)

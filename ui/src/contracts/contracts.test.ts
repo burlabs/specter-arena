@@ -29,11 +29,15 @@ import {
   ROSTER_SIGNALS_KEYS,
   ROSTER_TOKEN_READING_KEYS,
   ROSTER_V2_KEYS,
+  HEROES_V2_ITEM_KEYS,
+  HEROES_V2_KEYS,
   ROSTER_WORKERS_KEYS,
   SCENE_ASSET_KEYS,
   SPECTER_KEYS,
   SPECTER_V3_KEYS,
+  SPECTER_V4_KEYS,
   SPECTERS_V3_KEYS,
+  SPECTERS_V4_KEYS,
   SPECTERS_KEYS,
   WORK_ATTEMPT_KEYS,
   WORK_CONTRIBUTOR_KEYS,
@@ -193,6 +197,10 @@ const TYPED: readonly TypedSchema[] = [
   { schema: 'specters', version: 3, path: [], keys: SPECTERS_V3_KEYS },
   { schema: 'heroes', path: [], keys: HEROES_KEYS },
   { schema: 'heroes', path: ['properties', 'items', 'items'], keys: HEROES_ITEM_KEYS },
+  { schema: 'specter', version: 4, path: [], keys: SPECTER_V4_KEYS },
+  { schema: 'specters', version: 4, path: [], keys: SPECTERS_V4_KEYS },
+  { schema: 'heroes', version: 2, path: [], keys: HEROES_V2_KEYS },
+  { schema: 'heroes', version: 2, path: ['properties', 'items', 'items'], keys: HEROES_V2_ITEM_KEYS },
   { schema: 'work-item', path: [], keys: WORK_ITEM_KEYS },
   { schema: 'work-item', path: ['properties', 'attempts', 'items'], keys: WORK_ATTEMPT_KEYS },
   { schema: 'work-item', path: ['properties', 'contributors', 'items'], keys: WORK_CONTRIBUTOR_KEYS },
@@ -502,32 +510,29 @@ describe('$ref forms the contracts rely on', () => {
 });
 
 describe('PA-2 identity contracts', () => {
-  it('HERO_IDS equals the heroId enum of specter.v2', () => {
-    const schema = readJson(`${schemasDir}specter.v2.schema.json`) as { properties: { heroId: { enum: string[] } } };
-    expect([...HERO_IDS]).toEqual(schema.properties.heroId.enum);
-  });
-
-  it('HERO_IDS equals the heroId enum of specter.v3, and ASSIGNED_BY its assignedBy enum', () => {
-    const schema = readJson(`${schemasDir}specter.v3.schema.json`) as {
+  it('HERO_IDS equals the heroId enum of specter.v4, and ASSIGNED_BY its assignedBy enum', () => {
+    const schema = readJson(`${schemasDir}specter.v4.schema.json`) as {
       properties: { heroId: { enum: string[] }; assignedBy: { enum: string[] } };
     };
     expect([...HERO_IDS]).toEqual(schema.properties.heroId.enum);
     expect([...ASSIGNED_BY]).toEqual(schema.properties.assignedBy.enum);
   });
 
-  it('the v3 assignment contracts say FROZEN in OWNERS.md', () => {
-    const owners = readFileSync(`${contractsDir}OWNERS.md`, 'utf8');
-    for (const name of ['specter', 'specters']) {
-      const row = owners.split('\n').find((line) => line.startsWith(`| \`${name}\` | 3 |`)) ?? '';
-      expect(row).toContain('| FROZEN |');
+  it('the retired specter.v2 and specter.v3 enums are the first eleven hero ids', () => {
+    for (const file of ['specter.v2', 'specter.v3']) {
+      const schema = readJson(`${schemasDir}${file}.schema.json`) as { properties: { heroId: { enum: string[] } } };
+      expect(HERO_IDS.filter((id) => id !== 'vi')).toEqual(schema.properties.heroId.enum);
     }
   });
 
-  it('the four retired v1 identity contracts say RETIRED in OWNERS.md and the v2 ones say FROZEN', () => {
+  it('the v4 and heroes v2 contracts say FROZEN in OWNERS.md and the retired majors say RETIRED', () => {
     const owners = readFileSync(`${contractsDir}OWNERS.md`, 'utf8');
     const row = (name: string, version: number) => owners.split('\n').find((line) => line.startsWith(`| \`${name}\` | ${version} |`)) ?? '';
+    for (const name of ['specter', 'specters']) expect(row(name, 4)).toContain('| FROZEN |');
+    expect(row('heroes', 2)).toContain('| FROZEN |');
     for (const name of ['specter-profile', 'specter', 'specters', 'summoning']) expect(row(name, 1)).toContain('| RETIRED |');
-    for (const name of ['specter', 'specters']) expect(row(name, 2)).toContain('| FROZEN |');
+    for (const name of ['specter', 'specters']) for (const version of [2, 3]) expect(row(name, version)).toContain('| RETIRED |');
+    expect(row('heroes', 1)).toContain('| RETIRED |');
   });
 });
 

@@ -35,7 +35,7 @@ const validator = (name: string, version = 1) => {
 
 const PREFIX = '/apps/specter-arena/api';
 const bindingOf = (n: number) => `bnd_${'a'.repeat(20)}${n.toString(16).padStart(4, '0')}`;
-const NAMES = ['Vell', 'Stitch', 'Reeve', 'Rattle', 'Ember', 'Shard', 'Poly', 'Tide', 'Lume', 'Moss', 'bur'];
+const NAMES = ['Vell', 'Stitch', 'Reeve', 'Rattle', 'Ember', 'Shard', 'Poly', 'Tide', 'Lume', 'Moss', 'bur', 'Vi'];
 
 async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ status: number; body: any }> {
   const [pathname = '', query] = path.split('?');
@@ -80,7 +80,7 @@ describe('scenario names', () => {
 });
 
 describe('the roster', () => {
-  it('pins the eleven names and ids, and HERO_IDS equals the roster file', () => {
+  it('pins the twelve names and ids, and HERO_IDS equals the roster file', () => {
     expect(roster.heroes.map((hero) => hero.name)).toEqual(NAMES);
     expect(roster.heroes.map((hero) => hero.id)).toEqual([...HERO_IDS]);
   });
@@ -96,27 +96,27 @@ describe('the roster', () => {
 });
 
 describe.each(SPECTER_SCENARIO_NAMES)('%s bodies validate against the contracts', (scenario: SpecterScenarioName) => {
-  it('serves specters.v2, each specter.v2 and the portraits list', async () => {
+  it('serves specters.v4, each specter.v4 and the portraits list', async () => {
     setSpecterScenario(scenario);
     const list = await call('GET', '/specters');
-    const check = validator('specters', 2);
+    const check = validator('specters', 4);
     expect(check(list.body), JSON.stringify(check.errors)).toBe(true);
     expect(list.body.items).toHaveLength(FIXTURE_BOT_COUNT[scenario]);
     for (const item of list.body.items) {
       const one = await call('GET', `/specters/${item.bindingId}`);
-      expect(validator('specter', 2)(one.body), JSON.stringify(validator('specter', 2).errors)).toBe(true);
+      expect(validator('specter', 4)(one.body), JSON.stringify(validator('specter', 4).errors)).toBe(true);
     }
     const portraits = await call('GET', '/portraits');
-    expect(portraits.body.items).toHaveLength(11);
+    expect(portraits.body.items).toHaveLength(12);
     for (const item of portraits.body.items) expect(validator('portrait-asset')(item)).toBe(true);
   });
 });
 
 describe.each(SPECTER_SCENARIO_NAMES)('%s heroes body', (scenario: SpecterScenarioName) => {
-  it('validates against heroes.v1 and agrees with the specters the scenario serves', async () => {
+  it('validates against heroes.v2 and agrees with the specters the scenario serves', async () => {
     setSpecterScenario(scenario);
     const heroes = await call('GET', '/heroes');
-    const check = validator('heroes');
+    const check = validator('heroes', 2);
     expect(heroes.status).toBe(200);
     expect(check(heroes.body), JSON.stringify(check.errors)).toBe(true);
     expect(heroes.body.items.map((item: { heroId: string }) => item.heroId)).toEqual([...HERO_IDS]);
@@ -133,10 +133,10 @@ describe('heroes body counts', () => {
   it('leaves four heroes unassigned with seven bots (the screenshot scenario) and none with 13', async () => {
     setSpecterScenario('specters');
     const seven = (await call('GET', '/heroes')).body.items as { heroId: string; assigned: boolean }[];
-    expect(seven.filter((item) => !item.assigned).map((item) => item.heroId)).toEqual(['tide', 'lume', 'moss', 'bur']);
+    expect(seven.filter((item) => !item.assigned).map((item) => item.heroId)).toEqual(['tide', 'lume', 'moss', 'bur', 'vi']);
     setSpecterScenario('heroes-wrapped');
     const wrapped = (await call('GET', '/heroes')).body.items as { heroId: string; assignedCount: number }[];
-    expect(wrapped.map((item) => item.assignedCount)).toEqual([2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    expect(wrapped.map((item) => item.assignedCount)).toEqual([2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
   });
 
   it('keeps every count after an avatar choice, because the hero never changes', async () => {
@@ -148,32 +148,33 @@ describe('heroes body counts', () => {
     expect((await call('GET', '/heroes')).body).toEqual(before);
   });
 
-  it('refuses a write on the route and serves it with no bots as eleven zeros', async () => {
+  it('refuses a write on the route and serves it with no bots as twelve zeros', async () => {
     expect((await call('POST', '/heroes', {})).status).toBe(405);
     setSpecterScenario('specters-none');
     const none = (await call('GET', '/heroes')).body.items as { assigned: boolean; assignedCount: number }[];
-    expect(none).toHaveLength(11);
+    expect(none).toHaveLength(12);
     expect(none.every((item) => !item.assigned && item.assignedCount === 0)).toBe(true);
   });
 });
 
 describe('assignment', () => {
-  it('gives binding n hero (n-1) mod 11 at ordinal (n-1) div 11 + 1', async () => {
+  it('gives binding n hero (n-1) mod 12 at ordinal (n-1) div 12 + 1', async () => {
     setSpecterScenario('arena-perf-specters');
     const items = (await call('GET', '/specters')).body.items;
-    expect(items.slice(0, 11).map((item: any) => item.name)).toEqual(NAMES);
-    expect(items[11].displayName).toBe('Vell II');
-    expect(items[11].ordinal).toBe(2);
-    expect(items[19].displayName).toBe('Lume II');
+    expect(items.slice(0, 12).map((item: any) => item.name)).toEqual(NAMES);
+    expect(items[11].displayName).toBe('Vi');
+    expect(items[12].displayName).toBe('Vell II');
+    expect(items[12].ordinal).toBe(2);
+    expect(items[19].displayName).toBe('Tide II');
     expect(items[0].bindingId).toBe(bindingOf(1));
     expect(items[10].displayName).toBe('bur');
   });
 
-  it('gives the heroes-wrapped scenario a thirteenth bot named Stitch II', async () => {
+  it('gives the heroes-wrapped scenario a thirteenth bot named Vell II', async () => {
     setSpecterScenario('heroes-wrapped');
     const items = (await call('GET', '/specters')).body.items;
     expect(items).toHaveLength(13);
-    expect(items[12].displayName).toBe('Stitch II');
+    expect(items[12].displayName).toBe('Vell II');
   });
 
   it('starts every hero on version 0 with its own portrait, except bot 2 in specters', async () => {
@@ -195,7 +196,7 @@ describe('assignment', () => {
 describe('assets', () => {
   it('serves distinct bundled PNGs by id, and the asset body validates', async () => {
     const items = (await call('GET', '/portraits')).body.items;
-    expect(new Set(items.map((item: any) => item.assetId)).size).toBe(11);
+    expect(new Set(items.map((item: any) => item.assetId)).size).toBe(12);
     const datas = new Set<string>();
     for (const item of items) {
       const asset = await call('GET', `/assets/${item.assetId}`);
@@ -203,7 +204,7 @@ describe('assets', () => {
       expect(atob(asset.body.dataBase64).startsWith('\u0089PNG')).toBe(true);
       datas.add(asset.body.dataBase64);
     }
-    expect(datas.size).toBe(11);
+    expect(datas.size).toBe(12);
   });
 
   it('fails every asset in asset-failed', async () => {
@@ -243,7 +244,7 @@ describe('avatar', () => {
     expect(chosen.status).toBe(200);
     expect(chosen.body).toMatchObject({ version: 1, avatarChosen: true, name: 'Vell' });
     expect(chosen.body.portrait.assetId).toBe(portraits[5].assetId);
-    expect(validator('specter', 2)(chosen.body)).toBe(true);
+    expect(validator('specter', 4)(chosen.body)).toBe(true);
   });
 
   it('reset returns the hero portrait, never null, and avatarChosen false', async () => {
@@ -352,7 +353,7 @@ describe('installPortraitArt', () => {
     const before = await call('GET', '/portraits');
     installPortraitArt({ vell: `data:image/png;base64,${solidPng(9, 9, 9, 16, 16)}` });
     const after = await call('GET', '/portraits');
-    expect(after.body.items).toHaveLength(11);
+    expect(after.body.items).toHaveLength(12);
     expect(after.body.items[0].assetId).not.toBe(before.body.items[0].assetId);
     expect([after.body.items[0].width, after.body.items[0].height]).toEqual([16, 16]);
     expect(after.body.items[1].assetId).toBe(before.body.items[1].assetId);
@@ -363,31 +364,31 @@ describe('installPortraitArt', () => {
 
 describe('the assignment view', () => {
   const hero = (bindingId: string, heroId: string | null, expectedVersion = 0) => call('POST', `/specters/${bindingId}/hero`, { expectedVersion, heroId });
-  // The v3 schemas ship with the backend change; when they are in contracts/schemas the bodies are checked against them too.
-  const checkV3 = (name: 'specters' | 'specter', body: unknown) => {
-    const validate = ajv.getSchema(`urn:specter-arena:contract:${name}:v3`);
-    if (validate !== undefined) expect(validate(body), JSON.stringify(validate.errors)).toBe(true);
+  const checkV4 = (name: 'specters' | 'specter', body: unknown) => {
+    const validate = validator(name, 4);
+    expect(validate(body), JSON.stringify(validate.errors)).toBe(true);
   };
 
-  it('serves specters.v3 with the unassigned ids, oldest binding first, in a list of their own', async () => {
+  it('serves specters.v4 with the unassigned ids, oldest binding first, in a list of their own', async () => {
     setSpecterScenario('specters-unassigned');
     const list = await call('GET', '/specters?view=assignment');
     expect(list.status).toBe(200);
-    checkV3('specters', list.body);
-    expect(list.body.contractVersion).toBe(3);
+    checkV4('specters', list.body);
+    expect(list.body.contractVersion).toBe(4);
     expect(list.body.items.map((item: any) => item.displayName)).toEqual(['Vell', 'Stitch', 'Reeve']);
-    expect(list.body.items.every((item: any) => item.contractVersion === 3 && item.assignedBy === 'auto')).toBe(true);
+    expect(list.body.items.every((item: any) => item.contractVersion === 4 && item.assignedBy === 'auto')).toBe(true);
     expect(list.body.unassignedBindingIds).toEqual([4, 5, 6, 7].map(bindingOf));
     expect(FIXTURE_UNASSIGNED_COUNT['specters-unassigned']).toBe(4);
     expect(FIXTURE_BOT_COUNT['specters-unassigned'] + FIXTURE_UNASSIGNED_COUNT['specters-unassigned']).toBe(7);
   });
 
-  it('keeps the plain routes on v2 bodies and refuses another view', async () => {
+  it('answers the plain routes with the same v4 bodies and refuses another view', async () => {
     setSpecterScenario('specters-unassigned');
-    const v2 = await call('GET', '/specters');
-    expect(v2.body.contractVersion).toBe(2);
-    expect(v2.body.items).toHaveLength(3);
-    expect(v2.body.items[0]).not.toHaveProperty('assignedBy');
+    const plain = await call('GET', '/specters');
+    expect(plain.body).toEqual((await call('GET', '/specters?view=assignment')).body);
+    expect(plain.body.contractVersion).toBe(4);
+    expect(plain.body.items).toHaveLength(3);
+    expect(plain.body.items[0]).toHaveProperty('assignedBy');
     expect((await call('GET', '/specters?view=other')).body).toEqual({ contractVersion: 1, error: 'invalid_view' });
     expect((await call('GET', `/specters/${bindingOf(1)}?view=other`)).status).toBe(400);
   });
@@ -401,13 +402,13 @@ describe('the assignment view', () => {
     }
   });
 
-  it('reads one binding as v3, and says no_hero for an unassigned one and unknown_binding for a stranger', async () => {
+  it('reads one binding as v4, and says no_hero for an unassigned one and unknown_binding for a stranger', async () => {
     setSpecterScenario('specters-unassigned');
     const one = await call('GET', `/specters/${bindingOf(1)}?view=assignment`);
-    checkV3('specter', one.body);
-    expect(one.body).toMatchObject({ contractVersion: 3, assignedBy: 'auto', name: 'Vell' });
+    checkV4('specter', one.body);
+    expect(one.body).toMatchObject({ contractVersion: 4, assignedBy: 'auto', name: 'Vell' });
     expect(await call('GET', `/specters/${bindingOf(4)}?view=assignment`)).toMatchObject({ status: 404, body: { error: 'no_hero' } });
-    expect(await call('GET', `/specters/${bindingOf(4)}`)).toMatchObject({ status: 404, body: { error: 'unknown_binding' } });
+    expect(await call('GET', `/specters/${bindingOf(4)}`)).toMatchObject({ status: 404, body: { error: 'no_hero' } });
     expect(await call('GET', `/specters/${bindingOf(9)}?view=assignment`)).toMatchObject({ status: 404, body: { error: 'unknown_binding' } });
   });
 
@@ -415,8 +416,8 @@ describe('the assignment view', () => {
     setSpecterScenario('specters-unassigned');
     const first = await hero(bindingOf(4), 'tide');
     expect(first.status).toBe(200);
-    checkV3('specter', first.body);
-    expect(first.body).toMatchObject({ contractVersion: 3, heroId: 'tide', ordinal: 1, displayName: 'Tide', version: 0, assignedBy: 'picked', avatarChosen: false });
+    checkV4('specter', first.body);
+    expect(first.body).toMatchObject({ contractVersion: 4, heroId: 'tide', ordinal: 1, displayName: 'Tide', version: 0, assignedBy: 'picked', avatarChosen: false });
     const replay = await hero(bindingOf(4), 'tide', 3);
     expect(replay).toEqual(first);
     const list = await call('GET', '/specters?view=assignment');
@@ -465,14 +466,14 @@ describe('the assignment view', () => {
     expect((await call('GET', '/specters?view=assignment')).body.unassignedBindingIds).toHaveLength(4);
   });
 
-  it('answers the avatar route with no_hero for an unassigned bot, and keeps its v2 body for an assigned one', async () => {
+  it('answers the avatar route with no_hero for an unassigned bot, and answers v4 for an assigned one', async () => {
     setSpecterScenario('specters-unassigned');
     expect((await call('POST', `/specters/${bindingOf(4)}/portrait`, { expectedVersion: 0, assetId: null })).body.error).toBe('no_hero');
     const portraits = (await call('GET', '/portraits')).body.items as { assetId: string }[];
     const changed = await call('POST', `/specters/${bindingOf(1)}/portrait`, { expectedVersion: 0, assetId: portraits[5]?.assetId });
-    expect(changed.body.contractVersion).toBe(2);
-    expect(changed.body).not.toHaveProperty('assignedBy');
+    expect(changed.body.contractVersion).toBe(4);
+    checkV4('specter', changed.body);
     const v3 = (await call('GET', `/specters/${bindingOf(1)}?view=assignment`)).body;
-    expect(v3).toMatchObject({ contractVersion: 3, version: 1, avatarChosen: true, assignedBy: 'auto' });
+    expect(v3).toMatchObject({ contractVersion: 4, version: 1, avatarChosen: true, assignedBy: 'auto' });
   });
 });

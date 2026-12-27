@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpecterV3 } from '../contracts/types';
+import type { SpecterV4 } from '../contracts/types';
 import { HostApiError } from '../host';
 import { POLL_MS } from '../observatory/usePolled';
 import { heroOf, portraitOf } from './testData';
@@ -10,11 +10,11 @@ const api = vi.hoisted(() => ({ getJson: vi.fn(), postJson: vi.fn() }));
 
 vi.mock('../host', async (original) => ({ ...(await original<typeof import('../host')>()), useHostApi: () => api }));
 
-const specter = (n: number, version = 1, displayName = `Spec ${n}`): SpecterV3 =>
+const specter = (n: number, version = 1, displayName = `Spec ${n}`): SpecterV4 =>
   heroOf({ bindingId: `bnd_${n}`, version, displayName, avatarChosen: version > 0, portrait: portraitOf(`ast_${String(n).padStart(24, '0')}`) });
 
-const list = (...items: SpecterV3[]) => ({ contractVersion: 3, items, unassignedBindingIds: [] as string[] });
-const withUnassigned = (items: SpecterV3[], ...ids: string[]) => ({ contractVersion: 3, items, unassignedBindingIds: ids });
+const list = (...items: SpecterV4[]) => ({ contractVersion: 4, items, unassignedBindingIds: [] as string[] });
+const withUnassigned = (items: SpecterV4[], ...ids: string[]) => ({ contractVersion: 4, items, unassignedBindingIds: ids });
 const flush = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 
 beforeEach(() => {
@@ -31,27 +31,29 @@ describe('parseSpecters', () => {
     for (const body of [
       null,
       {},
-      { contractVersion: 3, items: 'x', unassignedBindingIds: [] },
-      { contractVersion: 3, items: [{}], unassignedBindingIds: [] },
-      { contractVersion: 3, items: [{ ...valid, portrait: null }], unassignedBindingIds: [] },
-      { contractVersion: 3, items: [{ ...valid, avatarChosen: 'yes' }], unassignedBindingIds: [] },
-      { contractVersion: 3, items: [{ ...valid, assignedBy: 'someone' }], unassignedBindingIds: [] },
-      { contractVersion: 3, items: [{ ...valid, assignedBy: undefined }], unassignedBindingIds: [] },
-      { contractVersion: 3, items: [{ ...valid, contractVersion: 2 }], unassignedBindingIds: [] },
-      { contractVersion: 3, items: [valid] },
-      { contractVersion: 3, items: [valid], unassignedBindingIds: 'bnd_1' },
-      { contractVersion: 3, items: [valid], unassignedBindingIds: [7] },
-      { contractVersion: 3, items: [valid], unassignedBindingIds: ['bnd_1'] },
+      { contractVersion: 4, items: 'x', unassignedBindingIds: [] },
+      { contractVersion: 4, items: [{}], unassignedBindingIds: [] },
+      { contractVersion: 4, items: [{ ...valid, portrait: null }], unassignedBindingIds: [] },
+      { contractVersion: 4, items: [{ ...valid, avatarChosen: 'yes' }], unassignedBindingIds: [] },
+      { contractVersion: 4, items: [{ ...valid, assignedBy: 'someone' }], unassignedBindingIds: [] },
+      { contractVersion: 4, items: [{ ...valid, assignedBy: undefined }], unassignedBindingIds: [] },
+      { contractVersion: 4, items: [{ ...valid, contractVersion: 2 }], unassignedBindingIds: [] },
+      { contractVersion: 4, items: [valid] },
+      { contractVersion: 4, items: [valid], unassignedBindingIds: 'bnd_1' },
+      { contractVersion: 4, items: [valid], unassignedBindingIds: [7] },
+      { contractVersion: 4, items: [valid], unassignedBindingIds: ['bnd_1'] },
     ]) {
       expect(() => parseSpecters(body)).toThrow('unexpected specters body');
     }
-    expect(() => parseSpecters({ contractVersion: 3, items: Array.from({ length: 501 }, (_, n) => specter(n)), unassignedBindingIds: [] })).toThrow();
-    expect(() => parseSpecters({ contractVersion: 3, items: [], unassignedBindingIds: Array.from({ length: 501 }, (_, n) => `bnd_${n}`) })).toThrow();
+    expect(() => parseSpecters({ contractVersion: 4, items: Array.from({ length: 501 }, (_, n) => specter(n)), unassignedBindingIds: [] })).toThrow();
+    expect(() => parseSpecters({ contractVersion: 4, items: [], unassignedBindingIds: Array.from({ length: 501 }, (_, n) => `bnd_${n}`) })).toThrow();
   });
 
   it('rejects a v2 body and a newer major as unexpected', () => {
     expect(() => parseSpecters({ contractVersion: 2, items: [specter(1)] })).toThrow('unexpected specters body');
-    expect(() => parseSpecters({ contractVersion: 4, items: [specter(1)], unassignedBindingIds: [] })).toThrow('unexpected specters body');
+    expect(() => parseSpecters({ contractVersion: 3, items: [], unassignedBindingIds: [] })).toThrow('unexpected specters body');
+    expect(parseSpecters({ contractVersion: 4, items: [{ ...specter(1), heroId: 'vi' }], unassignedBindingIds: [] }).items[0]?.heroId).toBe('vi');
+    expect(() => parseSpecters({ contractVersion: 5, items: [], unassignedBindingIds: [] })).toThrow('unexpected specters body');
   });
 
   it('accepts a hero id it does not know (a newer roster)', () => {
@@ -83,7 +85,7 @@ describe('useSpecters', () => {
     expect(api.getJson).toHaveBeenCalledWith('/apps/specter-arena/api/specters?view=assignment');
     expect(result.current.status).toBe('ready');
     expect([...result.current.byBinding.keys()]).toEqual(['bnd_1', 'bnd_2']);
-    expect(result.current.byBinding.get('bnd_1')?.contractVersion).toBe(3);
+    expect(result.current.byBinding.get('bnd_1')?.contractVersion).toBe(4);
     expect(result.current.unassigned).toEqual(['bnd_3', 'bnd_4']);
     expect(result.current.failure).toBeNull();
   });
@@ -126,15 +128,6 @@ describe('useSpecters', () => {
     expect(result.current.byBinding.get('bnd_1')?.displayName).toBe('Newest');
   });
 
-  it('keeps the way a hero was assigned when the avatar route answers with a v2 body', async () => {
-    api.getJson.mockResolvedValue(list({ ...specter(1, 0), assignedBy: 'picked' }));
-    const { result } = renderHook(() => useSpecters());
-    await flush();
-    const { contractVersion: _kept, assignedBy: _dropped, ...v2 } = specter(1, 1, 'Changed');
-    act(() => result.current.apply({ ...v2, contractVersion: 2 }));
-    expect(result.current.byBinding.get('bnd_1')).toMatchObject({ contractVersion: 3, assignedBy: 'picked', displayName: 'Changed' });
-  });
-
   it('adds a Specter the poll does not list yet, and takes it off the unassigned list', async () => {
     api.getJson.mockResolvedValue(withUnassigned([], 'bnd_5', 'bnd_6'));
     const { result } = renderHook(() => useSpecters());
@@ -155,7 +148,7 @@ describe('useSpecters', () => {
 });
 
 describe('assign', () => {
-  const picked = (n: number): SpecterV3 => ({ ...specter(n, 0), heroId: 'tide', assignedBy: 'picked' });
+  const picked = (n: number): SpecterV4 => ({ ...specter(n, 0), heroId: 'tide', assignedBy: 'picked' });
 
   async function ready(...ids: string[]) {
     api.getJson.mockResolvedValue(withUnassigned([], ...ids));
@@ -228,7 +221,7 @@ describe('assign', () => {
     expect(result.current.unassigned).toEqual(['bnd_1']);
   });
 
-  it('refuses an answer that is not a specter.v3 body', async () => {
+  it('refuses an answer that is not a specter.v4 body', async () => {
     const { result } = await ready('bnd_1');
     api.postJson.mockResolvedValue({ contractVersion: 2 });
     let outcome: unknown;

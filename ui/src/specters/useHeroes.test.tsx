@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({ getJson: vi.fn(), postJson: vi.fn() }));
 vi.mock('../host', async (original) => ({ ...(await original<typeof import('../host')>()), useHostApi: () => api }));
 
 const hero = (index: number, extra: Record<string, unknown> = {}) => ({ heroId: HERO_IDS[index], name: `Hero ${index}`, epithet: 'e', personality: 'p', assigned: false, assignedCount: 0, ...extra });
-const body = (count = HERO_COUNT, version = 1) => ({ contractVersion: version, items: Array.from({ length: count }, (_, index) => hero(index % 11)) });
+const body = (count = HERO_COUNT, version = 2) => ({ contractVersion: version, items: Array.from({ length: count }, (_, index) => hero(index % 12)) });
 const flush = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 
 beforeEach(() => {
@@ -19,19 +19,21 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('parseHeroes', () => {
-  it('accepts exactly 11 heroes', () => {
-    expect(parseHeroes(body())).toHaveLength(11);
+  it('accepts exactly 12 heroes', () => {
+    expect(parseHeroes(body())).toHaveLength(12);
   });
 
   it.each([
     ['null', null],
-    ['a newer major', body(11, 2)],
-    ['10 heroes', body(10)],
-    ['12 heroes', body(12)],
-    ['a hero with no name', { contractVersion: 1, items: [{ ...hero(0), name: undefined }, ...body(10).items] }],
-    ['a count below zero', { contractVersion: 1, items: [hero(0, { assignedCount: -1 }), ...body(10).items] }],
-    ['a fractional count', { contractVersion: 1, items: [hero(0, { assignedCount: 1.5 }), ...body(10).items] }],
-    ['assigned as text', { contractVersion: 1, items: [hero(0, { assigned: 'yes' }), ...body(10).items] }],
+    ['a newer major', body(12, 3)],
+    ['the retired heroes.v1', body(11, 1)],
+    ['a v1 envelope with 12 heroes', body(12, 1)],
+    ['11 heroes', body(11)],
+    ['13 heroes', body(13)],
+    ['a hero with no name', { contractVersion: 2, items: [{ ...hero(0), name: undefined }, ...body(11).items] }],
+    ['a count below zero', { contractVersion: 2, items: [hero(0, { assignedCount: -1 }), ...body(11).items] }],
+    ['a fractional count', { contractVersion: 2, items: [hero(0, { assignedCount: 1.5 }), ...body(11).items] }],
+    ['assigned as text', { contractVersion: 2, items: [hero(0, { assigned: 'yes' }), ...body(11).items] }],
   ])('rejects %s', (_name, value) => {
     expect(() => parseHeroes(value)).toThrow('unexpected heroes body');
   });
@@ -55,7 +57,7 @@ describe('useHeroes', () => {
     expect(result.current.status).toBe('loading');
     await flush();
     expect(result.current).toMatchObject({ status: 'ready', failure: null });
-    expect(result.current.items).toHaveLength(11);
+    expect(result.current.items).toHaveLength(12);
     expect(api.getJson).toHaveBeenCalledWith('/apps/specter-arena/api/heroes');
   });
 

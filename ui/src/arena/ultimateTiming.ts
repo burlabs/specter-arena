@@ -1,9 +1,9 @@
 import { HERO_IDS } from '../contracts/types';
 import type { HeroId } from '../contracts/types';
 
-/** The heroes that have Ultimate sheets and a timing row. */
-export type UltimateHeroId = HeroId;
-export const ULTIMATE_HERO_IDS: readonly UltimateHeroId[] = HERO_IDS;
+/** Every hero except Vi, whose Ultimate sheets are separate, unscheduled work (FP-64-F1). Adding Vi here without a timing row, names row and sheets is a compile error. */
+export type UltimateHeroId = Exclude<HeroId, 'vi'>;
+export const ULTIMATE_HERO_IDS: readonly UltimateHeroId[] = HERO_IDS.filter((id): id is UltimateHeroId => id !== 'vi');
 
 /** How long each of the five phases of one Ultimate lasts, in milliseconds. Presentation only: it never reaches the backend. */
 export interface UltimatePhases {

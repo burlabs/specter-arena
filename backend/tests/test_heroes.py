@@ -33,8 +33,22 @@ NAMES = [
     "Lume",
     "Moss",
     "bur",
+    "Vi",
 ]
-IDS = ["vell", "stitch", "reeve", "rattle", "ember", "shard", "poly", "tide", "lume", "moss", "bur"]
+IDS = [
+    "vell",
+    "stitch",
+    "reeve",
+    "rattle",
+    "ember",
+    "shard",
+    "poly",
+    "tide",
+    "lume",
+    "moss",
+    "bur",
+    "vi",
+]
 DENIED = {
     "class", "classes", "archetype", "archetypes", "species", "category", "categories",
     "taxonomy", "role", "roles", "rarity", "tier", "rank", "score", "scores", "rating",
@@ -61,7 +75,7 @@ def test_names_are_pinned() -> None:
 def test_ids_are_pinned_and_lowercase() -> None:
     assert [hero.id for hero in load_heroes()] == IDS
     assert all(hero.id == hero.id.lower() for hero in load_heroes())
-    assert len(load_heroes()) == ROSTER_SIZE == 11
+    assert len(load_heroes()) == ROSTER_SIZE == 12
 
 
 def test_text_limits_hold_for_every_hero() -> None:
@@ -270,3 +284,15 @@ def test_hero_by_id_maps_every_hero() -> None:
 
 def test_the_roster_path_sits_beside_the_loader() -> None:
     assert Path(heroes_module.__file__).with_name("heroes.json") == HEROES_PATH
+
+
+def test_vi_is_the_twelfth_hero_with_the_approved_short_profile() -> None:
+    vi = load_heroes()[11]
+    assert (vi.id, vi.name, vi.epithet) == ("vi", "Vi", "Small wings, a very long memory")
+    assert (vi.portrait_slug, vi.sprite_key, vi.thumbnail_key) == (
+        "vi",
+        "hero-vi-sprite",
+        "hero-vi-thumbnail",
+    )
+    assert len(vi.personality) == 209 and len(vi.appearance) == 177
+    assert display_name(vi, 1) == "Vi" and display_name(vi, 2) == "Vi II"

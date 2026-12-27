@@ -21,8 +21,8 @@ REGISTRY = load_registry()
 
 IDS = {
     "portrait-asset": "urn:specter-arena:contract:portrait-asset:v1",
-    "specter": "urn:specter-arena:contract:specter:v2",
-    "specters": "urn:specter-arena:contract:specters:v2",
+    "specter": "urn:specter-arena:contract:specter:v4",
+    "specters": "urn:specter-arena:contract:specters:v4",
 }
 
 
@@ -47,11 +47,11 @@ def test_every_body_the_service_produces_matches_its_contract(store: Store) -> N
     async def scenario() -> None:
         service = SpecterService(store, clock=FakeClock())
         await service.start()
-        check("specters", await service.list_specters())
+        check("specters", await service.list_assignment())
         binding = bind(store, ALPHA, "Probe Bot")
-        listed = await service.list_specters()
+        listed = await service.list_assignment()
         check("specters", listed)
-        check("specter", await service.get_specter(binding))
+        check("specter", await service.get_assignment(binding))
         gallery = (await service.list_portraits())["items"]
         for item in gallery:
             check("portrait-asset", item)
@@ -65,7 +65,7 @@ def test_every_body_the_service_produces_matches_its_contract(store: Store) -> N
         chosen = await service.set_portrait(binding, 0, uploaded["assetId"])
         check("specter", chosen)
         check("specter", await service.set_portrait(binding, 1, None))
-        listed = await service.list_specters()
+        listed = await service.list_assignment()
         check("specters", listed)
         assert listed["items"][0]["portrait"]["dataBase64"] is None
 

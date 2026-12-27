@@ -1,6 +1,6 @@
 # Specters of the Abyss — Kiro Crew Avatar Packs
 
-This folder contains **11 portable Kiro Crew appearance-pack bundles**, one for each approved Specter.
+This folder contains **12 portable Kiro Crew appearance-pack bundles**, one for each approved Specter.
 
 - **Vell** — [`packs/specters-vell.pack.json`](packs/specters-vell.pack.json)
 - **Stitch** — [`packs/specters-stitch.pack.json`](packs/specters-stitch.pack.json)
@@ -13,6 +13,7 @@ This folder contains **11 portable Kiro Crew appearance-pack bundles**, one for 
 - **Lume** — [`packs/specters-lume.pack.json`](packs/specters-lume.pack.json)
 - **Moss** — [`packs/specters-moss.pack.json`](packs/specters-moss.pack.json)
 - **bur** — [`packs/specters-bur.pack.json`](packs/specters-bur.pack.json)
+- **Vi** — [`packs/specters-vi.pack.json`](packs/specters-vi.pack.json)
 
 ## Pack behavior
 
@@ -49,6 +50,7 @@ Working-motion themes:
 - **Lume:** lantern sway + beacon halo
 - **Moss:** cap bounce + spores
 - **bur:** heavy snowy bob + frost motes
+- **Vi:** drifting feather motes + a silver arc
 
 ## Import into Kiro Crew
 
@@ -59,7 +61,7 @@ Working-motion themes:
 5. Select the newly installed pack card.
 6. Apply/save the avatar change.
 
-Import all eleven if you want the complete Specters library, then assign different packs to different crew members.
+Import all twelve if you want the complete Specters library, then assign different packs to different crew members.
 
 ## Notes
 

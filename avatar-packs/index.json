@@ -3,7 +3,7 @@
   "collection": "Specters of the Abyss",
   "author": "burlabs",
   "format": "Kiro Crew portable appearance-pack bundles",
-  "packCount": 11,
+  "packCount": 12,
   "packs": [
     {
       "id": "specters-vell",
@@ -158,6 +158,20 @@
       ],
       "sourcePath": "backend/specter_arena/specters/art/bur.png",
       "sourceBlobSha": "d5939720a7f745193045210b81743be1c7e6392c"
+    },
+    {
+      "id": "specters-vi",
+      "name": "Vi — Specters of the Abyss",
+      "file": "packs/specters-vi.pack.json",
+      "bytes": 382050,
+      "states": [
+        "idle",
+        "working",
+        "done",
+        "error"
+      ],
+      "sourcePath": "backend/specter_arena/specters/art/vi.png",
+      "sourceBlobSha": "8f61e9af2f6185b64c015577bfc43edceae86edf"
     }
   ]
 }

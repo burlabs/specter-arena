@@ -19,8 +19,8 @@ from .test_specter_routes import Api, proxy_secret, signed  # noqa: F401 - fixtu
 
 REGISTRY = load_registry()
 URN = "urn:specter-arena:contract:"
-SPECTER_V3 = compile_schema(f"{URN}specter:v3", REGISTRY)
-SPECTERS_V3 = compile_schema(f"{URN}specters:v3", REGISTRY)
+SPECTER_V4 = compile_schema(f"{URN}specter:v4", REGISTRY)
+SPECTERS_V4 = compile_schema(f"{URN}specters:v4", REGISTRY)
 ERROR = compile_schema(f"{URN}api-error:v1", REGISTRY)
 UNKNOWN = "bnd_" + "0" * 24
 
@@ -51,22 +51,22 @@ def hero_path(binding: str) -> str:
     return f"/api/specters/{binding}/hero"
 
 
-def test_the_assignment_list_validates_and_v2_stays_unchanged(rig: tuple[Rig, Api]) -> None:
+def test_the_assignment_list_validates_and_plain_equals_it(rig: tuple[Rig, Api]) -> None:
     made, api = rig
     listing = api.get("/api/specters?view=assignment")
     assert listing.status_code == 200
     assert listing.headers["x-content-type-options"] == "nosniff"
-    SPECTERS_V3(listing.json())
+    SPECTERS_V4(listing.json())
     assert listing.json() == {
-        "contractVersion": 3,
+        "contractVersion": 4,
         "items": [],
         "unassignedBindingIds": [made.alpha, made.beta],
     }
-    v2 = api.get("/api/specters")
-    assert v2.status_code == 200 and v2.json() == {"contractVersion": 2, "items": []}
+    plain = api.get("/api/specters")
+    assert plain.status_code == 200 and plain.json() == listing.json()
 
 
-def test_the_assignment_get_is_no_hero_until_assigned_and_the_v2_get_stays_unknown(
+def test_the_assignment_get_is_no_hero_until_assigned_and_the_plain_get_says_the_same(
     rig: tuple[Rig, Api],
 ) -> None:
     made, api = rig
@@ -75,7 +75,7 @@ def test_the_assignment_get_is_no_hero_until_assigned_and_the_v2_get_stays_unkno
         404,
         {"contractVersion": 1, "error": "no_hero"},
     )
-    assert api.get(f"/api/specters/{made.alpha}").json()["error"] == "unknown_binding"
+    assert api.get(f"/api/specters/{made.alpha}").json() == missing.json()
     for target in (
         f"/api/specters/{UNKNOWN}?view=assignment",
         "/api/specters/nope?view=assignment",
@@ -101,7 +101,7 @@ def test_a_picked_assignment_is_200_and_a_replay_is_200_with_no_new_row(
     made, api = rig
     first = api.post(hero_path(made.alpha), {"expectedVersion": 0, "heroId": "stitch"})
     assert first.status_code == 200, first.text
-    SPECTER_V3(first.json())
+    SPECTER_V4(first.json())
     assert first.json()["heroId"] == "stitch" and first.json()["assignedBy"] == "picked"
     assert first.headers["x-content-type-options"] == "nosniff"
     again = api.post(hero_path(made.alpha), {"expectedVersion": 0, "heroId": "stitch"})
@@ -217,16 +217,22 @@ def test_the_whole_flow_randomizes_every_unassigned_bot_and_writes_only_hero_row
     for binding in listing["unassignedBindingIds"]:
         done = api.post(hero_path(binding), {"expectedVersion": 0, "heroId": None})
         assert done.status_code == 200 and done.json()["assignedBy"] == "random"
-        SPECTER_V3(done.json())
+        SPECTER_V4(done.json())
     final = api.get("/api/specters?view=assignment").json()
-    SPECTERS_V3(final)
+    SPECTERS_V4(final)
     assert final["unassignedBindingIds"] == []
     assert [i["bindingId"] for i in final["items"]] == [made.alpha, made.beta]
     assert len({i["heroId"] for i in final["items"]}) == 2
     assert table_counts(made.store, except_prefixes=("hero_assignment",)) == before
     heroes: Any = api.get("/api/heroes").json()
     assert sum(item["assignedCount"] for item in heroes["items"]) == 2
-    assert api.get("/api/specters").json()["items"] == [
-        {k: v for k, v in i.items() if k != "assignedBy"} | {"contractVersion": 2}
-        for i in final["items"]
-    ]
+    assert api.get("/api/specters").json() == final
+
+
+def test_plain_and_assignment_routes_answer_identical_bodies(rig: tuple[Rig, Api]) -> None:
+    made, api = rig
+    api.post(hero_path(made.alpha), {"expectedVersion": 0, "heroId": "vi"})
+    assert api.get("/api/specters").json() == api.get("/api/specters?view=assignment").json()
+    plain = api.get(f"/api/specters/{made.alpha}")
+    assert plain.json() == api.get(f"/api/specters/{made.alpha}?view=assignment").json()
+    assert plain.json()["heroId"] == "vi" and plain.json()["contractVersion"] == 4

@@ -58,7 +58,8 @@ How the files in each group were made, as recorded in the metadata of the Figma 
 
 - A01, A02 and A03 portraits (vell, stitch, reeve, ember, rattle, shard, lume, moss, tide). The export's own metadata states that the pixels were cut out of one generated ten-character roster sheet (1536 x 1024, sha256 `f8c9f81e132f00d4e712c336fb4853d1ee88d2e7e892f06f41aff98b6dc3905f`), with an estimated alpha matte and a resize, and that no further image generation or redesign was used. The sheet is not shipped.
 - bur, Patchling and Patchbrute. The export's metadata calls them newly generated isolated artwork. Only the 256 px portraits (bur and the two minions), the 512 px minion sprites, the 512 px hero sprites and the 96 px hero thumbnails listed below ship; the full-size masters do not.
-- Hero sprites and thumbnails (all 11 heroes). Files of the same export, carried byte for byte. The A01, A02 and A03 metadata states that the 512 px exports are interpolated from smaller roster cutouts and that no new native detail is created. A chunk walk of all 22 files on 2026-11-19 found only IHDR, IDAT and IEND, so none carries a C2PA or other ancillary chunk.
+- Hero sprites and thumbnails (the first 11 heroes). Files of the same export, carried byte for byte. The A01, A02 and A03 metadata states that the 512 px exports are interpolated from smaller roster cutouts and that no new native detail is created. A chunk walk of all 22 files on 2026-11-19 found only IHDR, IDAT and IEND, so none carries a C2PA or other ancillary chunk.
+- Vi (hero 12). Created by Eric Jeffers using ChatGPT (OpenAI) image generation and selected as the second compact helmet variation; see "Vi approved artwork (2026-12-26)" for the three files, which are not from the Figma Make export. The source master is not shipped.
 - poly. The export carries no metadata file for poly. The same roster sheet is named "Poly Spotlight", so poly most likely comes from it, but this is not stated anywhere in the export. Eric's statement above covers the file; the processing detail is unconfirmed.
 - Arena map. Supplied as one painted image and used unchanged by the export (`src/map/layout.ts`, mode `static-art`).
 
@@ -216,7 +217,7 @@ These files are not from the Figma Make export. Eric supplied them on 2026-11-21
 
 ## Kiro Crew avatar packs
 
-The 11 files under `avatar-packs/packs/` are portable Kiro Crew appearance-pack bundles (JSON). They are repository-only companion assets: the app never installs, reads or assigns them, and `npm run package` leaves `avatar-packs/` out of the release artifact.
+The 12 files under `avatar-packs/packs/` are portable Kiro Crew appearance-pack bundles (JSON). They are repository-only companion assets: the app never installs, reads or assigns them, and `npm run package` leaves `avatar-packs/` out of the release artifact.
 
 - The art in every pack is Eric Jeffers's ChatGPT (OpenAI) image generation output, the same statement as "Art: created by Eric Jeffers using ChatGPT (OpenAI) image generation" above. Each state's SVG embeds that hero's committed 256 px portrait from `backend/specter_arena/specters/art/` byte for byte, as a base64 PNG data URI. Nothing was redrawn, re-encoded or resized for the packs.
 - The SVG wrappers (the CSS keyframes, transforms, sparkles, spores and other effects around the image) are vector code written for these packs. They are not ChatGPT image output and not Figma Make output.
@@ -236,6 +237,7 @@ The 11 files under `avatar-packs/packs/` are portable Kiro Crew appearance-pack 
 | `avatar-packs/packs/specters-lume.pack.json` | `backend/specter_arena/specters/art/lume.png` | `c68430e2eb2110cb39cae5353a9852a1171ff416` | 369997 |
 | `avatar-packs/packs/specters-moss.pack.json` | `backend/specter_arena/specters/art/moss.png` | `bde4f2148b1f4714e45e55a484a27f02933529db` | 330412 |
 | `avatar-packs/packs/specters-bur.pack.json` | `backend/specter_arena/specters/art/bur.png` | `d5939720a7f745193045210b81743be1c7e6392c` | 398671 |
+| `avatar-packs/packs/specters-vi.pack.json` | `backend/specter_arena/specters/art/vi.png` | `8f61e9af2f6185b64c015577bfc43edceae86edf` | 382050 |
 
 ## Figma Make-authored vector code, ported as TSX
 
@@ -291,12 +293,10 @@ See `DEPENDENCIES.md`.
 
 ## Vi approved artwork (2026-12-26)
 
-The Vi artwork was created by Eric Jeffers using ChatGPT (OpenAI) image generation and selected in the design conversation as the second compact helmet variation. The three exports below preserve that source through cropping/resizing only; the import copies their bytes without regeneration, recolouring or re-encoding. They are review-stage static assets, not registered heroes or animation sheets. The source master (SHA-256 `9ef90eef0f50936334b7cfad363ea221426e6abddde7b2c11135effd00c98aee`) is retained outside this repository under the existing source-master exclusion policy. No source inspiration photograph or rejected variation is committed.
+The Vi artwork was created by Eric Jeffers using ChatGPT (OpenAI) image generation and selected in the design conversation as the second compact helmet variation. The three exports below preserve that source through cropping/resizing only; the import copies their bytes without regeneration, recolouring or re-encoding. They are static assets registered as the twelfth hero (FP-64); they are not animation sheets. The source master (SHA-256 `9ef90eef0f50936334b7cfad363ea221426e6abddde7b2c11135effd00c98aee`) is retained outside this repository under the existing source-master exclusion policy. No source inspiration photograph or rejected variation is committed.
 
 | File in this repository | Source export | Pixels | Bytes | sha256 | Use |
 |---|---|---|---|---|---|
-| `docs/characters/vi/assets/hero-vi-sprite.png` | `hero-vi-sprite.png` from approved Vi source | 512 x 512 RGBA | 143611 | `a78771731bf5c44fb308aba655089a772952e86fd5fdcfbd2b33133fc92444db` | Review-stage full-body battlefield sprite; not yet registered |
-| `docs/characters/vi/assets/vi-portrait.png` | `vi-portrait.png` from approved Vi source | 256 x 256 RGBA | 70489 | `3a6229407c9be9b531ad33adff030b9bccbe7bbdd54c658f203007f7efcd26fc` | Review-stage profile portrait; not yet registered |
-| `docs/characters/vi/assets/hero-vi-thumbnail.png` | `hero-vi-thumbnail.png` from approved Vi source | 96 x 96 RGBA | 13033 | `a8a508e7f53fdff740535265e318c69b15148ccf745bf4d5b317c1996b3c23fa` | Review-stage full-body roster thumbnail; not yet registered |
-
-When the implementation moves these files into the runtime art/scene directories, update these paths and use descriptions in the same change. Preserve the hashes unless the owner explicitly approves an asset change.
+| `backend/specter_arena/specters/scene/hero-vi-sprite.png` | `hero-vi-sprite.png` from approved Vi source | 512 x 512 RGBA | 143611 | `a78771731bf5c44fb308aba655089a772952e86fd5fdcfbd2b33133fc92444db` | hero sprite (vi) |
+| `backend/specter_arena/specters/art/vi.png` | `vi-portrait.png` from approved Vi source | 256 x 256 RGBA | 70489 | `3a6229407c9be9b531ad33adff030b9bccbe7bbdd54c658f203007f7efcd26fc` | gallery portrait (vi) |
+| `backend/specter_arena/specters/scene/hero-vi-thumbnail.png` | `hero-vi-thumbnail.png` from approved Vi source | 96 x 96 RGBA | 13033 | `a8a508e7f53fdff740535265e318c69b15148ccf745bf4d5b317c1996b3c23fa` | hero thumbnail (vi) |

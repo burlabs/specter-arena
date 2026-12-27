@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { RosterCollectorV1, RosterItemV1, SpecterV3 } from '../contracts/types';
+import type { RosterCollectorV1, RosterItemV1, SpecterV4 } from '../contracts/types';
 import { ActivityPanel } from './ActivityPanel';
 import { AttemptsList, AttemptsStatus } from './AttemptsList';
 import { BotSummary } from './BotSummary';
@@ -32,7 +32,7 @@ interface Props {
   attempts: AttemptsState;
   xp: XpView;
   /** The bot's hero, or null while it has none. */
-  specter: SpecterV3 | null;
+  specter: SpecterV4 | null;
   specters: SpectersState;
   /** Given only for a bot with no hero: opens the assignment walkthrough on it. */
   onAssign?: () => void;

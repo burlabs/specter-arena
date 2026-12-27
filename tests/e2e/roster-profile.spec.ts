@@ -20,7 +20,8 @@ const abilities = (page: Page) => page.getByRole('list', { name: 'Abilities' });
 
 /** The first and the twelfth bot wear Vell and Vell II; `fixtureLevels` gives the first level 1 and the twelfth level 6. */
 const SCENARIO = 'arena-perf-1';
-const LEVELS = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 6].join(',');
+// Bot 13 is the second Vell (Vi is bot 12), so it carries the level 6.
+const LEVELS = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 6].join(',');
 
 async function openRoster(page: Page, query = '') {
   await page.goto(`./?scenario=${SCENARIO}&fixtureLevels=${LEVELS}${query}`);
@@ -118,7 +119,7 @@ test.describe('FP-41 the hero-first Roster profile', () => {
     await expect(abilities(page)).toHaveCount(0);
   });
 
-  test('RP-7 Browse Specter designs lists the 11 designs as designs, not bots, with a Practice preview and the bots wearing each', async ({ page }) => {
+  test('RP-7 Browse Specter designs lists the 12 designs as designs, not bots, with a Practice preview and the bots wearing each', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./?scenario=specters');
     await expect(sectionTab(page, 'Specters')).toHaveCount(0);
@@ -126,7 +127,7 @@ test.describe('FP-41 the hero-first Roster profile', () => {
     await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     const designs = page.getByRole('region', { name: 'Specter designs' });
     await expect(designs.getByRole('heading', { level: 2, name: 'Specter designs' })).toBeFocused();
-    await expect(designs.getByRole('radio')).toHaveCount(11);
+    await expect(designs.getByRole('radio')).toHaveCount(12);
     await expect(designs.getByText('Practice preview', { exact: true })).toBeVisible();
     await expect(designs).not.toContainText(/Level \d/);
     await designs.getByRole('button', { name: /^Bots with this Specter/ }).click();

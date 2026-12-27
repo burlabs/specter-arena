@@ -22,6 +22,6 @@ Status: PENDING (owner). The browser checks in `tests/e2e/roster-profile.spec.ts
 11. Roster: select a Bot with a Specter. Expected: its hero large at the top with the Bot and Specter names, its own level and XP, the personality and the ability bar with that Bot's locks; then Current work; then the Attempts, Activity, Progression, Specter and Source details tabs. Press Attack: it plays at the practice target, and the Bot's XP and tasks do not change.
 12. Two Bots wearing the same Specter at different levels. Expected: each profile shows its own level and unlocks.
 13. Crew avatar: press it. Expected: the pack link and address appear only then. Nothing installs and no avatar changes.
-14. Browse Specter designs. Expected: all 11 designs, a "Practice preview" label, no level or XP for a design, and "Bots with this Specter" opens that Bot's profile. Back to bots returns focus to Browse Specter designs.
+14. Browse Specter designs. Expected: all 12 designs, a "Practice preview" label, no level or XP for a design, and "Bots with this Specter" opens that Bot's profile. Back to bots returns focus to Browse Specter designs.
 15. Arena: open a Specter's inspector and the rail, choose View full profile, then return to the Arena. Expected: the inspector and the rail are still open.
 

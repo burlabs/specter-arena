@@ -48,9 +48,9 @@ describe('devNav', () => {
 });
 
 describe('hero override', () => {
-  it('reads a list, all eleven, or nothing', () => {
+  it('reads a list, all twelve, or nothing', () => {
     expect(heroOverrideForSearch('?actorheroes=reeve,reeve')).toEqual(['reeve', 'reeve']);
-    expect(heroOverrideForSearch('?actorheroes=all')).toHaveLength(11);
+    expect(heroOverrideForSearch('?actorheroes=all')).toHaveLength(12);
     expect(heroOverrideForSearch('?actorheroes=nobody')).toBeNull();
     expect(heroOverrideForSearch('?spike=1')).toBeNull();
   });

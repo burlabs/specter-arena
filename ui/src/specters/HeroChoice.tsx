@@ -1,4 +1,4 @@
-import type { HeroesItemV1 } from '../contracts/types';
+import type { HeroesItemV2 } from '../contracts/types';
 import { HeroThumb } from './HeroThumb';
 import { ASSIGN } from './copy';
 
@@ -6,14 +6,14 @@ interface Props {
   /** Radio group name; unique per mounted group. */
   name: string;
   label: string;
-  heroes: readonly HeroesItemV1[];
+  heroes: readonly HeroesItemV2[];
   value: string | null;
   onChange: (heroId: string) => void;
   size: number;
   disabled?: boolean;
 }
 
-/** The 11 heroes as one radio group of thumbnails: one tab stop, arrow keys to move, "held by N" under each name. */
+/** The heroes as one radio group of thumbnails: one tab stop, arrow keys to move, "held by N" under each name. */
 export function HeroChoice({ name, label, heroes, value, onChange, size, disabled = false }: Props) {
   return (
     <div role="radiogroup" aria-label={label} className="sa-hero-choice">
