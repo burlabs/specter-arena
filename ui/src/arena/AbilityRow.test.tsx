@@ -4,8 +4,8 @@ import { ABILITY_SLOTS } from '../specters/abilitySlots';
 import { AbilityRow } from './AbilityRow';
 import type { XpReading } from './sceneModel';
 
-const row = (level: number, xpReading: XpReading = 'ready', mode: 'live' | 'recap' = 'live') => {
-  render(<AbilityRow bindingId="bot" level={level} xpReading={xpReading} mode={mode} />);
+const row = (level: number, xpReading: XpReading = 'ready', mode: 'live' | 'recap' = 'live', heroId?: string) => {
+  render(<AbilityRow bindingId="bot" level={level} xpReading={xpReading} mode={mode} heroId={heroId} />);
   return within(screen.getByRole('list', { name: 'Abilities' })).getAllByRole('listitem');
 };
 const texts = (items: HTMLElement[]) => items.map((item) => item.textContent);
@@ -41,5 +41,15 @@ describe('AbilityRow', () => {
 
   it('shows a recap as Attack only', () => {
     expect(texts(row(10, 'loading', 'recap'))).toEqual(['AttackUnlocked', 'CastNot used in recorded combat', 'UltimateNot used in recorded combat', 'Exalted UltimateNot used in recorded combat']);
+  });
+
+  it('shows a neutral not-available note for a hero with no Ultimate, and unchanged for a known hero', () => {
+    const none = row(5, 'ready', 'live', 'newcomer');
+    expect(texts(none)).toEqual(['AttackUnlocked', 'CastUnlocked', 'UltimateNot available yet', 'Exalted UltimateUnlocks at Lv. 10']);
+    expect(disabled(none)).toEqual([false, false, true, true]);
+  });
+
+  it('keeps the Ultimate unlocked for a known hero and when no hero is given', () => {
+    expect(texts(row(5, 'ready', 'live', 'vell'))[2]).toBe('UltimateUnlocked');
   });
 });

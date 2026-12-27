@@ -2,9 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { HERO_IDS } from '../contracts/types';
 import { ULTIMATE_ANCHOR, ULTIMATE_FLIGHT_FPS, ULTIMATE_FRAME, ULTIMATE_NAMES, ULTIMATE_PHASES, ULTIMATE_PHASE_FRAMES, ultimateNameOf, ultimateSheetUrl } from './ultimateManifest';
-import { ULTIMATE_TIMING } from './ultimateTiming';
+import { ULTIMATE_HERO_IDS, ULTIMATE_TIMING } from './ultimateTiming';
 
 const dir = fileURLToPath(new URL('../../ultimates/', import.meta.url));
 const manifest = JSON.parse(readFileSync(`${dir}manifest.json`, 'utf8')) as {
@@ -22,8 +21,8 @@ function canvasOf(path: string): { width: number; height: number } {
 describe('ultimateManifest constants', () => {
   it('match ui/ultimates/manifest.json and the pixel size of all 55 files', () => {
     expect(manifest.frameSize).toEqual([ULTIMATE_FRAME.width, ULTIMATE_FRAME.height]);
-    expect(Object.keys(manifest.heroes).sort()).toEqual([...HERO_IDS].sort());
-    for (const heroId of HERO_IDS) {
+    expect(Object.keys(manifest.heroes).sort()).toEqual([...ULTIMATE_HERO_IDS].sort());
+    for (const heroId of ULTIMATE_HERO_IDS) {
       expect(manifest.heroes[heroId]?.spellName).toBe(ULTIMATE_NAMES[heroId]);
       for (const phase of ULTIMATE_PHASES) {
         const entry = manifest.heroes[heroId]?.phases[phase];
@@ -42,7 +41,7 @@ describe('ultimateManifest constants', () => {
   });
 
   it('keeps the launch phase at 20 ms a frame or slower for every hero', () => {
-    for (const heroId of HERO_IDS) expect(ULTIMATE_TIMING[heroId].launch / ULTIMATE_PHASE_FRAMES.launch).toBeGreaterThanOrEqual(20);
+    for (const heroId of ULTIMATE_HERO_IDS) expect(ULTIMATE_TIMING[heroId].launch / ULTIMATE_PHASE_FRAMES.launch).toBeGreaterThanOrEqual(20);
   });
 
   it('names the 11 Ultimates and returns null for an unknown hero', () => {

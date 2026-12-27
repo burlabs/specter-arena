@@ -132,7 +132,7 @@ export function pairsOf(model: SceneModel, mode: EligibilityMode = 'live'): Pair
   const pairs: Pair[] = [];
   for (const specter of model.specters) {
     if (specter.condition !== 'working' || specter.heroId === null || combatTimingOf(specter.heroId) === null) continue;
-    const abilities = resolveAbilities({ bindingId: specter.bindingId, level: specter.level, xpReading: specter.xpReading, mode });
+    const abilities = resolveAbilities({ bindingId: specter.bindingId, level: specter.level, xpReading: specter.xpReading, mode, heroId: specter.heroId });
     for (const workId of specter.engagedWorkIds) {
       const enemy = live.get(workId);
       if (enemy !== undefined) pairs.push({ key: `${specter.bindingId}:${workId}`, bindingId: specter.bindingId, heroId: specter.heroId, workId, minionType: minionTypeOf(enemy.size), abilities });

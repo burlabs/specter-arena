@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveAbilities } from './abilityEligibility';
-import { PRACTICE_HERO, PRACTICE_TARGET, usePracticeExchange } from './usePracticeExchange';
+import { PRACTICE_ABILITIES, PRACTICE_HERO, PRACTICE_TARGET, practiceAbilitiesOf, usePracticeExchange } from './usePracticeExchange';
 
 const status = vi.hoisted(() => ({ value: 'idle' as 'idle' | 'loading' | 'ready' | 'failed' }));
 vi.mock('./ultimateAssets', async (importOriginal) => ({ ...(await importOriginal<typeof import('./ultimateAssets')>()), ultimateStatusOf: () => status.value }));
@@ -99,5 +99,26 @@ describe('usePracticeExchange Ultimate', () => {
     const unknown = renderHook(() => usePracticeExchange('not-a-hero', 'patchling', true));
     act(() => unknown.result.current.play('ultimate'));
     expect(unknown.result.current.playing).toBe(false);
+  });
+});
+
+describe('usePracticeExchange for a hero with no Ultimate', () => {
+  it('starts no Ultimate even when sheets read as ready, and leaves Cast playable', () => {
+    status.value = 'ready';
+    const { result } = renderHook(() => usePracticeExchange('newcomer', 'patchling', true));
+    act(() => result.current.play('ultimate'));
+    expect(result.current.playing).toBe(false);
+  });
+
+  it('keeps Attack refused for a hero with no combat timing, as before', () => {
+    const { result } = renderHook(() => usePracticeExchange('newcomer', 'patchling', true));
+    act(() => result.current.play('attack'));
+    expect(result.current.playing).toBe(false);
+  });
+
+  it('derives practice abilities from the hero', () => {
+    expect(practiceAbilitiesOf('newcomer').statuses.find((entry) => entry.id === 'ultimate')?.state).toBe('not-implemented');
+    expect(practiceAbilitiesOf('vell').statuses.find((entry) => entry.id === 'ultimate')?.state).toBe('available');
+    expect(PRACTICE_ABILITIES).toEqual(practiceAbilitiesOf(undefined));
   });
 });

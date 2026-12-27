@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { HERO_IDS } from '../contracts/types';
 import { HERO_COMBAT } from './heroCombat';
-import { ULTIMATE_FRAME_SCALE, ULTIMATE_GESTURE_TAIL_MS, ULTIMATE_TIMING, ultimateImpactMs, ultimateTimingOf, ultimateTotalMs } from './ultimateTiming';
+import { ULTIMATE_FRAME_SCALE, ULTIMATE_GESTURE_TAIL_MS, ULTIMATE_HERO_IDS, ULTIMATE_TIMING, ultimateImpactMs, ultimateTimingOf, ultimateTotalMs } from './ultimateTiming';
 
 describe('ULTIMATE_TIMING', () => {
   it('has one row per hero', () => {
-    expect(Object.keys(ULTIMATE_TIMING).sort()).toEqual([...HERO_IDS].sort());
+    expect(Object.keys(ULTIMATE_TIMING).sort()).toEqual([...ULTIMATE_HERO_IDS].sort());
   });
 
-  it.each(HERO_IDS)('keeps %s within the design bounds', (heroId) => {
+  it.each(ULTIMATE_HERO_IDS)('keeps %s within the design bounds', (heroId) => {
     const timing = ULTIMATE_TIMING[heroId];
     expect(ultimateTotalMs(timing)).toBeGreaterThanOrEqual(1_200);
     expect(ultimateTotalMs(timing)).toBeLessThanOrEqual(2_100);

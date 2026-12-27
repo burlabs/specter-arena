@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EXALTED_COOLDOWN_MS, IMPLEMENTED_ABILITIES, MAX_CONCURRENT_EXALTED, ROTATION_L1, ROTATION_L10, ROTATION_L2, ROTATION_L5, canPlay, resolveAbilities, rotationOf, stateOf } from './abilityEligibility';
+import { ULTIMATE_HERO_IDS } from './ultimateTiming';
+import { EXALTED_COOLDOWN_MS, IMPLEMENTED_ABILITIES, implementedFor, MAX_CONCURRENT_EXALTED, ROTATION_L1, ROTATION_L10, ROTATION_L2, ROTATION_L5, canPlay, resolveAbilities, rotationOf, stateOf } from './abilityEligibility';
 import type { EligibilityInput } from './abilityEligibility';
 
 const at = (level: number, over: Partial<EligibilityInput> = {}) => resolveAbilities({ bindingId: 'bot', level, xpReading: 'ready', mode: 'live', ...over });
@@ -92,5 +93,47 @@ describe('Exalted limits', () => {
   it('records the proposed 35 to 50 second cooldown and a cap of one', () => {
     expect([...EXALTED_COOLDOWN_MS]).toEqual([35_000, 50_000]);
     expect(MAX_CONCURRENT_EXALTED).toBe(1);
+  });
+});
+
+describe('per-hero readiness', () => {
+  it('gives each known hero the global default, value for value', () => {
+    for (const heroId of ULTIMATE_HERO_IDS) expect(implementedFor(heroId)).toEqual(IMPLEMENTED_ABILITIES);
+  });
+
+  it('gives an unknown hero no Ultimate, and no hero the default', () => {
+    expect(implementedFor('newcomer')).toEqual({ ...IMPLEMENTED_ABILITIES, ultimate: false });
+    expect(implementedFor(null)).toEqual(IMPLEMENTED_ABILITIES);
+    expect(implementedFor(undefined)).toEqual(IMPLEMENTED_ABILITIES);
+    expect(implementedFor('toString')).toEqual({ ...IMPLEMENTED_ABILITIES, ultimate: false });
+  });
+
+  it('keeps level precedence for a hero with no Ultimate', () => {
+    expect(stateOf(at(4, { heroId: 'newcomer' }), 'ultimate')).toBe('locked');
+    expect(stateOf(at(5, { heroId: 'newcomer' }), 'ultimate')).toBe('not-implemented');
+    expect(stateOf(at(1, { heroId: 'newcomer', mode: 'practice' }), 'ultimate')).toBe('not-implemented');
+    expect(stateOf(at(5, { heroId: 'newcomer', mode: 'recap' }), 'ultimate')).toBe('unavailable');
+    expect(stateOf(at(5, { heroId: 'newcomer', xpReading: 'loading' }), 'ultimate')).toBe('unavailable');
+  });
+
+  it('lets an explicit implemented map win', () => {
+    expect(stateOf(at(5, { heroId: 'newcomer', implemented: IMPLEMENTED_ABILITIES }), 'ultimate')).toBe('available');
+    expect(stateOf(at(5, { heroId: 'vell', implemented: { ...IMPLEMENTED_ABILITIES, ultimate: false } }), 'ultimate')).toBe('not-implemented');
+  });
+
+  it('keeps the Ultimate step in the rotation for a hero with no Ultimate', () => {
+    expect(rotationOf(at(5, { heroId: 'newcomer' }))).toEqual(ROTATION_L5);
+  });
+
+  it('changes nothing for any of the eleven at levels 1, 2, 5 and 10 in every mode', () => {
+    for (const heroId of ULTIMATE_HERO_IDS) {
+      for (const level of [1, 2, 5, 10]) {
+        for (const mode of ['live', 'recap', 'practice'] as const) {
+          for (const xpReading of ['ready', 'loading'] as const) {
+            expect(at(level, { heroId, mode, xpReading }).statuses, `${heroId} ${level} ${mode} ${xpReading}`).toEqual(at(level, { mode, xpReading }).statuses);
+          }
+        }
+      }
+    }
   });
 });

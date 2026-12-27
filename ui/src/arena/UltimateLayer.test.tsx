@@ -1,13 +1,12 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HERO_IDS } from '../contracts/types';
 import type { ExchangeSnapshot } from './exchangePlanner';
 import { EMPTY_SNAPSHOT } from './exchangePlanner';
 import { engagementVector } from './StrikeLayer';
 import { UltimateLayer, phaseWindows, projectileAim, ultimateShotsOf } from './UltimateLayer';
 import type { UltimateShot } from './UltimateLayer';
 import { ULTIMATE_PHASES } from './ultimateManifest';
-import { ULTIMATE_TIMING, ultimateImpactMs, ultimateTotalMs } from './ultimateTiming';
+import { ULTIMATE_HERO_IDS, ULTIMATE_TIMING, ultimateImpactMs, ultimateTotalMs } from './ultimateTiming';
 
 const touched = vi.hoisted(() => [] as string[]);
 const sheetsOf = vi.hoisted(() => ({ ready: false, requested: [] as string[], settle: [] as Array<() => void> }));
@@ -48,7 +47,7 @@ const sheets = (container: HTMLElement) => [...container.querySelectorAll<HTMLEl
 const prop = (element: HTMLElement | null | undefined, name: string) => element?.style.getPropertyValue(name);
 
 describe('phaseWindows', () => {
-  it.each(HERO_IDS)('lays the five phases of %s end to end, from 0 to the total', (heroId) => {
+  it.each(ULTIMATE_HERO_IDS)('lays the five phases of %s end to end, from 0 to the total', (heroId) => {
     const timing = ULTIMATE_TIMING[heroId];
     const windows = phaseWindows(timing);
     let cursor = 0;

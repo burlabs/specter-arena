@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { HERO_IDS } from '../contracts/types';
+import { resolveAbilities } from './abilityEligibility';
+import { ULTIMATE_HERO_IDS } from './ultimateTiming';
 import { advance, build, eligibilityModeOf, initialPlanner, pairsOf, plannerInputOf, requestCast, ultimateWarmList } from './exchangePlanner';
 import type { Exchange, PlannerInput, PlannerState, Rotation } from './exchangePlanner';
 import type { SceneEnemy, SceneModel, SceneSpecter } from './sceneModel';
 import type { XpReading } from './sceneModel';
 
 const T0 = 1_000_000;
-const ALL_READY = { ready: new Set<string>(HERO_IDS), failed: new Set<string>() };
+const ALL_READY = { ready: new Set<string>(ULTIMATE_HERO_IDS), failed: new Set<string>() };
 
 const specter = (id: string, level: number, over: Partial<SceneSpecter> = {}): SceneSpecter => ({
   bindingId: id, displayName: id, specterName: id, heroId: 'vell', portraitAssetId: null, condition: 'working', openAttemptIds: [], engagedWorkIds: [`task-${id}`], xpTotal: 0, level, xpReading: 'ready', waitingReason: null, ...over,
@@ -116,7 +117,7 @@ describe('fallback paths', () => {
     expect(result.state.rotation.get('a')?.step).toBe(5);
   });
   it('plays a Cast from a level 1 Bot in no path of a long run', () => {
-    const input = inputOf([specter('a', 1)], { ultimate: { ready: new Set(), failed: new Set(HERO_IDS) } });
+    const input = inputOf([specter('a', 1)], { ultimate: { ready: new Set(), failed: new Set(ULTIMATE_HERO_IDS) } });
     expect(new Set(playedBy(input, 'a', 30))).toEqual(new Set(['attack']));
   });
 });
@@ -187,5 +188,28 @@ describe('pause and resume', () => {
     expect(first.state.active).toHaveLength(0);
     expect(resumed.state.active).toHaveLength(0);
     expect(new Set(playedBy(input, 'a', 6))).toEqual(new Set(['attack']));
+  });
+});
+
+describe('a hero with no Ultimate sheets', () => {
+  const noUltimate = (level: number): PlannerInput => {
+    const input = inputOf([specter('a', level)]);
+    const abilities = resolveAbilities({ bindingId: 'a', level, xpReading: 'ready', mode: 'live', heroId: 'newcomer' });
+    return { ...input, pairs: input.pairs.map((pair) => ({ ...pair, abilities })) };
+  };
+  it('never plays an Ultimate, and plays nothing in its place', () => {
+    const kinds = playedBy(noUltimate(5), 'a', 11);
+    expect(kinds.slice(0, 5)).toEqual(['attack', 'attack', 'cast', 'attack', 'attack']);
+    expect(kinds.slice(5, 8)).toEqual(['attack', 'attack', 'cast']);
+    expect(kinds).not.toContain('ultimate');
+  });
+  it('is never asked for sheets', () => {
+    const input = noUltimate(5);
+    const state: PlannerState = {
+      ...initialPlanner(),
+      due: new Map([['a:task-a', { atMs: T0 + 1_000, seed: 7 }]]),
+      rotation: new Map([['a', { step: 5, ultimateReadyAtMs: T0, cooldownMs: 1 }]]),
+    };
+    expect(ultimateWarmList(state, input, T0)).toEqual([]);
   });
 });

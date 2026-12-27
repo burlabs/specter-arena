@@ -149,7 +149,7 @@ export function SpecterInspector({ specter, bot, record, summary, headingRef, li
         )}
       </section>
 
-      <AbilityRow bindingId={specter.bindingId} level={specter.level} xpReading={specter.xpReading} mode={eligibilityModeOf(list) === 'recap' ? 'recap' : 'live'} />
+      <AbilityRow bindingId={specter.bindingId} level={specter.level} xpReading={specter.xpReading} mode={eligibilityModeOf(list) === 'recap' ? 'recap' : 'live'} heroId={specter.heroId} />
       {onShowInRoster !== undefined && (
         <div className="sa-actions">
           <Button onClick={() => onShowInRoster(specter.bindingId)}>{INSPECTOR.viewProfile}</Button>

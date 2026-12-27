@@ -23,7 +23,7 @@ const LABELS: Readonly<Record<AbilitySlotId, string>> = { attack: SHOWCASE.attac
 function noteOf(status: AbilityStatus): string {
   if (status.state === 'available') return INSPECTOR.unlocked;
   if (status.state === 'locked') return INSPECTOR.unlocksAt(status.unlockLevel);
-  if (status.state === 'not-implemented') return INSPECTOR.exaltedNotAvailable;
+  if (status.state === 'not-implemented') return INSPECTOR.notAvailableYet;
   return INSPECTOR.levelNotKnown;
 }
 

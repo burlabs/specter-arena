@@ -154,7 +154,7 @@ export const INSPECTOR = {
   diagnostics: 'Diagnostics and Crew links',
   moreTasks: (count: number): string => `+${count} more`,
   abilities: 'Abilities',
-  exaltedNotAvailable: 'Not available yet',
+  notAvailableYet: 'Not available yet',
   unlocked: 'Unlocked',
   unlocksAt: (level: number): string => `Unlocks at Lv. ${level}`,
   levelNotKnown: 'Unavailable until the level is read',
