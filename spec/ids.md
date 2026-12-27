@@ -63,3 +63,8 @@ Central registry of spec-id prefixes. A prefix is reserved here before any requi
 | `FP19-DEL` | FP-19 delivery requirements | delivery | 1-99 | open |
 | `FP30-REQ` | FP-30 requirements R01 to R12 (Arena recaps), numbered FP30-REQ-01 to FP30-REQ-12 | delivery | 1-99 | open |
 | `FP30-WL` | FP-30 work-ledger requirements (recap read route and contract) | work-ledger | 1-99 | open |
+| `FP-64-AC` | FP-64 acceptance criteria | delivery | 1-99 | open |
+| `FP64-REQ` | FP-64 requirements: one per criterion, plus specter-identity and experience rules | delivery | 1-99 | open |
+| `FP64-CI` | FP-64 crew-integration requirements | crew-integration | 1-99 | open |
+| `FP64-WL` | FP-64 work-ledger requirements | work-ledger | 1-99 | open |
+| `FP64-DEL` | FP-64 delivery requirements | delivery | 1-99 | open |
