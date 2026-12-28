@@ -59,8 +59,10 @@ def schemas_without_a_producer(
     return missing
 
 
-def test_the_registry_lists_all_forty_one_schemas() -> None:
-    assert len(SCHEMA_IDS) == 41
+def test_the_registry_lists_all_forty_three_schemas() -> None:
+    assert len(SCHEMA_IDS) == 43
+    assert "urn:specter-arena:contract:wait-item:v1" in SCHEMA_IDS
+    assert "urn:specter-arena:contract:waits:v1" in SCHEMA_IDS
     assert "urn:specter-arena:contract:roster:v2" in SCHEMA_IDS
     assert "urn:specter-arena:contract:roster-item:v2" in SCHEMA_IDS
     assert "urn:specter-arena:contract:roster:v1" in SCHEMA_IDS

@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:specter-arena:contract:wait-item:v1",
+  "title": "Wait item v1",
+  "description": "One time a chat waited on its person (FP-65): a Bot's own chat (source bot) or a helper chat the Bot started (source helper) stopped on a tool approval (reasonCode approval-pending, Crew's pendingApproval on a running row) or a question (question-pending, Crew's needsInput). The wait opens on the first stored row that shows the reason and ends on the first that does not; endedMs is null while it is open. waitId is a hash of the chat key, the reason and the starting observation, so a rebuild keeps it. gapOverlap is true when a collection gap overlaps the wait, so its length is an estimate. chatKey is the Crew chat key the page uses to open that chat; it is carried by this contract and no other (FP-65-AC07). No tool name, command, question, chat title or message text is carried (FP-65-AC06). A wait is a display fact: no XP, achievement or level reads it. The bot is referenced only by the opaque bindingId of the bot-binding contract.",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "waitId": {
+      "type": "string",
+      "pattern": "^wai_[0-9a-f]{24}$"
+    },
+    "bindingId": {
+      "$ref": "urn:specter-arena:contract:bot-binding:v1#/definitions/bindingId"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "bot",
+        "helper"
+      ]
+    },
+    "reasonCode": {
+      "type": "string",
+      "enum": [
+        "approval-pending",
+        "question-pending"
+      ]
+    },
+    "startedMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "endedMs": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "gapOverlap": {
+      "type": "boolean"
+    },
+    "chatKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{1,256}$"
+    }
+  },
+  "required": [
+    "contractVersion",
+    "waitId",
+    "bindingId",
+    "source",
+    "reasonCode",
+    "startedMs",
+    "endedMs",
+    "gapOverlap",
+    "chatKey"
+  ],
+  "additionalProperties": false
+}

@@ -15,6 +15,7 @@ export {
   SPECTERS_PATH,
   RECAP_PATH,
   TASKS_PATH,
+  WAITS_PATH,
   XP_PATH,
   XP_SUMMARIES_VIEW,
   appApiPath,
@@ -29,12 +30,13 @@ export {
   specterPortraitPath,
   taskPath,
   tasksPath,
+  waitsPath,
   xpHistoryPath,
   xpPagedPath,
 } from './paths';
 export { HostApiError, useHostApi } from './useHostApi';
 export type { HostApi, HostSourceMode } from './useHostApi';
-export { useHostNavigate } from './useHostNavigate';
+export { chatPath, useHostNavigate } from './useHostNavigate';
 export type { HostPath } from './useHostNavigate';
 export { useSourceMode } from './useSourceMode';
 export type { SourceMode } from './useSourceMode';

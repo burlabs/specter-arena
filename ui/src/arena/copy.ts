@@ -38,6 +38,7 @@ export const ARENA = {
   emptyRosterTitle: 'No bots are on the roster yet',
   emptyRosterBody: 'The collector has not seen any Kiro Crew bots. Create or open a bot in Crew, then refresh.',
   noWork: 'No tasks are on the field.',
+  unknownBot: 'A bot not on the roster',
   staleBanner: 'Showing data from',
   retry: 'Retry',
   unsupportedTitle: 'Tasks are not available on this backend',
@@ -182,3 +183,18 @@ export function levelXpText(reading: 'ready' | 'loading' | 'failed', level: numb
   if (reading === 'failed') return ARENA.xpUnavailable;
   return `${ARENA.level(level)} · ${ARENA.xpCommitted(xp)}${suffix}`;
 }
+
+/** FP-65 Needs you words. A wait that ends says only "No longer waiting": never approved, answered or expired. */
+export const WAITS = {
+  panelHeading: 'Needs you',
+  guideButton: 'What the emblems mean',
+  reason: { 'approval-pending': 'Needs approval', 'question-pending': 'Has a question' },
+  helperReason: { 'approval-pending': 'Helper needs approval', 'question-pending': 'Helper has a question' },
+  freed: 'No longer waiting',
+  stale: 'Waits could not be refreshed, so this list may be out of date.',
+  unknown: (count: number): string => `${count} ${count === 1 ? 'chat has' : 'chats have'} no recent reading.`,
+  rowHint: 'Opens the chat in Crew.',
+  announce: (parts: readonly string[]): string => parts.join('. '),
+  bound: (reason: string, elapsed: string): string => `${reason}, ${elapsed}`,
+  wisp: (reason: string): string => `${reason} (helper)`,
+} as const;

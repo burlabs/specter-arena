@@ -188,3 +188,13 @@ test('AX-8 FP-32 the Arena has no WCAG 2.1 A or AA axe violation while the Spect
   await expect(page.locator('.sa-hero__summon').first()).toBeAttached({ timeout: 4000 });
   expect(await violations(page), 'during the entrance').toEqual([]);
 });
+
+test('AX-FP65 the Arena with twelve waits and the emblem guide open has no WCAG 2.1 A or AA axe violation (FP-65-AC14, FP-65-AC18)', async ({ page }) => {
+  await gotoRoster(page, './?scenario=arena&waits=twelve');
+  await sectionTab(page, 'Arena').click();
+  await expect(page.getByRole('region', { name: 'Needs you' }).getByRole('button')).toHaveCount(12);
+  expect(await violations(page), 'Needs you').toEqual([]);
+  await page.getByRole('button', { name: 'What the emblems mean' }).click();
+  await expect(page.getByText('A question is waiting for you')).toBeVisible();
+  expect(await violations(page), 'emblem guide open').toEqual([]);
+});

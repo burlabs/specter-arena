@@ -58,6 +58,8 @@ import {
   XP_SUMMARY_TASK_VIEW_KEYS,
   RECAP_COVERAGE_KEYS,
   RECAP_KEYS,
+  WAIT_ITEM_KEYS,
+  WAITS_KEYS,
   RECAP_SPAN_KEYS,
   TASK_ITEM_KEYS,
   TASKS_KEYS,
@@ -94,6 +96,8 @@ import type {
   TaskItemV1,
   RecapV1,
   TasksV1,
+  WaitItemV1,
+  WaitsV1,
 } from './types.ts';
 
 // The wire schemas and their shared cases live outside ui/src and backend/specter_arena, so
@@ -221,6 +225,8 @@ const TYPED: readonly TypedSchema[] = [
   { schema: 'recap', path: [], keys: RECAP_KEYS },
   { schema: 'recap', path: ['properties', 'coverage'], keys: RECAP_COVERAGE_KEYS },
   { schema: 'recap', path: ['properties', 'coverage', 'properties', 'spans', 'items'], keys: RECAP_SPAN_KEYS },
+  { schema: 'wait-item', path: [], keys: WAIT_ITEM_KEYS },
+  { schema: 'waits', path: [], keys: WAITS_KEYS },
   { schema: 'xp-history', path: [], keys: XP_HISTORY_KEYS },
   { schema: 'xp-history', path: ['properties', 'items', 'items'], keys: XP_ENTRY_KEYS },
   { schema: 'data-lifecycle', path: [], keys: DATA_LIFECYCLE_KEYS },
@@ -480,6 +486,20 @@ describe('hand-written types', () => {
       },
     };
     expect(ajv.getSchema('urn:specter-arena:contract:recap:v1')?.(recap)).toBe(true);
+    const wait: WaitItemV1 = {
+      contractVersion: 1,
+      waitId: 'wai_0123456789abcdef01234567',
+      bindingId: 'bnd_0123456789abcdef01234567',
+      source: 'helper',
+      reasonCode: 'approval-pending',
+      startedMs: 1760000000000,
+      endedMs: null,
+      gapOverlap: false,
+      chatKey: 'chat-4-1794779970',
+    };
+    const waits: WaitsV1 = { contractVersion: 1, asOfMs: 1760000400000, items: [wait, { ...wait, waitId: 'wai_0123456789abcdef01234568', source: 'bot', reasonCode: 'question-pending', endedMs: 1760000300000, chatKey: 'member-x' }], truncated: false, unknownCount: 1 };
+    expect(ajv.getSchema('urn:specter-arena:contract:wait-item:v1')?.(wait)).toBe(true);
+    expect(ajv.getSchema('urn:specter-arena:contract:waits:v1')?.(waits)).toBe(true);
     for (const [name, value] of accepted) {
       expect(ajv.getSchema(`urn:specter-arena:contract:${name}:v1`)?.(value)).toBe(true);
     }

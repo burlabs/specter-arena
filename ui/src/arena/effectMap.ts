@@ -18,7 +18,7 @@ export const EFFECT_MAP: ReadonlyArray<{ fact: string; effect: string; changes: 
   { fact: 'Roster condition working, settled or unknown', effect: 'Specter stance: engaging, at rest or a coverage-unknown marker', changes: 'none' },
   { fact: 'Open task (a bot turn or a worker the bot started)', effect: 'Patchling minion; its size class follows the task\'s observed run time and never means progress, health or effort', changes: 'none' },
   { fact: 'Task attempt working, bot working', effect: 'Engagement line from Specter to minion; the hero attacks its minion every 2.5 to 4 s and the minion recoils (live activity, not progress)', changes: 'none' },
-  { fact: 'Bot waiting, Crew flag approval-pending', effect: 'Waiting marker on the Specter; it does not attack, and the inspector gives the reason', changes: 'none' },
+  { fact: 'Bot waiting, Crew flag approval-pending', effect: 'The Specter stands bound in a rune circle with chains and the approval emblem; it does not attack. A helper the Bot started that waits is a bound wisp beside it. The Needs you list opens the chat (FP-65)', changes: 'none' },
   { fact: 'Collection paused', effect: 'No attacks or casts; a "Collection paused" plate over the field', changes: 'none' },
   { fact: 'Bot turn that ended in under 60 s, credited', effect: 'Its small minion leaves the field; no defeat animation or defeated pose, only the 3 XP in the bot\'s total', changes: 'none' },
   { fact: 'Task credited, seen live between two visible polls', effect: 'Defeat animation once and the XP the task wrote', changes: 'none' },

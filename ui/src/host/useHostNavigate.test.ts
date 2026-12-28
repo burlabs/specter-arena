@@ -1,7 +1,27 @@
 import { fixtureNavigations } from '@kirocrew/app-sdk';
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useHostNavigate } from './useHostNavigate';
+import { chatPath, useHostNavigate, type HostPath } from './useHostNavigate';
+
+describe('chatPath (FP-65-AC08)', () => {
+  it('builds /chat?sid= with the encoded key', () => {
+    expect(chatPath('chat-4-1794779970')).toBe('/chat?sid=chat-4-1794779970');
+    expect(chatPath('member-abc.memory-x:y')).toBe('/chat?sid=member-abc.memory-x%3Ay');
+  });
+
+  it('drops one leading dashboard: and only one', () => {
+    expect(chatPath('dashboard:chat-1-2')).toBe('/chat?sid=chat-1-2');
+    expect(chatPath('dashboard:dashboard:x')).toBe('/chat?sid=dashboard%3Ax');
+  });
+
+  it.each(['', 'a/b', 'a b', 'a&b=1', '../x', 'x'.repeat(257), 'dashboard:'])('falls back to /members for %j', (key) => {
+    expect(chatPath(key)).toBe('/members');
+  });
+
+  it('stays inside the navigation pattern for the longest valid key', () => {
+    expect(chatPath(':'.repeat(256))).toBe(`/chat?sid=${'%3A'.repeat(256)}`);
+  });
+});
 
 afterEach(() => {
   vi.doUnmock('@kirocrew/app-sdk');
@@ -16,12 +36,21 @@ describe('useHostNavigate', () => {
     expect(fixtureNavigations).toEqual(['/members']);
   });
 
-  it('refuses a path outside the allowlist even if the type is bypassed', () => {
+  it('hands a validated chat path to the host function (FP-65-AC08)', () => {
     const { result } = renderHook(() => useHostNavigate());
-    // @ts-expect-error the hook accepts only the literal '/members'
     result.current('/chat?sid=abc');
-    expect(fixtureNavigations).toEqual([]);
+    result.current(chatPath('chat-4-1794779970'));
+    expect(fixtureNavigations).toEqual(['/chat?sid=abc', '/chat?sid=chat-4-1794779970']);
   });
+
+  it.each(['//host', '/chat?sid=a&x=1', '/chat', '/chat?sid=', '/chat?sid=a/b', '/members/x', 'https://example.com/members', `/chat?sid=${'a'.repeat(769)}`])(
+    'refuses %s even if the type is bypassed',
+    (path) => {
+      const { result } = renderHook(() => useHostNavigate());
+      result.current(path as HostPath);
+      expect(fixtureNavigations).toEqual([]);
+    },
+  );
 
   it('falls back to a page load when the host module has no useNavigate', async () => {
     vi.resetModules();

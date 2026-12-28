@@ -71,7 +71,7 @@ describe('empty and task selections', () => {
     expect(panel.getByRole('region', { name: 'Task evidence' })).toBeTruthy();
     expect(panel.getByText('No XP')).toBeTruthy();
     expect(panel.getByRole('link', { name: 'Open Bots in Crew' }).getAttribute('href')).toBe('/members');
-    expect(panel.getByText("Opens the Bots page in Crew. It cannot open this bot's chat or approvals directly.")).toBeTruthy();
+    expect(panel.getByText('Opens the Bots page in Crew.')).toBeTruthy();
     expect(panel.getByRole('button', { name: 'Copy diagnostic summary' })).toBeTruthy();
     expect(inspector().textContent?.toLowerCase()).not.toContain('waiting on you');
   });

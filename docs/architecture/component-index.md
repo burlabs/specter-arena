@@ -18,3 +18,19 @@ Some files are touched by more than one component. They are changed by one open 
 - `.github/workflows/ci.yml`
 - `infra/package.json` and `infra/package-lock.json`
 - `backend/uv.lock` and the root `requirements.txt`
+
+## FP-65 files
+
+Files FP-65 (Needs-you rescue) created, by owning component.
+
+| File | Component |
+|---|---|
+| `backend/specter_arena/store/migrations/0014_wait_episode.sql` | work-ledger |
+| `backend/specter_arena/store/waits.py` | work-ledger |
+| `backend/specter_arena/work/waits_wire.py` | crew-integration |
+| `contracts/schemas/wait-item.v1.schema.json`, `contracts/schemas/waits.v1.schema.json` and their cases | work-ledger |
+| `ui/src/arena/waits.ts`, `ui/src/arena/useWaits.ts` | experience |
+| `ui/src/arena/StatusEmblem.tsx`, `ui/src/arena/EmblemGuide.tsx`, `ui/src/arena/NeedsYouPanel.tsx` | experience |
+| `ui/fixtures/wait-bodies.ts` | crew-integration |
+| `tests/e2e/waits.spec.ts` | delivery |
+| `docs/compatibility/fp-65-needs-you-runbook.md` | delivery |
