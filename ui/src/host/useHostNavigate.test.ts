@@ -36,6 +36,12 @@ describe('useHostNavigate', () => {
     expect(fixtureNavigations).toEqual(['/members']);
   });
 
+  it('hands /schedule to the host function (FP-67-AC13)', () => {
+    const { result } = renderHook(() => useHostNavigate());
+    result.current('/schedule');
+    expect(fixtureNavigations).toEqual(['/schedule']);
+  });
+
   it('hands a validated chat path to the host function (FP-65-AC08)', () => {
     const { result } = renderHook(() => useHostNavigate());
     result.current('/chat?sid=abc');

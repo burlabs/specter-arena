@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
  * The status emblems (FP-65; FP-67 adds its statuses here). Original drawings: each status has its own outline and its
  * own glyph, so none depends on colour alone. Below 56 px the plain emblem is drawn; from 56 px the winged crest.
  */
-export type EmblemStatus = 'approval' | 'question' | 'unknown';
+export type EmblemStatus = 'approval' | 'question' | 'unknown' | 'on-watch' | 'running' | 'resting' | 'held' | 'down' | 'lost' | 'done';
 
 const GLYPH = { fill: 'none', stroke: '#fff', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -48,6 +48,71 @@ export const EMBLEMS: Readonly<Record<EmblemStatus, Drawing>> = {
     colour: '#a5a0b5',
     outline: 'M32 5 40 9 48 8 51 16 59 22 56 31 60 40 52 46 49 55 40 54 32 60 24 54 15 55 12 46 4 40 8 31 5 22 13 16 16 8 24 9Z',
     glyph: <path d="M17 24q7-6 15 0t15 0M17 33q7-6 15 0t15 0M17 42q7-6 15 0t15 0" {...GLYPH} />,
+  },
+  'on-watch': {
+    name: 'On watch',
+    meaning: 'A scheduled job that is waiting for its next run',
+    colour: '#5fd6a2',
+    outline: 'M32 4 56 12V32C56 46 46 56 32 61 18 56 8 46 8 32V12Z',
+    glyph: (
+      <>
+        <path d="M14 32Q32 15 50 32Q32 49 14 32Z" {...GLYPH} />
+        <circle cx="32" cy="32" r="4.5" fill="#fff" />
+      </>
+    ),
+  },
+  running: {
+    name: 'Running',
+    meaning: 'A scheduled job that is running now',
+    colour: '#4cc9e0',
+    outline: 'M32 3 61 32 32 61 3 32Z',
+    glyph: <path d="M35 14 22 35H32L28 50 42 29H32Z" {...GLYPH} />,
+  },
+  resting: {
+    name: 'Resting',
+    meaning: 'A scheduled job you paused, or one with no run set',
+    colour: '#8f86c9',
+    outline: 'M32 4A28 28 0 1 1 31.9 4Z',
+    glyph: <path d="M38 17A16 16 0 1 0 47 38 13 13 0 0 1 38 17Z" {...GLYPH} />,
+  },
+  held: {
+    name: 'Held',
+    meaning: 'A scheduled job held by a usage limit or a sign-in',
+    colour: '#f0b14a',
+    outline: 'M16 6H48L61 32 48 58H16L3 32Z',
+    glyph: (
+      <>
+        <path d="M24 30V25a8 8 0 0 1 16 0v5" {...GLYPH} />
+        <path d="M21 30H43V46H21Z" {...GLYPH} />
+      </>
+    ),
+  },
+  down: {
+    name: 'Down',
+    meaning: 'A scheduled job whose last run failed; a repeating job will try again',
+    colour: '#f0566f',
+    outline: 'M10 8 24 4 32 10 42 4 54 8V34L46 40 50 50 32 61 14 50 18 40 10 34Z',
+    glyph: (
+      <>
+        <path d="M20 34V30a12 12 0 0 1 24 0V34H38V42H26V34Z" {...GLYPH} />
+        <circle cx="27" cy="30" r="2.6" fill="#fff" />
+        <circle cx="37" cy="30" r="2.6" fill="#fff" />
+      </>
+    ),
+  },
+  lost: {
+    name: 'Lost',
+    meaning: 'Crew stopped this job after repeated failures; it stays off until you turn it on',
+    colour: '#cf8bab',
+    outline: 'M30 3 3 32 30 61 27 40 33 32 27 24Z M34 3 61 32 34 61 37 40 31 32 37 24Z',
+    glyph: <path d="M22 22 42 42M42 22 22 42" {...GLYPH} />,
+  },
+  done: {
+    name: 'Done',
+    meaning: 'A one-time job that ran',
+    colour: '#d9b45b',
+    outline: 'M32 4 37 7 43 6 46 11 52 13 52 19 56 24 54 30 56 36 52 40 52 46 46 48 43 54 37 53 32 60 27 53 21 54 18 48 12 46 12 40 8 36 10 30 8 24 12 19 12 13 18 11 21 6 27 7Z',
+    glyph: <path d="M19 33 28 42 46 22" {...GLYPH} />,
   },
 };
 

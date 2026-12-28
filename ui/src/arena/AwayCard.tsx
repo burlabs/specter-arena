@@ -28,6 +28,8 @@ export interface AwayCardProps {
   needYouNow?: number;
   /** The waits of this period (`GET /api/waits?fromMs&toMs`). Absent or null leaves out the count and the column, never zero. */
   waited?: PastWaits | null;
+  /** The "Patrols now" line (FP-67). It draws nothing when there is no schedule to read. */
+  patrols?: ReactNode;
 }
 
 /** A winged crest drawn inline: the outline says what the count is, the glyph says which. No raster art. */
@@ -54,7 +56,7 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * What happened while the owner was away, from the one recap the app already reads. It states how runs ended and says
  * nothing about whether the work was good. Absent parts (waiting figures, patrols) are left out, never shown as zero.
  */
-export function AwayCard({ period, bots, specters, onPlay, onDismiss, needYouNow, waited = null }: AwayCardProps) {
+export function AwayCard({ period, bots, specters, onPlay, onDismiss, needYouNow, waited = null, patrols = null }: AwayCardProps) {
   const { state, refresh } = useRecap('away', period);
   const map = useSceneAsset('arena-map');
   const names = useMemo(() => new Map(bots.map((bot) => [bot.bindingId, bot.displayName ?? bot.bindingId])), [bots]);
@@ -118,6 +120,7 @@ export function AwayCard({ period, bots, specters, onPlay, onDismiss, needYouNow
         {banner}
         <div className="sa-away__line">
           <p>{AWAY.nothing}</p>
+          {patrols}
           {dismiss}
         </div>
       </>,
@@ -193,6 +196,7 @@ export function AwayCard({ period, bots, specters, onPlay, onDismiss, needYouNow
         )}
       </div>
       <div className="sa-away__foot">
+        {patrols}
         {counts.notCollectedMs > 0 && (
           <p className="sa-away__gap">
             <StatusEmblem status="unknown" size={20} decorative className="sa-away__unknown" />

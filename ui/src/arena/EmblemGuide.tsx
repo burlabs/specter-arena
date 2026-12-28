@@ -5,7 +5,7 @@ import { WAITS } from './copy';
 import { EMBLEMS, StatusEmblem } from './StatusEmblem';
 import type { EmblemStatus } from './StatusEmblem';
 
-const ORDER: readonly EmblemStatus[] = ['approval', 'question', 'unknown'];
+const ORDER: readonly EmblemStatus[] = ['approval', 'question', 'unknown', 'on-watch', 'running', 'resting', 'held', 'down', 'lost', 'done'];
 
 /**
  * "What the emblems mean": one dropdown in the Arena header, closed on every visit. It opens over the page, so nothing

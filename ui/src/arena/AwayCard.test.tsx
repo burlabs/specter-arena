@@ -1,4 +1,4 @@
-import { rosterBody, setArenaScenario, setTaskScenario, setWaitScenario, useAppApi } from '@kirocrew/app-sdk';
+import { rosterBody, setArenaScenario, setScheduleScenario, setTaskScenario, setWaitScenario, useAppApi } from '@kirocrew/app-sdk';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RosterItemV1 } from '../contracts/types';
@@ -268,8 +268,9 @@ describe('absent parts and failures (FP-66-AC13, AC14)', () => {
     expect(within(card()!).queryByRole('list')).toBeNull();
   });
 
-  it('AC14 draws no waiting figure and no patrol line, and no zero in their place, when the waits route is missing', async () => {
+  it('AC14 draws no waiting figure and no patrol line, and no zero in their place, when the waits route and the schedule are missing', async () => {
     setWaitScenario('unsupported');
+    setScheduleScenario('refused');
     mount();
     await flush();
     const text = card()!.textContent ?? '';
@@ -331,6 +332,14 @@ describe('absent parts and failures (FP-66-AC13, AC14)', () => {
     const need = within(card()!).getByText('Need you now').closest('li')!;
     expect(within(need).getByText('2')).toBeTruthy();
     expect(within(within(card()!).getByText('Waited for you').closest('li')!).getByText('0')).toBeTruthy();
+  });
+
+  it('shows the patrols of this moment with an emblem and a count each, trouble first', async () => {
+    mount();
+    await flush();
+    const line = within(card()!).getByText('Patrols now').closest('p')!;
+    expect(line.textContent).toMatch(/^Patrols now2 down1 lost2 held/);
+    expect([...line.querySelectorAll('[data-emblem]')].map((node) => node.getAttribute('data-emblem')).slice(0, 3)).toEqual(['down', 'lost', 'held']);
   });
 
   it('shows nothing, and no complaint, when the backend has no recap route', async () => {

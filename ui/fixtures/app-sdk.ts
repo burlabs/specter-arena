@@ -8,6 +8,7 @@ import { dataResponse, setDataScenario } from './data-bodies.ts';
 import { attemptsBody, monitoringResponse, rosterBody, rosterV2Body, setFixtureScenario } from './monitoring-bodies.ts';
 import { sceneAssetResponse, setSceneAssetsFailing } from './scene-bodies.ts';
 import { recapResponse } from './recap-bodies.ts';
+import { scheduleResponse, setScheduleScenario } from './schedule-bodies.ts';
 import { setSpecterScenario, specterResponse } from './specter-bodies.ts';
 import { setTaskScenario, taskResponse } from './task-bodies.ts';
 import { setWaitScenario, waitResponse } from './wait-bodies.ts';
@@ -56,6 +57,7 @@ export function createFixtureClient(declared: readonly string[]): FixtureApiClie
       recapResponse(pathname, method, search) ??
       taskResponse(pathname, method, body, search) ??
       waitResponse(pathname, method, search) ??
+      scheduleResponse(pathname, method) ??
       sceneAssetResponse(pathname, method) ??
       Promise.resolve(CANNED_RESPONSE)
     );
@@ -86,10 +88,11 @@ export { attemptsBody, rosterBody, rosterV2Body, setFixtureScenario };
 export type { ScenarioName } from './monitoring-bodies.ts';
 export { setSceneAssetsFailing, setSpecterScenario };
 export type { SpecterScenarioName } from './specter-bodies.ts';
-export { setDataScenario, setTaskScenario, setWaitScenario };
+export { setDataScenario, setScheduleScenario, setTaskScenario, setWaitScenario };
 export type { WaitScenarioName } from './wait-bodies.ts';
 export type { TaskScenarioName } from './task-bodies.ts';
 export type { DataScenarioName } from './data-bodies.ts';
+export type { ScheduleScenarioName } from './schedule-bodies.ts';
 
 const client = createFixtureClient(DECLARED_API);
 

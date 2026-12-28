@@ -76,3 +76,7 @@ Central registry of spec-id prefixes. A prefix is reserved here before any requi
 | `FP-66-AC` | FP-66 acceptance criteria | delivery | 1-99 | open |
 | `FP66-REQ` | FP-66 experience requirements | experience | 1-99 | open |
 | `FP66-DEL` | FP-66 delivery requirements | delivery | 1-99 | open |
+| `FP-67-AC` | FP-67 acceptance criteria | delivery | 1-99 | open |
+| `FP67-CI` | FP-67 crew-integration requirements | crew-integration | 1-99 | open |
+| `FP67-REQ` | FP-67 experience requirements | experience | 1-99 | open |
+| `FP67-DEL` | FP-67 delivery requirements | delivery | 1-99 | open |

@@ -2,12 +2,12 @@ import * as sdk from '@kirocrew/app-sdk';
 import { useCallback } from 'react';
 
 /**
- * Routes recorded in docs/compatibility/handoff-routes.json: the Bots page, and one chat by its validated key
+ * Routes recorded in docs/compatibility/handoff-routes.json: the Bots page, the Schedule page (FP-67), and one chat by its validated key
  * (`open-bot-chat`, FP-65). Nothing else may be navigated to.
  */
-export type HostPath = '/members' | `/chat?sid=${string}`;
+export type HostPath = '/members' | '/schedule' | `/chat?sid=${string}`;
 
-const ALLOWED_PATHS: readonly string[] = ['/members'];
+const ALLOWED_PATHS: readonly string[] = ['/members', '/schedule'];
 /** The only chat path accepted: an encoded key of the characters `chatPath` lets through, nothing after it. */
 const CHAT_PATH = /^\/chat\?sid=[A-Za-z0-9_.%-]{1,768}$/;
 /** A Crew chat key, as `_SLOT_KEY` in backend/specter_arena/store/validate.py and `wait-item.v1` `chatKey`. */

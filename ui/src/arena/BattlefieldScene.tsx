@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode, PointerEvent as ReactPointerEvent } from 'react';
 import { tokenInitials } from '../specters/model';
 import { AnimatedMinion } from './AnimatedMinion';
 import { AnimatedSpecter } from './AnimatedSpecter';
@@ -70,6 +70,8 @@ interface Props {
   placement?: Placement;
   /** Open waits (FP-65): bound Specters, bound wisps, freed chains, minimap rings. Absent in a recap. */
   waits?: SceneWaits;
+  /** The night patrol marks (FP-67), drawn inside the stage before the tokens, so a Specter or minion on the same spot stays on top and clickable. Absent in a recap. */
+  patrolMarks?: ReactNode;
 }
 
 export interface SceneSummons {
@@ -288,7 +290,7 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * The map, the tokens and the camera. Everything here is presentation: camera, pause and animation live in
  * React state and CSS only, and nothing in this file calls the backend except the three read-only art fetches.
  */
-export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null, placement: placementFrom, waits = NO_SCENE_WAITS }: Props) {
+export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null, placement: placementFrom, waits = NO_SCENE_WAITS, patrolMarks = null }: Props) {
   const model = useMemo(() => drawnModelOf(fullModel), [fullModel]);
   const mapArt = useSceneAsset('arena-map');
   const patchling = useSceneAsset('minion-patchling-sprite');
@@ -484,6 +486,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
                 />
               ))}
             </svg>
+            {patrolMarks}
             {model.specters.map((specter) => (
               <SpecterToken
                 key={specter.bindingId}

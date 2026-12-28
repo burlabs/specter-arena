@@ -88,7 +88,7 @@ describe('the committed overlay', () => {
 
   it('is not reflected in the release manifest, which has no diagnostic reference and only the release grants', () => {
     assert.equal(JSON.stringify(realManifest).toLowerCase().includes('diagnostic'), false);
-    assert.deepEqual(realManifest.permissions, { api: [OWN_API_ENTRY, '/api/agents'], events: ['slots:user'] });
+    assert.deepEqual(realManifest.permissions, { api: [OWN_API_ENTRY, '/api/agents', '=/api/crons'], events: ['slots:user'] });
     assert.equal(realManifest.backend.hooks, undefined);
   });
 });

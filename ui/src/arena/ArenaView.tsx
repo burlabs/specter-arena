@@ -10,14 +10,15 @@ import { ArenaRecapView } from './ArenaRecapView';
 import { EmblemGuide } from './EmblemGuide';
 import { usePastWaits } from './usePastWaits';
 import { useWaits } from './useWaits';
+import { PatrolsNow } from '../patrols/PatrolsNow';
 import { RecapModeBar } from './RecapModeBar';
 import type { ArenaMode } from './recapCopy';
 
 /** The card with the open waits now and the waits of its period, both from `GET /api/waits`. Mounted only while the card shows, so the poll stops with it. */
-function AwayCardWithWaits(props: Omit<AwayCardProps, 'needYouNow' | 'waited'>) {
+function AwayCardWithWaits(props: Omit<AwayCardProps, 'needYouNow' | 'waited' | 'patrols'>) {
   const waits = useWaits();
   const waited = usePastWaits(props.period);
-  return <AwayCard {...props} needYouNow={waits === null ? undefined : waits.items.length} waited={waited} />;
+  return <AwayCard {...props} needYouNow={waits === null ? undefined : waits.items.length} waited={waited} patrols={<PatrolsNow />} />;
 }
 
 /**

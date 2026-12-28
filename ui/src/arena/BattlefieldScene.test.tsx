@@ -13,6 +13,9 @@ import { clearSceneArtCache } from './sceneAssetCache';
 import { buildSceneModel } from './sceneModel';
 import type { ArenaSelection } from './selection';
 import type { SceneWaits } from './waits';
+import type { ReactNode } from 'react';
+import { PatrolMarks } from '../patrols/PatrolMarks';
+import { patrolOf } from '../patrols/testData';
 import { botOf, creditedOf, inputsOf, specterOf, taskOf, xpOf } from './testData';
 
 const atlas = botOf(1, { displayName: 'Atlas', state: 'working' });
@@ -765,6 +768,28 @@ describe('bound Specters and wisps (FP-65)', () => {
     expect(plain.some((node) => node.includes('sa-strike--attack'))).toBe(true);
     expect(plain.some((node) => node.includes('sa-is-hit'))).toBe(true);
     expect(await fightOf(waitsFor({ wisps: new Map([[atlas.bindingId, [mark('wai_2', 'question-pending')]]]) }))).toEqual(plain);
+  });
+
+  it('draws the same Specters, minions and fight with and without patrols (FP-67-AC18)', async () => {
+    const enemy = model.enemies[0]!.workId;
+    const exchanges: ExchangeSnapshot = {
+      ...EMPTY_SNAPSHOT,
+      heroes: new Map([[atlas.bindingId, { exchangeId: 7, kind: 'attack', workId: enemy }]]),
+      enemies: new Map([[enemy, { exchangeId: 7, strong: false, power: 'attack', impactMs: Date.now(), bindingId: atlas.bindingId }]]),
+    };
+    const fightOf = async (patrolMarks: ReactNode) => {
+      const { container } = render(<BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} exchanges={exchanges} patrolMarks={patrolMarks} />);
+      await waitFor(() => expect(container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+      const fight = [...container.querySelectorAll('.sa-token, .sa-hero, .sa-hero__fx, .sa-minion, .sa-strike')].map((node) => `${node.getAttribute('class')} ${node.getAttribute('data-token') ?? ''}`);
+      const marks = container.querySelectorAll('.sa-patrol-mark').length;
+      cleanup();
+      return { fight, marks };
+    };
+    const plain = await fightOf(null);
+    const patrolled = await fightOf(<PatrolMarks items={[{ patrol: patrolOf(), status: 'running' }]} />);
+    expect(plain.fight.some((node) => node.includes('sa-strike--attack'))).toBe(true);
+    expect([plain.marks, patrolled.marks]).toEqual([0, 1]);
+    expect(patrolled.fight).toEqual(plain.fight);
   });
 
   it('breaks the chains of a freed Bot once, and rings a Specter past five minutes on the minimap', () => {

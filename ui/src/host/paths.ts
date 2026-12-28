@@ -6,6 +6,9 @@ export function appApiPath(suffix: `/${string}`): string {
 
 export const PING_PATH = appApiPath('/ping');
 
+/** Crew's own schedule list, granted as the exact path `=/api/crons` (FP-67). GET only; used by `patrols/useSchedule.ts` alone. */
+export const SCHEDULE_PATH = '/api/crons';
+
 export const ROSTER_PATH = appApiPath('/roster');
 
 function withQuery(path: string, params: Record<string, string | number | null | undefined>): string {
