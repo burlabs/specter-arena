@@ -5,8 +5,8 @@ import { appApiPath } from '../src/host/paths.ts';
 const WAITS_PATH = appApiPath('/waits');
 const MIN = 60_000;
 
-/** `none` answers no waits (the default, so every existing Arena test sees an empty, valid body). */
-export const WAIT_SCENARIO_NAMES = ['none', 'own', 'helper', 'twelve', 'unsupported', 'failing'] as const;
+/** `past` has no open wait and three that ended, which only a read with a period lists. `none` answers no waits (the default, so every existing Arena test sees an empty, valid body). */
+export const WAIT_SCENARIO_NAMES = ['none', 'own', 'helper', 'twelve', 'past', 'unsupported', 'failing'] as const;
 export type WaitScenarioName = (typeof WAIT_SCENARIO_NAMES)[number];
 
 let override: WaitScenarioName | null = null;
@@ -59,11 +59,16 @@ export function waitsBody(name: WaitScenarioName, asOfMs: number): WaitsV1 {
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+/** Three waits of the first two bots that ended inside the period. */
+const pastWaits = (toMs: number): WaitItemV1[] => [1, 1, 2].map((bot, i) => ({ ...waitOf(i + 40, bot, 'bot', 'approval-pending', toMs - (20 - i) * MIN), endedMs: toMs - (15 - i) * MIN }));
+
 /** Null for any path that is not the waits route. */
-export function waitResponse(pathname: string, method: 'GET' | 'POST'): Promise<Response> | null {
+export function waitResponse(pathname: string, method: 'GET' | 'POST', search = ''): Promise<Response> | null {
   if (pathname !== WAITS_PATH || method !== 'GET') return null;
   const name = activeWaitScenario();
   if (name === 'unsupported') return Promise.resolve(json({ contractVersion: 1, error: 'not_found' }, 404));
   if (name === 'failing') return Promise.resolve(json({ contractVersion: 1, error: 'store_not_ready' }, 503));
-  return Promise.resolve(json(waitsBody(name, clockOverride ?? Date.now())));
+  const body = waitsBody(name, clockOverride ?? Date.now());
+  const toMs = new URLSearchParams(search).get('toMs');
+  return Promise.resolve(json(name === 'past' && toMs !== null ? { ...body, items: pastWaits(Number(toMs)) } : body));
 }

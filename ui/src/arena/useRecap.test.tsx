@@ -41,12 +41,26 @@ describe('useRecap', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it.each<[RecapKind]>([['yesterday'], ['week']])('asks for the %s period', async (kind) => {
+  it.each<[Exclude<RecapKind, 'away'>]>([['yesterday'], ['week']])('asks for the %s period', async (kind) => {
     const get = answer(new Response(JSON.stringify(body)));
     renderHook(() => useRecap(kind));
     await flush();
     const period = periodOf(kind, NOW);
     expect(get).toHaveBeenCalledWith(recapPath(period.fromMs, period.toMs));
+  });
+
+  it('asks for exactly the period it is given for away, and not again when only the object changes', async () => {
+    const get = answer(new Response(JSON.stringify(body)));
+    const { result, rerender } = renderHook(({ away }: { away: { fromMs: number; toMs: number } }) => useRecap('away', away), { initialProps: { away: { fromMs: 1_000, toMs: 2_000 } } });
+    await flush();
+    expect(get.mock.calls).toEqual([[recapPath(1_000, 2_000)]]);
+    expect(result.current.state).toMatchObject({ status: 'ready', kind: 'away' });
+    rerender({ away: { fromMs: 1_000, toMs: 2_000 } });
+    await flush();
+    expect(get).toHaveBeenCalledTimes(1);
+    rerender({ away: { fromMs: 1_000, toMs: 3_000 } });
+    await flush();
+    expect(get).toHaveBeenLastCalledWith(recapPath(1_000, 3_000));
   });
 
   it('reads again when the kind changes, and shows loading rather than the old recap in between', async () => {

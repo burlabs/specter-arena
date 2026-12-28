@@ -22,6 +22,7 @@ describe('recap copy', () => {
     expect(RECAP.truncated(1000, 1500)).toBe('First 1000 tasks of 1500');
     expect(RECAP.notDrawn(1)).toBe('+1 more not drawn');
     expect(RECAP.period('week')).toBe('This week');
+    expect(RECAP.period('away')).toBe('While you were away');
     expect(RECAP.tasksBreakdown(2, 1, 0)).toBe('2 credited, 1 not credited, 0 still running');
     expect(RECAP.tasksLabel(1)).toBe('1 task');
     expect(RECAP.tasksLabel(2)).toBe('2 tasks');

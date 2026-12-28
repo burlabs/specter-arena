@@ -55,7 +55,7 @@ export function createFixtureClient(declared: readonly string[]): FixtureApiClie
       specterResponse(pathname, method, body, search) ??
       recapResponse(pathname, method, search) ??
       taskResponse(pathname, method, body, search) ??
-      waitResponse(pathname, method) ??
+      waitResponse(pathname, method, search) ??
       sceneAssetResponse(pathname, method) ??
       Promise.resolve(CANNED_RESPONSE)
     );
