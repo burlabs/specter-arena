@@ -32,7 +32,7 @@ beforeAll(async () => {
 }, 60_000);
 
 const importedSpecifiers = () =>
-  [...bundle.matchAll(/(?:^|[\s;])import\s*(?:[^'"]*?\sfrom\s*)?["']([^"']+)["']/g)].map((match) => match[1]);
+  [...bundle.matchAll(/(?:^|[\s;])import\s*(?:[^'"]*?[\s}]from\s*)?["']([^"']+)["']/g)].map((match) => match[1]);
 
 describe('library build', () => {
   it('writes exactly ui/dist/index.mjs', () => {
@@ -57,6 +57,11 @@ describe('library build', () => {
     expect(bundle).not.toMatch(/__CLIENT_INTERNALS|__SECRET_INTERNALS|react\.transitional\.element|jsxDEV/);
     expect(bundle).not.toContain(fileURLToPath(new URL('..', import.meta.url)));
     expect(bundle.length).toBeLessThan(BUNDLE_BUDGET_CHARS);
+  });
+
+  it('ships no build notes or file-name comments', () => {
+    expect(bundle).not.toContain('// ui/src/');
+    expect(bundle).not.toContain('@__PURE__');
   });
 
   it('inlines no raster art', () => {
