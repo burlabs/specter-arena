@@ -13,20 +13,24 @@ const CHAT_KEY = /^[A-Za-z0-9_.:-]{1,256}$/;
 const REASONS: readonly string[] = ['approval-pending', 'question-pending'];
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isMs = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+export const isMs = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const hasExactKeys = (value: Record<string, unknown>, keys: Record<string, true>): boolean => {
   const names = Object.keys(keys);
   return Object.keys(value).length === names.length && names.every((name) => name in value);
 };
-const bad = (what: string): never => {
-  throw new ShapeError(`unexpected waits body: ${what}`);
-};
+/** A version 1 body with exactly the contract's keys. */
+export const isShape = (value: unknown, keys: Record<string, true>): value is Record<string, unknown> => isObject(value) && hasExactKeys(value, keys) && value.contractVersion === 1;
+
+/** The shared envelope of `waits.v1` and `warbands.v1`. Fails closed on anything the contract does not allow. */
+export function parseList(body: unknown, keys: Record<string, true>, isItem: (item: unknown) => boolean): unknown {
+  // Only `waits.v1` has an unknown count; the exact keys above say whether it must be there.
+  if (isShape(body, keys) && isMs(body.asOfMs) && isMs(body.unknownCount ?? 0) && typeof body.truncated === 'boolean' && Array.isArray(body.items) && body.items.length <= MAX_WAITS && body.items.every(isItem)) return body;
+  throw new ShapeError('unexpected list body');
+}
 
 function isWaitItem(value: unknown): value is WaitItemV1 {
   return (
-    isObject(value) &&
-    hasExactKeys(value, WAIT_ITEM_KEYS) &&
-    value.contractVersion === 1 &&
+    isShape(value, WAIT_ITEM_KEYS) &&
     typeof value.waitId === 'string' &&
     WAIT_ID.test(value.waitId) &&
     typeof value.bindingId === 'string' &&
@@ -43,13 +47,7 @@ function isWaitItem(value: unknown): value is WaitItemV1 {
 }
 
 /** `waits.v1`. Fails closed on anything the contract does not allow. */
-export function parseWaits(body: unknown): WaitsV1 {
-  if (!isObject(body) || !hasExactKeys(body, WAITS_KEYS) || body.contractVersion !== 1) return bad('shape');
-  const { asOfMs, items, truncated, unknownCount } = body;
-  if (!isMs(asOfMs) || typeof truncated !== 'boolean' || !isMs(unknownCount)) return bad('fields');
-  if (!Array.isArray(items) || items.length > MAX_WAITS || !items.every(isWaitItem)) return bad('items');
-  return body as unknown as WaitsV1;
-}
+export const parseWaits = (body: unknown): WaitsV1 => parseList(body, WAITS_KEYS, isWaitItem) as WaitsV1;
 
 /** Longest wait first: earliest start, then the id, so the order never flickers. */
 export const longestFirst = (items: readonly WaitItemV1[]): WaitItemV1[] =>

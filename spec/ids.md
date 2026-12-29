@@ -85,3 +85,8 @@ Central registry of spec-id prefixes. A prefix is reserved here before any requi
 | `FP-68-AC` | FP-68 acceptance criteria | delivery | 1-99 | open |
 | `FP68-REQ` | FP-68 experience requirements | experience | 1-99 | open |
 | `FP68-DEL` | FP-68 delivery requirements | delivery | 1-99 | open |
+| `FP-69-AC` | FP-69 acceptance criteria | delivery | 1-99 | open |
+| `FP69-WL` | FP-69 work-ledger requirements | work-ledger | 1-99 | open |
+| `FP69-CI` | FP-69 crew-integration requirements | crew-integration | 1-99 | open |
+| `FP69-REQ` | FP-69 experience requirements | experience | 1-99 | open |
+| `FP69-DEL` | FP-69 delivery requirements | delivery | 1-99 | open |

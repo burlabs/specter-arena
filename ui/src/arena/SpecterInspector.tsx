@@ -18,6 +18,8 @@ import { useXpHistory } from '../work/useXpHistory';
 import { AbilityRow } from './AbilityRow';
 import { eligibilityModeOf } from './exchangePlanner';
 import { Disclosure } from './Disclosure';
+import { WarbandSection } from './WarbandSection';
+import type { WarbandsView } from './warbands';
 import { HandoffRow } from './HandoffRow';
 import { asPortraitRecord } from './specterShape';
 import type { ArenaSpecter } from './specterShape';
@@ -36,6 +38,7 @@ interface Props {
   collector: RosterCollectorV1;
   rosterRevision: number;
   items: ReadonlyMap<string, TaskItemV1>;
+  warbands?: WarbandsView | null;
   onSelect: (selection: ArenaSelection) => void;
   onShowInRoster?: (bindingId: string) => void;
   onClose: () => void;
@@ -103,7 +106,7 @@ function XpLedger({ bindingId }: { bindingId: string }) {
   );
 }
 
-export function SpecterInspector({ specter, bot, record, summary, headingRef, list, collector, rosterRevision, items, onSelect, onShowInRoster, onClose }: Props) {
+export function SpecterInspector({ specter, bot, record, summary, headingRef, list, collector, rosterRevision, items, warbands, onSelect, onShowInRoster, onClose }: Props) {
   const openWork = openTasksOf(specter.bindingId, items);
   const [current, ...others] = openWork;
   const selectTask = (task: TaskItemV1) => onSelect({ kind: 'work', workId: task.taskId });
@@ -149,6 +152,7 @@ export function SpecterInspector({ specter, bot, record, summary, headingRef, li
         )}
       </section>
 
+      <WarbandSection bindingId={specter.bindingId} warbands={warbands} />
       <AbilityRow bindingId={specter.bindingId} level={specter.level} xpReading={specter.xpReading} mode={eligibilityModeOf(list) === 'recap' ? 'recap' : 'live'} heroId={specter.heroId} />
       {onShowInRoster !== undefined && (
         <div className="sa-actions">

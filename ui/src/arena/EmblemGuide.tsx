@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Button } from '../observatory/ui';
-import { WAITS } from './copy';
+import { WAITS, WARBAND } from './copy';
 import { EMBLEMS, StatusEmblem } from './StatusEmblem';
 import type { EmblemStatus } from './StatusEmblem';
 
@@ -12,7 +12,7 @@ const ORDER: readonly EmblemStatus[] = ['approval', 'question', 'unknown', 'on-w
  * below it moves and its button stays where it was. Each emblem shows its crest, its name and its meaning, and the two
  * small sizes the map and the list use.
  */
-export function EmblemGuide() {
+export function EmblemGuide({ warbands = false }: { warbands?: boolean }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -41,6 +41,7 @@ export function EmblemGuide() {
             </li>
           ))}
         </ul>
+        {warbands && <p>{WARBAND.guide}</p>}
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import { ARENA, INSPECTOR } from './copy';
 import type { SceneModel } from './sceneModel';
 import { selectionId } from './selection';
 import type { ArenaSelection } from './selection';
+import type { WarbandsView } from './warbands';
 
 interface Props {
   selection: ArenaSelection | null;
@@ -19,6 +20,8 @@ interface Props {
   specters: ReadonlyMap<string, ArenaSpecter>;
   xp: ReadonlyMap<string, XpSummaryV1>;
   items: ReadonlyMap<string, TaskItemV1>;
+  /** Helper chats (FP-69); absent in a recap. */
+  warbands?: WarbandsView | null;
   /** Whether there is a selection to show; the aside stays mounted so focus can return through it. */
   open: boolean;
   onSelect: (selection: ArenaSelection) => void;
@@ -31,7 +34,7 @@ const keyOf = (selection: ArenaSelection | null): string => (selection === null 
 /**
  * The one place the arena shows evidence. It only reads. Opening it moves focus to its heading; Escape or Close puts focus back where the user was.
  */
-export function ArenaInspector({ selection, list, bots, collector, rosterRevision, specters, xp, items, open, onSelect, onShowInRoster, onClose }: Props) {
+export function ArenaInspector({ selection, list, bots, collector, rosterRevision, specters, xp, items, warbands, open, onSelect, onShowInRoster, onClose }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -91,6 +94,7 @@ export function ArenaInspector({ selection, list, bots, collector, rosterRevisio
           collector={collector}
           rosterRevision={rosterRevision}
           items={items}
+          warbands={warbands}
           onSelect={onSelect}
           onShowInRoster={onShowInRoster}
           onClose={onClose}

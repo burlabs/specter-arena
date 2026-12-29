@@ -200,3 +200,10 @@ export const WAITS = {
   bound: (reason: string, elapsed: string): string => `${reason}, ${elapsed}`,
   wisp: (reason: string): string => `${reason} (helper)`,
 } as const;
+
+/** FP-69 Warband words. A helper that pauses is resting: never done, finished or failed, and never with a run length. */
+export const WARBAND = {
+  totals: (total: number, parts: readonly string[]): string => `${total} helper${total === 1 ? '' : 's'}: ${parts.join(', ')}`,
+  stale: 'This list may be incomplete or out of date.',
+  guide: 'Spirits are helper chats: open eyes working, closed eyes resting, dashed unknown.',
+} as const;
