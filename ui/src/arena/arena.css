@@ -4375,6 +4375,247 @@
   }
 }
 
+/* FP-67: night patrols. A status colour in --sa-pc, the FP-65 emblem in the glyph, marks on the map, tiles on the board. */
+.specter-arena-root .sa-patrol {
+  --sa-pc: rgb(165, 160, 181);
+}
+
+.specter-arena-root .sa-patrol--on-watch {
+  --sa-pc: rgb(95, 214, 162);
+}
+
+.specter-arena-root .sa-patrol--running {
+  --sa-pc: rgb(76, 201, 224);
+}
+
+.specter-arena-root .sa-patrol--resting {
+  --sa-pc: rgb(143, 134, 201);
+}
+
+.specter-arena-root .sa-patrol--held {
+  --sa-pc: rgb(240, 177, 74);
+}
+
+.specter-arena-root .sa-patrol--down {
+  --sa-pc: rgb(240, 86, 111);
+}
+
+.specter-arena-root .sa-patrol--lost {
+  --sa-pc: rgb(207, 139, 171);
+}
+
+.specter-arena-root .sa-patrol--done {
+  --sa-pc: rgb(217, 180, 91);
+}
+
+.specter-arena-root .sa-patrol-glyph {
+  display: block;
+  flex: none;
+  width: 34px;
+  height: 34px;
+}
+
+.specter-arena-root .sa-patrol-mark {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.specter-arena-root .sa-patrol-mark:focus-visible {
+  outline: 2px solid var(--sa-pc);
+  outline-offset: 2px;
+}
+
+.specter-arena-root .sa-patrol-mark__plate {
+  max-width: 120px;
+  overflow: hidden;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgba(20, 16, 32, 0.78);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.specter-arena-root .sa-arena-scene.sa-is-animated .sa-patrol--running .sa-patrol-glyph {
+  animation: sa-arena-patrol-pulse 1.6s ease-in-out infinite;
+}
+
+.specter-arena-root .sa-arena-scene.sa-is-animated .sa-patrol--on-watch .sa-patrol-glyph {
+  animation: sa-arena-patrol-blink 6s ease-in-out infinite;
+}
+
+@keyframes sa-arena-patrol-pulse {
+  50% {
+    filter: drop-shadow(0 0 6px var(--sa-pc));
+  }
+}
+
+@keyframes sa-arena-patrol-blink {
+  0%,
+  92%,
+  100% {
+    opacity: 1;
+  }
+  96% {
+    opacity: 0.45;
+  }
+}
+
+.specter-arena-root .sa-arena-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 12px;
+}
+
+.specter-arena-root .sa-arena-foot > .sa-ops {
+  flex: 1 1 220px;
+}
+
+.specter-arena-root .sa-arena-foot > .sa-ops[open],
+.specter-arena-root .sa-arena-foot > .sa-patrol-board:has(.sa-patrol-board__panel:not([hidden])) {
+  flex-basis: 100%;
+}
+
+.specter-arena-root .sa-patrol-board {
+  display: grid;
+  flex: 0 1 auto;
+  gap: 8px;
+}
+
+.specter-arena-root .sa-patrol-board__bar .sa-button,
+.specter-arena-root .sa-patrol-board__bar h3 {
+  min-height: 30px;
+  margin: 0;
+  padding: 0 10px;
+}
+
+.specter-arena-root .sa-patrol-board__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.specter-arena-root .sa-patrol-board__bar > :first-child {
+  flex: none;
+}
+
+.specter-arena-root .sa-patrol-board__summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+}
+
+.specter-arena-root .sa-patrols-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.specter-arena-root .sa-patrols-now span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.specter-arena-root .sa-patrol-board__panel {
+  display: grid;
+  gap: 8px;
+}
+
+.specter-arena-root .sa-patrol-board__panel[hidden] {
+  display: none;
+}
+
+.specter-arena-root .sa-patrol-board__tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specter-arena-root .sa-patrol-board__old summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.specter-arena-root .sa-patrol-tile {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--sa-pc) 26%, transparent), transparent 60%), var(--raised);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.specter-arena-root .sa-patrol-tile:hover,
+.specter-arena-root .sa-patrol-tile:focus-visible {
+  border-color: var(--sa-pc);
+}
+
+.specter-arena-root .sa-patrol-tile__state {
+  color: var(--sa-pc);
+}
+
+.specter-arena-root .sa-patrol-tile__line {
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .specter-arena-root .sa-patrol-mark__plate {
+    display: none;
+  }
+
+  .specter-arena-root .sa-patrol-board__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
+ * On a phone the closed board is its button alone, beside Operational details, so the foot stays one row and the map keeps its
+ * 25% share at 390 px (F2-1). The summary line stays in the DOM for screen readers and shows again when the board opens.
+ */
+@media (max-width: 600px) {
+  .specter-arena-root .sa-arena-foot > .sa-ops {
+    flex-basis: 180px;
+  }
+
+  .specter-arena-root .sa-patrol-board:not(:has(.sa-patrol-board__panel:not([hidden]))) .sa-button + .sa-patrol-board__summary {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .specter-arena-root .sa-arena-scene *,
   .specter-arena-root .sa-arena-scene *::before,

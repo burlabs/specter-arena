@@ -12,6 +12,13 @@
       "liveClick": "untested"
     },
     {
+      "id": "open-schedule",
+      "path": "/schedule",
+      "state": "allowed",
+      "evidence": "router table of assets/App-B9URHfh3.js offsets 2205160 to 2206428 lists /schedule (docs/compatibility/handoff-routes.md); used by the night patrols (FP-67), not by the inspector",
+      "liveClick": "untested"
+    },
+    {
       "id": "open-sessions",
       "path": "/sessions",
       "state": "allowed",

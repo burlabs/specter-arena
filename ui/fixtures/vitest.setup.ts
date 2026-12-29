@@ -6,6 +6,7 @@ import { fixtureNavigations, resetFixtureCalls } from './app-sdk.ts';
 import { installHostModules } from './host-modules.ts';
 import { setFixtureScenario } from './monitoring-bodies.ts';
 import { resetSceneAssetFixtures } from './scene-bodies.ts';
+import { setScheduleScenario } from './schedule-bodies.ts';
 import { resetSpecterFixtures } from './specter-bodies.ts';
 import { resetTaskFixtures } from './task-bodies.ts';
 import { setWaitScenario } from './wait-bodies.ts';
@@ -39,6 +40,7 @@ afterEach(() => {
   resetDataFixtures();
   resetSceneAssetFixtures();
   setWaitScenario(null);
+  setScheduleScenario(null);
   resetFixtureCalls();
   fixtureNavigations.length = 0;
   teardown?.();

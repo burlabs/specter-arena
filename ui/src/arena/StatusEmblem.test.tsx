@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CREST_MIN_PX, EMBLEMS, StatusEmblem } from './StatusEmblem';
 import type { EmblemStatus } from './StatusEmblem';
 
-const ALL: EmblemStatus[] = ['approval', 'question', 'unknown'];
+const ALL: EmblemStatus[] = ['approval', 'question', 'unknown', 'on-watch', 'running', 'resting', 'held', 'down', 'lost', 'done'];
 
 /** WCAG relative luminance of a #rrggbb colour. */
 function luminance(hex: string): number {

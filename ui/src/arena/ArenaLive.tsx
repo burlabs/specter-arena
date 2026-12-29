@@ -37,6 +37,10 @@ import { cueModeOf, useArenaScene } from './useArenaScene';
 import { useLevelUps } from './useLevelUps';
 import { useShortTurnCues } from './useShortTurnCues';
 import { useSummoning } from './useSummoning';
+import { PatrolBoard } from '../patrols/PatrolBoard';
+import { PatrolMarks } from '../patrols/PatrolMarks';
+import { layoutOf, rateAll } from '../patrols/order';
+import { useSchedule } from '../patrols/useSchedule';
 import { useArenaWork } from './useArenaWork';
 import { NeedsYouPanel } from './NeedsYouPanel';
 import { useWaits } from './useWaits';
@@ -105,6 +109,8 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
   const { state, refresh } = useArenaWork();
   const waits = useWaits();
   const motion = useArenaMotion();
+  const schedule = useSchedule();
+  const patrols = schedule.state.status === 'ready' ? rateAll(schedule.state.patrols, schedule.ageMs) : [];
   const ownMemory = useArenaMemory();
   const { selection, setSelection, railOpen, setRailOpen, listOpen, setListOpen } = memory ?? ownMemory;
   const [hudHost, setHudHost] = useState<HTMLElement | null>(null);
@@ -261,7 +267,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
           {waits !== null && <NeedsYouPanel waits={waits} nameOf={waitName} nowMs={nowMs} />}
           <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
             <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} placement={placement} waits={sceneWaits} />
+            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} placement={placement} waits={sceneWaits} patrolMarks={<PatrolMarks items={layoutOf(patrols, Date.now()).marked} />} />
             <ArenaInspector
               selection={selection}
               list={models.list}
@@ -288,7 +294,11 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
       <h2 className="sa-visually-hidden">{ARENA.region}</h2>
       {toolbar}
       {body}
-      {details}
+      {/* FP-67: the closed patrol board shares the footer's row, so the map keeps its share of the Arena (F2-1). */}
+      <div className="sa-arena-foot">
+        {models !== null && <PatrolBoard state={schedule.state} rated={patrols} nowMs={Date.now()} />}
+        {details}
+      </div>
       <p className="sa-visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>

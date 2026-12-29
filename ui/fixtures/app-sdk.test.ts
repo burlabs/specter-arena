@@ -24,6 +24,13 @@ describe('fixture SDK allowlist (mirrors the host matcher)', () => {
     expect(isPathPermitted([], '/api/ping')).toBe(false);
   });
 
+  it('reads a leading = as one exact path with no children and no prefix match', () => {
+    expect(isPathPermitted(['=/api/crons'], '/api/crons')).toBe(true);
+    expect(isPathPermitted(['=/api/crons'], '/api/crons/x')).toBe(false);
+    expect(isPathPermitted(['=/api/crons'], '/api/cron')).toBe(false);
+    expect(isPathPermitted(['='], '/')).toBe(false);
+  });
+
   it('rejects an undeclared path with the host error text', async () => {
     const client = createFixtureClient([]);
     await expect(client.get('/api/ping')).rejects.toThrow(
@@ -38,8 +45,8 @@ describe('fixture SDK allowlist (mirrors the host matcher)', () => {
 });
 
 describe('release manifest allowlist', () => {
-  it('declares the own-namespace entry the page calls through and the agents grant, and no chat grant', () => {
-    expect(DECLARED_API).toEqual([`${APP_API_PREFIX}/*`, '/api/agents']);
+  it('declares the own-namespace entry the page calls through and the agents grant, the exact schedule grant, and no chat grant', () => {
+    expect(DECLARED_API).toEqual([`${APP_API_PREFIX}/*`, '/api/agents', '=/api/crons']);
     expect(DECLARED_API.some((entry) => entry.startsWith('/api/chat'))).toBe(false);
   });
 
