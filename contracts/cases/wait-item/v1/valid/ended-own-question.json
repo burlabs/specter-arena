@@ -1,0 +1,11 @@
+{
+  "contractVersion": 1,
+  "waitId": "wai_aaaaaaaaaaaaaaaaaaaaaaaa",
+  "bindingId": "bnd_0123456789abcdef01234567",
+  "source": "bot",
+  "reasonCode": "question-pending",
+  "startedMs": 1798329300000,
+  "endedMs": 1798329400000,
+  "gapOverlap": true,
+  "chatKey": "member-0123456789ab"
+}

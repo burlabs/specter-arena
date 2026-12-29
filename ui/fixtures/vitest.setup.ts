@@ -8,6 +8,7 @@ import { setFixtureScenario } from './monitoring-bodies.ts';
 import { resetSceneAssetFixtures } from './scene-bodies.ts';
 import { resetSpecterFixtures } from './specter-bodies.ts';
 import { resetTaskFixtures } from './task-bodies.ts';
+import { setWaitScenario } from './wait-bodies.ts';
 
 // jsdom has HTMLDialogElement but neither showModal nor close: stand-ins that only toggle `open`.
 if (typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal !== 'function') {
@@ -37,6 +38,7 @@ afterEach(() => {
   resetTaskFixtures();
   resetDataFixtures();
   resetSceneAssetFixtures();
+  setWaitScenario(null);
   resetFixtureCalls();
   fixtureNavigations.length = 0;
   teardown?.();

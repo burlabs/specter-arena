@@ -49,8 +49,9 @@
   color: var(--cyan);
 }
 
+/* FP-65: the Arena page fills the available width; the map takes the extra room. */
 .specter-arena-root .sa-page:has(.sa-arena) {
-  max-width: 1480px;
+  max-width: none;
 }
 
 .specter-arena-root .sa-arena-layout {
@@ -4451,10 +4452,282 @@
 }
 
 .specter-arena-root .sa-header__modes {
+  display: flex;
   flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
   min-width: 0;
 }
 
 .specter-arena-root .sa-header__modes .sa-arena-modes {
   margin: 0;
+}
+
+/* FP-65 Needs you rescue: the emblem guide, the Needs you panel, bound Specters and wisps, freed chains, minimap rings. */
+.specter-arena-root .sa-emblem-guide {
+  position: relative;
+}
+
+.specter-arena-root .sa-emblem-guide__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: min(560px, 90vw);
+  padding: 14px;
+  border: 1px solid var(--violet);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 50%);
+}
+
+.specter-arena-root .sa-emblem-guide__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specter-arena-root .sa-emblem-guide__item {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.specter-arena-root .sa-emblem-guide__item b {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.specter-arena-root .sa-emblem-guide__sizes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.specter-arena-root .sa-needs-you {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.specter-arena-root .sa-needs-you__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.specter-arena-root .sa-needs-you__count {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--raised);
+  color: var(--violet);
+  font-size: 12px;
+  text-align: center;
+}
+
+.specter-arena-root .sa-needs-you__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.specter-arena-root .sa-needs-you__row,
+.specter-arena-root .sa-needs-you__freed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+}
+
+.specter-arena-root .sa-needs-you__row {
+  cursor: pointer;
+}
+
+.specter-arena-root .sa-needs-you__row:hover,
+.specter-arena-root .sa-needs-you__row:focus-visible {
+  border-color: var(--violet);
+}
+
+.specter-arena-root .sa-needs-you__row.sa-is-hot {
+  border-color: var(--violet);
+  background: rgb(155 123 255 / 28%);
+}
+
+.specter-arena-root .sa-needs-you__freed {
+  border-color: var(--success);
+  background: rgb(146 223 184 / 12%);
+}
+
+.specter-arena-root .sa-needs-you__freed small {
+  color: var(--success);
+}
+
+.specter-arena-root .sa-needs-you__text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.specter-arena-root .sa-needs-you__text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.specter-arena-root .sa-needs-you__time {
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.specter-arena-root .sa-bound {
+  position: absolute;
+  bottom: -10%;
+  left: 50%;
+  width: 120%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-bound svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.specter-arena-root .sa-bound__rune {
+  fill: rgb(155 123 255 / 18%);
+  stroke: var(--violet);
+  stroke-width: 1.5;
+}
+
+.specter-arena-root .sa-bound__chain {
+  fill: none;
+  stroke: rgb(203 182 255 / 70%);
+  stroke-width: 3;
+  stroke-dasharray: 5 3;
+  stroke-linecap: round;
+}
+
+.specter-arena-root .sa-bound.sa-is-hot .sa-bound__chain {
+  stroke: var(--text);
+}
+
+.specter-arena-root .sa-bound.sa-is-hot .sa-bound__rune {
+  fill: rgb(155 123 255 / 34%);
+}
+
+.specter-arena-root .sa-bound__tag {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px 1px 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  translate: -50% -4px;
+}
+
+.specter-arena-root .sa-bound__tag::after {
+  content: attr(data-elapsed);
+}
+
+.specter-arena-root .sa-wisp {
+  position: absolute;
+  top: 10%;
+  left: calc(105% + var(--sa-wisp-i, 0) * 26px);
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-wisp .sa-emblem {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+
+.specter-arena-root .sa-bound--wisp {
+  bottom: 0;
+  width: 100%;
+}
+
+.specter-arena-root .sa-arena-scene.sa-is-static .sa-bound.sa-is-freed {
+  display: none;
+}
+
+.specter-arena-root .sa-arena-scene.sa-is-animated .sa-bound__chain {
+  animation: sa-arena-chain-glow 2.4s ease-in-out infinite;
+}
+
+.specter-arena-root .sa-arena-scene.sa-is-animated .sa-bound.sa-is-hot .sa-bound__chain {
+  animation-duration: 1.2s;
+}
+
+.specter-arena-root .sa-arena-scene.sa-is-animated .sa-bound.sa-is-freed {
+  animation: sa-arena-chain-break 700ms ease-out forwards;
+}
+
+.specter-arena-root .sa-arena-minimap__ring {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--violet);
+  border-radius: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+@keyframes sa-arena-chain-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes sa-arena-chain-break {
+  0% {
+    opacity: 1;
+    scale: 1;
+  }
+
+  100% {
+    opacity: 0;
+    scale: 1.4;
+  }
 }

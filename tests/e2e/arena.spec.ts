@@ -208,7 +208,7 @@ test('A-8 keyboard only: select a Specter, inspect it, open its task, reach the 
   await tabTo(page, inspector(page).getByRole('link', { name: 'Open Bots in Crew' }));
   await page.keyboard.press('Enter');
   expect(await navigations(page)).toEqual(['/members']);
-  await expect(inspector(page)).toContainText("Opens the Bots page in Crew. It cannot open this bot's chat or approvals directly.");
+  await expect(inspector(page)).toContainText('Opens the Bots page in Crew.');
 
   await tabTo(page, inspector(page).getByRole('button', { name: 'Copy diagnostic summary' }));
   await page.keyboard.press('Enter');

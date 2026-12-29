@@ -27,6 +27,7 @@ from .records import ObservationIn, RebuildReport
 from .runs import bump_revision
 from .store import Store
 from .validate import is_time_ms
+from .waits import wait_step
 
 _STATE_COLUMNS = (
     "binding_id, dm_slot_key, running, turn, turn_gen, pending_approval, needs_input,"
@@ -177,11 +178,13 @@ def apply_observation(conn: sqlite3.Connection, obs: FoldObs) -> None:
 def _apply_row(conn: sqlite3.Connection, obs: FoldObs) -> None:
     if not obs.is_bot_slot:
         _save_attempt(conn, worker_step(_worker_attempt(conn, obs.binding_id, obs.slot_key), obs))
+        wait_step(conn, obs)
         return
     previous = _load_state(conn, obs.binding_id)
     folded = fold_row(previous, obs)
     if folded is None:
         return
+    wait_step(conn, obs)
     _save_state(conn, folded)
     open_attempt = _open_bot_turn(conn, obs.binding_id)
     if predates_event_start(previous, obs, folded.running, open_attempt):
@@ -263,7 +266,8 @@ def touch_duplicate(conn: sqlite3.Connection, binding_id: str, item: Observation
 
 
 def rebuild_projection(store: Store, *, as_of_ms: int) -> RebuildReport:
-    """Empty `bot_state` and `attempt` and refold every stored observation in `seq` order.
+    """Empty `bot_state`, `attempt` and `wait_episode` and refold every stored observation in
+    `seq` order. A first wait fill still owed is done by the same refold.
 
     Reads only the store; `as_of_ms` is echoed and never used by the fold. `slot_seen` and the
     run and coverage tables are bookkeeping that cannot be recomputed and are left alone.
@@ -271,6 +275,8 @@ def rebuild_projection(store: Store, *, as_of_ms: int) -> RebuildReport:
     if not is_time_ms(as_of_ms):
         raise StoreUsageError("as_of_ms must be a non-negative integer")
     with translate_errors(), store.write() as conn:
+        conn.execute("DELETE FROM wait_episode")
+        conn.execute("DELETE FROM wait_fill")
         conn.execute("DELETE FROM attempt")
         conn.execute("DELETE FROM bot_state")
         rows = conn.execute(

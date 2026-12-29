@@ -10,6 +10,7 @@ import { sceneAssetResponse, setSceneAssetsFailing } from './scene-bodies.ts';
 import { recapResponse } from './recap-bodies.ts';
 import { setSpecterScenario, specterResponse } from './specter-bodies.ts';
 import { setTaskScenario, taskResponse } from './task-bodies.ts';
+import { setWaitScenario, waitResponse } from './wait-bodies.ts';
 
 export const FIXTURE_SDK_LABEL = 'SPECTER-FIXTURE-ONLY: fixture app-sdk, not the Crew host';
 
@@ -54,6 +55,7 @@ export function createFixtureClient(declared: readonly string[]): FixtureApiClie
       specterResponse(pathname, method, body, search) ??
       recapResponse(pathname, method, search) ??
       taskResponse(pathname, method, body, search) ??
+      waitResponse(pathname, method) ??
       sceneAssetResponse(pathname, method) ??
       Promise.resolve(CANNED_RESPONSE)
     );
@@ -76,6 +78,7 @@ export function setArenaScenario(name: ArenaScenarioName | null): void {
   setTaskScenario(tasks);
   setSpecterScenario(specters);
   setSceneAssetsFailing(name === 'arena-no-art');
+  if (name === null) setWaitScenario(null);
 }
 
 export { DECLARED_API, isPathPermitted };
@@ -83,7 +86,8 @@ export { attemptsBody, rosterBody, rosterV2Body, setFixtureScenario };
 export type { ScenarioName } from './monitoring-bodies.ts';
 export { setSceneAssetsFailing, setSpecterScenario };
 export type { SpecterScenarioName } from './specter-bodies.ts';
-export { setDataScenario, setTaskScenario };
+export { setDataScenario, setTaskScenario, setWaitScenario };
+export type { WaitScenarioName } from './wait-bodies.ts';
 export type { TaskScenarioName } from './task-bodies.ts';
 export type { DataScenarioName } from './data-bodies.ts';
 

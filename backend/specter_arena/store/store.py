@@ -171,6 +171,7 @@ def open_store(
         if version > 0 and pending(writer, chosen):
             pre_migration_backup(path, version, len(chosen), keep_backups)
         migrate(writer, chosen)
+        _fill_waits_if_owed(writer)
         close_interrupted_runs(writer, int(time.time() * 1000))
         reader = connect(path, read_only=True)
     except BaseException as error:
@@ -179,3 +180,21 @@ def open_store(
             raise StoreUnavailable from error
         raise
     return Store(path, writer, reader, len(chosen))
+
+
+def _fill_waits_if_owed(writer: sqlite3.Connection) -> None:
+    """The first `wait_episode` fill after migration 0014, in one write transaction; a crash
+    before its commit leaves `wait_fill` set and the next open repeats it."""
+    # Imported here: `waits` reads through `recap` and `roster`, which import this module.
+    from .waits import fill_owed, fill_waits
+
+    if not fill_owed(writer):
+        return
+    writer.execute("BEGIN IMMEDIATE")
+    try:
+        fill_waits(writer)
+        writer.execute("COMMIT")
+    except BaseException:
+        if writer.in_transaction:
+            writer.execute("ROLLBACK")
+        raise

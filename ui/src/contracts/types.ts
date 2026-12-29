@@ -614,6 +614,35 @@ export interface RecapV1 {
   coverage: RecapCoverageV1;
 }
 
+export type WaitSourceV1 = 'bot' | 'helper';
+export type WaitReasonV1 = 'approval-pending' | 'question-pending';
+
+/**
+ * `wait-item.v1` (FP-65): one time a Bot's own chat or a helper chat it started waited on its person for a tool approval
+ * or a question. `endedMs` is null while open. `chatKey` is the Crew chat key, carried by this contract only. No tool,
+ * command, question or text.
+ */
+export interface WaitItemV1 {
+  contractVersion: 1;
+  waitId: string;
+  bindingId: string;
+  source: WaitSourceV1;
+  reasonCode: WaitReasonV1;
+  startedMs: number;
+  endedMs: number | null;
+  gapOverlap: boolean;
+  chatKey: string;
+}
+
+/** `waits.v1`: `GET /api/waits`, open waits (or waits overlapping `fromMs`..`toMs`), earliest first, 200 at most. */
+export interface WaitsV1 {
+  contractVersion: 1;
+  asOfMs: number;
+  items: WaitItemV1[];
+  truncated: boolean;
+  unknownCount: number;
+}
+
 /** `tasks.v1`: `GET /api/tasks`, one keyset page of at most 25 tasks, `updatedAtMs` newest first. */
 export interface TasksV1 {
   contractVersion: 1;
@@ -658,6 +687,8 @@ export const TASK_ITEM_KEYS: Record<keyof TaskItemV1, true> = {
 export const RECAP_KEYS: Record<keyof RecapV1, true> = { contractVersion: true, asOfMs: true, fromMs: true, toMs: true, tasks: true, taskCap: true, truncated: true, omittedCount: true, coverage: true };
 export const RECAP_COVERAGE_KEYS: Record<keyof RecapCoverageV1, true> = { firstRunMs: true, purgeHorizonMs: true, spans: true };
 export const RECAP_SPAN_KEYS: Record<keyof RecapSpanV1, true> = { fromMs: true, toMs: true, state: true, reason: true };
+export const WAIT_ITEM_KEYS: Record<keyof WaitItemV1, true> = { contractVersion: true, waitId: true, bindingId: true, source: true, reasonCode: true, startedMs: true, endedMs: true, gapOverlap: true, chatKey: true };
+export const WAITS_KEYS: Record<keyof WaitsV1, true> = { contractVersion: true, asOfMs: true, items: true, truncated: true, unknownCount: true };
 export const TASKS_KEYS: Record<keyof TasksV1, true> = { contractVersion: true, items: true, nextCursor: true, asOfMs: true };
 export const XP_ENTRY_KEYS: Record<keyof XpEntryV1, true> = { entryId: true, workId: true, workTitle: true, kind: true, amount: true, policyVersion: true, decisionId: true, createdAtMs: true };
 export const XP_HISTORY_KEYS: Record<keyof XpHistoryV1, true> = { contractVersion: true, bindingId: true, summary: true, items: true, nextCursor: true, asOfMs: true };

@@ -13,8 +13,11 @@ import { useSummonDelay } from './useSummonDelay';
 import type { SummonSlot } from './summoning';
 import type { PresentationCue } from './PresentationCueLayer';
 import { UltimateLayer, ultimateShotsOf } from './UltimateLayer';
-import { MarkerAssistanceSvg, MarkerAwaitingApprovalSvg, MarkerBlockedSvg, MarkerCoverageUnknownSvg, MarkerEvidenceSvg, MarkerOutcomeAcceptedSvg } from './SceneSvgs';
-import { ARENA, HUD } from './copy';
+import { MarkerAssistanceSvg, MarkerBlockedSvg, MarkerCoverageUnknownSvg, MarkerEvidenceSvg, MarkerOutcomeAcceptedSvg } from './SceneSvgs';
+import { ARENA, HUD, WAITS } from './copy';
+import { StatusEmblem } from './StatusEmblem';
+import { NO_SCENE_WAITS, emblemOf } from './waits';
+import type { BoundMark, SceneWaits } from './waits';
 import { NO_LEVEL_UPS } from './levelUps';
 import { CONDITION_LABEL, collectorWords } from '../observatory/copy';
 import { enemyEffect, specterStance } from './effectMap';
@@ -65,6 +68,8 @@ interface Props {
   hudHost?: HTMLElement | null;
   /** Where everyone stands, from the Arena's one `useScenePlacement`, so the frame and this scene read the same points. Without it the scene computes its own. */
   placement?: Placement;
+  /** Open waits (FP-65): bound Specters, bound wisps, freed chains, minimap rings. Absent in a recap. */
+  waits?: SceneWaits;
 }
 
 export interface SceneSummons {
@@ -79,7 +84,7 @@ export interface SceneSummons {
 function MarkerIcon({ kind }: { kind: MarkerKind }) {
   const common = { title: '', decorative: true, className: 'sa-token__marker' } as const;
   if (kind === 'blocked') return <MarkerBlockedSvg {...common} />;
-  if (kind === 'awaiting-approval') return <MarkerAwaitingApprovalSvg {...common} />;
+  if (kind === 'awaiting-approval') return <StatusEmblem status="approval" size={16} decorative className="sa-token__marker" />;
   if (kind === 'evidence') return <MarkerEvidenceSvg {...common} />;
   if (kind === 'outcome-accepted') return <MarkerOutcomeAcceptedSvg {...common} />;
   if (kind === 'assistance') return <MarkerAssistanceSvg {...common} />;
@@ -91,8 +96,10 @@ function botTokenName(specter: DrawnSpecter): string {
   return specter.openAttemptIds.length > 1 ? `${specter.displayName} ${ARENA.attemptsBadge(specter.openAttemptIds.length)}` : specter.displayName;
 }
 
-function specterLabel(specter: DrawnSpecter, conditionLabel: string): string {
+function specterLabel(specter: DrawnSpecter, conditionLabel: string, bound: BoundMark | undefined, wisps: readonly BoundMark[]): string {
   const parts = [botTokenName(specter), conditionLabel, specter.xpReading === 'ready' ? `Level ${specter.level}` : null];
+  if (bound !== undefined) parts.push(WAITS.bound(WAITS.reason[bound.reason], bound.elapsed));
+  for (const wisp of wisps) parts.push(WAITS.bound(WAITS.helperReason[wisp.reason], wisp.elapsed));
   if (specter.openAttemptIds.length > 0) parts.push(ARENA.linked(specter.openAttemptIds.length));
   return parts.filter((part): part is string => part !== null).join(', ');
 }
@@ -119,9 +126,24 @@ interface SpecterTokenProps {
   onSummonEnd: (bindingId: string) => void;
   onSelect: () => void;
   register: (element: HTMLButtonElement | null) => void;
+  bound?: BoundMark;
+  wisps?: readonly BoundMark[];
+  freed?: boolean;
 }
 
-function SpecterToken({ specter, position, selected, roving, animate, levelUp, animation, angle, flip, summon, onSummonEnd, onSelect, register }: SpecterTokenProps) {
+/** Two spectral chains crossing a rune circle. Drawn, never raster; decorative, the token's name says the wait. */
+function Chains({ className }: { className: string }) {
+  return (
+    <span className={className} aria-hidden="true">
+      <svg viewBox="0 0 64 64" focusable="false">
+        <ellipse className="sa-bound__rune" cx="32" cy="54" rx="28" ry="8" />
+        <path className="sa-bound__chain" d="M6 14 58 50M58 14 6 50" />
+      </svg>
+    </span>
+  );
+}
+
+function SpecterToken({ specter, position, selected, roving, animate, levelUp, animation, angle, flip, summon, onSummonEnd, onSelect, register, bound, wisps = [], freed = false }: SpecterTokenProps) {
   const stance = specterStance(specter);
   const conditionLabel =
     specter.condition === 'waiting' ? CONDITION_LABEL.waiting : stance === 'coverage-unknown' ? ARENA.unknownCondition : stance === 'engaging' ? ARENA.engaging : ARENA.atRest;
@@ -143,7 +165,7 @@ function SpecterToken({ specter, position, selected, roving, animate, levelUp, a
       data-scene-node="specter"
       data-token={specter.bindingId}
       aria-pressed={selected}
-      aria-label={specterLabel(specter, conditionLabel)}
+      aria-label={specterLabel(specter, conditionLabel, bound, wisps)}
       tabIndex={roving ? 0 : -1}
       onClick={onSelect}
     >
@@ -160,7 +182,23 @@ function SpecterToken({ specter, position, selected, roving, animate, levelUp, a
         </>
       )}
       {stance === 'coverage-unknown' && <MarkerIcon kind="coverage-unknown" />}
-      {specter.waitingReason === 'approval-pending' && <MarkerIcon kind="awaiting-approval" />}
+      {specter.waitingReason === 'approval-pending' && bound === undefined && <MarkerIcon kind="awaiting-approval" />}
+      {bound !== undefined && (
+        <>
+          <Chains className={`sa-bound${bound.hot ? ' sa-is-hot' : ''}`} />
+          {/* The elapsed words are drawn by CSS from data-elapsed, so the token's visible text stays its printed name; the accessible name says them. */}
+          <span className="sa-bound__tag" aria-hidden="true" data-elapsed={bound.elapsed}>
+            <StatusEmblem status={emblemOf(bound.reason)} size={16} decorative />
+          </span>
+        </>
+      )}
+      {bound === undefined && freed && <Chains className="sa-bound sa-is-freed" />}
+      {wisps.map((wisp, index) => (
+        <span key={wisp.waitId} className={`sa-wisp${wisp.hot ? ' sa-is-hot' : ''}`} style={{ '--sa-wisp-i': index } as CSSProperties} aria-hidden="true" data-wisp={wisp.waitId}>
+          <Chains className="sa-bound sa-bound--wisp" />
+          <StatusEmblem status={emblemOf(wisp.reason)} size={16} decorative />
+        </span>
+      ))}
     </button>
   );
 }
@@ -250,7 +288,7 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * The map, the tokens and the camera. Everything here is presentation: camera, pause and animation live in
  * React state and CSS only, and nothing in this file calls the backend except the three read-only art fetches.
  */
-export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null, placement: placementFrom }: Props) {
+export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null, placement: placementFrom, waits = NO_SCENE_WAITS }: Props) {
   const model = useMemo(() => drawnModelOf(fullModel), [fullModel]);
   const mapArt = useSceneAsset('arena-map');
   const patchling = useSceneAsset('minion-patchling-sprite');
@@ -460,6 +498,9 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
                 onSummonEnd={summons?.onEnd ?? noSummonEnd}
                 onSelect={() => onSelect({ kind: 'specter', bindingId: specter.bindingId })}
                 register={register(specter.bindingId)}
+                bound={waits.own.get(specter.bindingId)}
+                wisps={waits.wisps.get(specter.bindingId)}
+                freed={waits.freed.has(specter.bindingId)}
               />
             ))}
             {model.enemies.map((enemy) => (
@@ -500,7 +541,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
           />
         </div>
         <div className={`sa-arena-overlay sa-arena-overlay--${overview.corner}`} data-corner={overview.corner} style={{ width: overview.box.width }}>
-          <ArenaMinimap placement={placement} view={view} hasMap={mapUrl !== null} open={overview.open} covered={overviewCovered} onToggle={() => setMinimapOpen((open) => !open)} />
+          <ArenaMinimap placement={placement} view={view} hasMap={mapUrl !== null} open={overview.open} covered={overviewCovered} onToggle={() => setMinimapOpen((open) => !open)} rings={waits.hot} />
         </div>
       </div>
     </section>

@@ -4,6 +4,7 @@ import type { RosterCollectorV1, RosterItemV1, RosterNoteV1, XpSummaryV1 } from 
 import { useSourceMode } from '../host';
 import { Time } from '../observatory/Time';
 import { OperationalNotes } from '../observatory/OperationalNotes';
+import { nameOf as botNameOf } from '../observatory/model';
 import { Button, EmptyState, ErrorState } from '../observatory/ui';
 import { PARTIAL_ROSTER } from '../work/copy';
 import { taskTitle } from '../tasks/copy';
@@ -37,6 +38,9 @@ import { useLevelUps } from './useLevelUps';
 import { useShortTurnCues } from './useShortTurnCues';
 import { useSummoning } from './useSummoning';
 import { useArenaWork } from './useArenaWork';
+import { NeedsYouPanel } from './NeedsYouPanel';
+import { useWaits } from './useWaits';
+import { sceneWaitsOf } from './waits';
 import type { ArenaWorkFailure, ArenaWorkSnapshot } from './useArenaWork';
 
 export interface ArenaProps {
@@ -99,6 +103,7 @@ export const FAILURE_COPY: Readonly<Record<ArenaWorkFailure, { title: string; bo
 export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', xpTruncated = false, unassigned, onAssign, onShowInRoster, operational, memory }: ArenaProps) {
   const mode = useSourceMode();
   const { state, refresh } = useArenaWork();
+  const waits = useWaits();
   const motion = useArenaMotion();
   const ownMemory = useArenaMemory();
   const { selection, setSelection, railOpen, setRailOpen, listOpen, setListOpen } = memory ?? ownMemory;
@@ -173,6 +178,13 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
           ? ARENA.selected(selectedTitle, 'not on the field')
           : '';
 
+  const nowMs = Date.now();
+  const sceneWaits = sceneWaitsOf(waits, nowMs);
+  const waitName = (bindingId: string): string => {
+    const bot = bots.find((item) => item.bindingId === bindingId);
+    return bot === undefined ? ARENA.unknownBot : botNameOf(bot);
+  };
+
   const opsProps = operationalOf(operational, bots.length);
   const status = criticalStatesOf({
     collector,
@@ -246,9 +258,10 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
           </div>
         )}
         <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
+          {waits !== null && <NeedsYouPanel waits={waits} nameOf={waitName} nowMs={nowMs} />}
           <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
             <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
-            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} placement={placement} />
+            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} placement={placement} waits={sceneWaits} />
             <ArenaInspector
               selection={selection}
               list={models.list}

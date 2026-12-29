@@ -12,6 +12,7 @@ import type { PresentationCue } from './PresentationCueLayer';
 import { clearSceneArtCache } from './sceneAssetCache';
 import { buildSceneModel } from './sceneModel';
 import type { ArenaSelection } from './selection';
+import type { SceneWaits } from './waits';
 import { botOf, creditedOf, inputsOf, specterOf, taskOf, xpOf } from './testData';
 
 const atlas = botOf(1, { displayName: 'Atlas', state: 'working' });
@@ -685,5 +686,91 @@ describe('summons', () => {
     );
     await waitFor(() => expect(still.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
     expect(still.container.querySelector('.sa-hero__summon, .sa-is-summoning')).toBeNull();
+  });
+});
+
+describe('bound Specters and wisps (FP-65)', () => {
+  const mark = (waitId: string, reason: 'approval-pending' | 'question-pending', hot = false, elapsed = '2 min') => ({ waitId, reason, hot, elapsed });
+  const waitsFor = (over: Partial<SceneWaits> = {}): SceneWaits => ({ own: new Map(), wisps: new Map(), freed: new Set(), hot: new Set(), ...over });
+  const draw = (waits: SceneWaits, animate = true) =>
+    render(<BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={{ ...motion, animate }} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} waits={waits} />);
+  const token = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`[data-token="${id}"]`);
+
+  it('binds a Specter whose own chat waits, with the reason emblem and elapsed time, and says both in its name (FP-65-AC17)', () => {
+    const { container } = draw(waitsFor({ own: new Map([[atlas.bindingId, mark('wai_1', 'approval-pending', true, '7 min')]]) }));
+    const atlasToken = token(container, atlas.bindingId);
+    expect(atlasToken?.querySelector('.sa-bound.sa-is-hot')).not.toBeNull();
+    expect(atlasToken?.querySelector('.sa-bound__tag')?.getAttribute('data-elapsed')).toBe('7 min');
+    expect(atlasToken?.querySelector('.sa-bound__tag [data-emblem="approval"]')).not.toBeNull();
+    expect(atlasToken?.getAttribute('aria-label')).toContain('Needs approval, 7 min');
+    expect(token(container, brindle.bindingId)?.querySelector('.sa-bound')).toBeNull();
+  });
+
+  it('draws a bound wisp beside the Bot for a helper wait, and the Specter keeps its own state (FP-65-AC10)', () => {
+    const before = token(draw(waitsFor()).container, brindle.bindingId)?.className;
+    cleanup();
+    const { container } = draw(waitsFor({ wisps: new Map([[brindle.bindingId, [mark('wai_2', 'question-pending'), mark('wai_3', 'approval-pending')]]]) }));
+    const brindleToken = token(container, brindle.bindingId);
+    expect(brindleToken?.querySelectorAll('.sa-wisp')).toHaveLength(2);
+    expect(brindleToken?.querySelector('.sa-wisp [data-emblem="question"]')).not.toBeNull();
+    expect(brindleToken?.querySelector(':scope > .sa-bound')).toBeNull();
+    expect(brindleToken?.className).toBe(before);
+    expect(brindleToken?.getAttribute('aria-label')).toContain('Helper has a question, 2 min');
+  });
+
+  it('replaces the old approval marker with the approval emblem, and draws it only while no bound tag says it', () => {
+    const fenn = botOf(4, { displayName: 'Fenn', state: 'waiting', condition: { ...botOf(4).condition, state: 'waiting', reasonCode: 'approval-pending' } });
+    const fennModel = buildSceneModel(inputsOf({ roster: [fenn], specters: [specterOf(fenn, 'Hollow')] }));
+    const plain = render(<BattlefieldScene model={fennModel} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} />);
+    expect(plain.container.querySelector('svg.sa-token__marker[data-emblem="approval"]')).not.toBeNull();
+    plain.unmount();
+    const bound = render(<BattlefieldScene model={fennModel} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} waits={waitsFor({ own: new Map([[fenn.bindingId, mark('wai_4', 'approval-pending')]]) })} />);
+    expect(bound.container.querySelector('svg.sa-token__marker')).toBeNull();
+    expect(bound.container.querySelector('.sa-bound__tag [data-emblem="approval"]')).not.toBeNull();
+  });
+
+  it('shows the same static mark and text without motion (FP-65-AC13)', () => {
+    const waits = waitsFor({ own: new Map([[atlas.bindingId, mark('wai_1', 'approval-pending')]]) });
+    const moving = draw(waits, true);
+    const label = token(moving.container, atlas.bindingId)?.getAttribute('aria-label');
+    const tag = token(moving.container, atlas.bindingId)?.querySelector('.sa-bound__tag')?.getAttribute('data-elapsed');
+    moving.unmount();
+    const still = draw(waits, false);
+    expect(still.container.querySelector('.sa-arena-scene')?.className).toContain('sa-is-static');
+    expect(token(still.container, atlas.bindingId)?.getAttribute('aria-label')).toBe(label);
+    expect(token(still.container, atlas.bindingId)?.querySelector('.sa-bound__tag')?.getAttribute('data-elapsed')).toBe(tag);
+    expect(tag).toBe('2 min');
+    expect(token(still.container, atlas.bindingId)?.querySelector('.sa-bound')).not.toBeNull();
+  });
+
+  it('leaves the fight as it is while a helper waits: same tokens, poses, strikes and hits (FP-65-AC21)', async () => {
+    const enemy = model.enemies[0]!.workId;
+    const exchanges: ExchangeSnapshot = {
+      heroes: new Map([[atlas.bindingId, { exchangeId: 7, kind: 'attack', workId: enemy }]]),
+      ultimates: new Map(),
+      enemies: new Map([[enemy, { exchangeId: 7, strong: false, power: 'attack', impactMs: Date.now(), bindingId: atlas.bindingId }]]),
+      counters: new Map(),
+      flinches: new Map(),
+      layers: 1,
+    };
+    const fightOf = async (waits: SceneWaits) => {
+      const { container } = render(<BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} exchanges={exchanges} waits={waits} />);
+      await waitFor(() => expect(container.querySelector('.sa-hero.sa-is-attack .sa-hero__fx, .sa-hero.sa-is-attack')).not.toBeNull());
+      await waitFor(() => expect(container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+      const fight = [...container.querySelectorAll('.sa-token, .sa-hero, .sa-hero__fx, .sa-minion, .sa-strike')].map((node) => `${node.getAttribute('class')} ${node.getAttribute('data-token') ?? ''}`);
+      cleanup();
+      return fight;
+    };
+    const plain = await fightOf(waitsFor());
+    expect(plain.some((node) => node.includes('sa-strike--attack'))).toBe(true);
+    expect(plain.some((node) => node.includes('sa-is-hit'))).toBe(true);
+    expect(await fightOf(waitsFor({ wisps: new Map([[atlas.bindingId, [mark('wai_2', 'question-pending')]]]) }))).toEqual(plain);
+  });
+
+  it('breaks the chains of a freed Bot once, and rings a Specter past five minutes on the minimap', () => {
+    const { container } = draw(waitsFor({ freed: new Set([dune.bindingId]), hot: new Set([atlas.bindingId]) }));
+    expect(token(container, dune.bindingId)?.querySelector('.sa-bound.sa-is-freed')).not.toBeNull();
+    expect(container.querySelectorAll('.sa-arena-minimap__ring')).toHaveLength(1);
+    expect(container.querySelector(`[data-ring="${atlas.bindingId}"]`)).not.toBeNull();
   });
 });
