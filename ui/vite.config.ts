@@ -20,7 +20,11 @@ export default defineConfig(({ mode }) => ({
     },
     outDir: fromUi('./dist'),
     emptyOutDir: true,
-    rollupOptions: { external: [...HOST_EXTERNALS] },
+    rollupOptions: {
+      external: [...HOST_EXTERNALS],
+      // Vite already shortens names in an ES library build but keeps indentation, notes and file-name comments. This drops only those.
+      output: { minify: { codegen: true }, comments: false },
+    },
   },
   test: {
     root: fromUi('.'),
