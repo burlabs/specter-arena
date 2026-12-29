@@ -1,0 +1,14 @@
+{
+  "contractVersion": 1,
+  "asOfMs": 1760000400000,
+  "items": [
+    {
+      "bindingId": "bnd_0123456789abcdef01234567",
+      "displayName": "Atlas",
+      "tracked": true,
+      "sinceMs": 1760000000000,
+      "goneFromCrew": true
+    }
+  ],
+  "truncated": false
+}

@@ -928,3 +928,33 @@ def test_unused_helpers_validate_their_time_argument(tmp_path: Path) -> None:
         assert installation(store)
     finally:
         store.close()
+
+
+# ---- FP-65 waits (FP65-WL-05) ------------------------------------------------------------------
+
+
+def test_fp65_wl05_a_purge_then_a_rebuild_gives_the_same_waits(tmp_path: Path) -> None:
+    from .task_fakes import worker_row
+
+    seeded = build(tmp_path)
+    store = seeded.store
+    # Old and ended: purged. Old and still open: kept with its first row. Ended after the cut: kept.
+    worker_row(store, 0, 61, OLD + 700, running=True, pendingApproval=True)
+    worker_row(store, 0, 61, OLD + 800, running=False)
+    # Each kept wait starts on a later row than its attempt, so only the wait rule keeps that row.
+    worker_row(store, 1, 62, OLD + 890, running=True)
+    worker_row(store, 1, 62, OLD + 900, running=True, needsInput=True)
+    worker_row(store, 0, 63, OLD + 940, running=True)
+    worker_row(store, 0, 63, OLD + 950, running=True, pendingApproval=True)
+    worker_row(store, 0, 63, CUT + 10, running=False)
+    waits = "SELECT * FROM wait_episode ORDER BY wait_id"
+    before = query(store, waits)
+    assert len(before) == 3
+    run_purge(store, CUT, CLOCK_AT_CUT)
+    kept = query(store, waits)
+    assert [row for row in before if row[7] is None or row[7] >= CUT] == kept
+    assert len(kept) == 2
+    starts = {int(row[6]) for row in kept}
+    assert starts <= {int(r[0]) for r in query(store, "SELECT seq FROM observation")}
+    rebuild_projection(store, as_of_ms=NEW)
+    assert query(store, waits) == kept

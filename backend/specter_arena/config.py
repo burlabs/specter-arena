@@ -46,6 +46,8 @@ def probe_enabled(environ: Mapping[str, str] | None = None, root: Path | None = 
 MANIFEST_FILE = "app.json"
 OWN_API_ENTRY = "/apps/specter-arena/api/*"
 AGENTS_API_ENTRY = "/api/agents"
+# Read-only schedule for night patrols (FP-67). Optional: not in REQUIRED_API_PATHS.
+CRONS_API_ENTRY = "=/api/crons"
 REQUIRED_EVENTS = ("slots:user",)
 # Checked with `has_api`, so the own-namespace wildcard must admit the first path.
 REQUIRED_API_PATHS = ("/apps/specter-arena/api/ping", AGENTS_API_ENTRY)

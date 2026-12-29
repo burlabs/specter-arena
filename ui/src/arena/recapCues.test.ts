@@ -9,9 +9,13 @@ const timeline = buildTimeline(recap, 'today');
 const defeat = timeline.tasks[0]!.defeatAtMs!;
 
 describe('cues for the defeats the playhead walks across', () => {
+  it('names the task\'s own bot as the recipient', () => {
+    expect(crossings(defeat - 100, defeat + 100, timeline).map((cue) => cue.bindingId)).toEqual([timeline.tasks[0]!.task.bindingId]);
+  });
+
   it('celebrates a defeat crossed going forward, with the recorded XP', () => {
     expect(crossings(defeat - 100, defeat + 100, timeline)).toEqual([
-      { id: `${timeline.tasks[0]!.task.taskId}@${defeat}`, workId: timeline.tasks[0]!.task.taskId, title: expect.any(String), committedXp: 11, durationMs: expect.any(Number) },
+      { id: `${timeline.tasks[0]!.task.taskId}@${defeat}`, workId: timeline.tasks[0]!.task.taskId, bindingId: a.bindingId, committedXp: 11, durationMs: expect.any(Number) },
     ]);
   });
 

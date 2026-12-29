@@ -13,18 +13,20 @@ export type RecapState =
   | { status: 'failed'; kind: RecapKind; recap: null; failure: ArenaWorkFailure };
 
 /**
- * One GET of `recap.v1` for the period `kind` names in the browser's local zone, read when it mounts, when `kind` changes
+ * One GET of `recap.v1` for the period `kind` names in the browser's local zone (`away` takes its period as the second argument), read when it mounts, when `kind` changes
  * and on `refresh`. It never polls, so a recap is a fixed record. Any failure fails the whole read: no partial recap plays.
  */
-export function useRecap(kind: RecapKind): { state: RecapState; refresh: () => void } {
+export function useRecap(kind: RecapKind, away?: { fromMs: number; toMs: number }): { state: RecapState; refresh: () => void } {
   const api = useHostApi();
+  const awayFrom = away?.fromMs;
+  const awayTo = away?.toMs;
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<RecapState>({ status: 'loading', kind, recap: null, failure: null });
 
   useEffect(() => {
     let cancelled = false;
     setState({ status: 'loading', kind, recap: null, failure: null });
-    const period = periodOf(kind, Date.now());
+    const period = kind === 'away' && awayFrom !== undefined && awayTo !== undefined ? { fromMs: awayFrom, toMs: awayTo } : periodOf(kind as Exclude<RecapKind, 'away'>, Date.now());
     api
       .getJson<unknown>(recapPath(period.fromMs, period.toMs))
       .then(parseRecap)
@@ -35,7 +37,7 @@ export function useRecap(kind: RecapKind): { state: RecapState; refresh: () => v
     return () => {
       cancelled = true;
     };
-  }, [api, kind, attempt]);
+  }, [api, kind, attempt, awayFrom, awayTo]);
 
   const refresh = useCallback(() => setAttempt((count) => count + 1), []);
   return { state: state.kind === kind ? state : { status: 'loading', kind, recap: null, failure: null }, refresh };

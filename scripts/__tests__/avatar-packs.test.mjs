@@ -19,7 +19,7 @@ const gitBlobSha = (data) => createHash('sha1').update(`blob ${data.length}\0`).
 
 describe('avatar packs match the roster', () => {
   it('has one pack per hero and nothing else', () => {
-    assert.equal(heroes.length, 11);
+    assert.equal(heroes.length, 12);
     assert.equal(index.packCount, heroes.length);
     assert.deepEqual(
       index.packs.map((/** @type {{ id: string }} */ pack) => pack.id).sort(),

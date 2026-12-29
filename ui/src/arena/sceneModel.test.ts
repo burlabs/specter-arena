@@ -186,6 +186,10 @@ describe('FP-21 readings', () => {
     const loading = buildSceneModel(inputsOf({ roster: [known, unknown], xp: [xpOf(known, 50, 2)], xpStatus: 'loading' }));
     expect(loading.specters.map((specter) => specter.xpReading)).toEqual(['ready', 'loading']);
     expect(buildSceneModel(inputsOf({ roster: [unknown], xpStatus: 'failed' })).specters[0]?.xpReading).toBe('failed');
+    const truncated = buildSceneModel(inputsOf({ roster: [known, unknown], xp: [xpOf(known, 50, 2)], xpTruncated: true }));
+    expect(truncated.specters.map((specter) => specter.xpReading)).toEqual(['ready', 'failed']);
+    expect(buildSceneModel(inputsOf({ roster: [unknown], xpStatus: 'loading', xpTruncated: true })).specters[0]?.xpReading).toBe('loading');
+    expect(buildSceneModel(inputsOf({ roster: [unknown], xpTruncated: false })).specters[0]?.xpReading).toBe('ready');
     expect(buildSceneModel(inputsOf({ roster: [unknown] })).specters[0]?.xpReading).toBe('ready');
   });
 

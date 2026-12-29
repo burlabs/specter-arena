@@ -27,7 +27,7 @@ def test_boot_returns_a_started_service(store: Store) -> None:
     async def scenario() -> None:
         service = await boot_specters(store)
         assert isinstance(service, SpecterService)
-        assert len((await service.list_portraits())["items"]) == 11
+        assert len((await service.list_portraits())["items"]) == 12
         await service.close()
 
     asyncio.run(scenario())

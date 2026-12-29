@@ -11,6 +11,7 @@ from .fold import (
     CHAT_DONE,
     ROW_IDLE,
     START_EVENTS,
+    UNTRACKED,
     WORKER,
     AttemptRow,
     BotStateRow,
@@ -20,13 +21,16 @@ from .fold import (
     fold_event,
     fold_row,
     predates_event_start,
+    resumed_worker,
     worker_step,
 )
 from .guard import translate_errors
 from .records import ObservationIn, RebuildReport
 from .runs import bump_revision
 from .store import Store
+from .tracking_change import newest_change
 from .validate import is_time_ms
+from .waits import end_waits, wait_step
 
 _STATE_COLUMNS = (
     "binding_id, dm_slot_key, running, turn, turn_gen, pending_approval, needs_input,"
@@ -170,18 +174,22 @@ def apply_observation(conn: sqlite3.Connection, obs: FoldObs) -> None:
     """Fold one stored observation into `bot_state`, `attempt`; shared by ingest and rebuild."""
     if obs.kind == "row-change":
         _apply_row(conn, obs)
+    elif obs.event_type == UNTRACKED:
+        _apply_untracked(conn, obs)
     else:
         _apply_event(conn, obs)
 
 
 def _apply_row(conn: sqlite3.Connection, obs: FoldObs) -> None:
     if not obs.is_bot_slot:
-        _save_attempt(conn, worker_step(_worker_attempt(conn, obs.binding_id, obs.slot_key), obs))
+        _apply_worker_row(conn, obs)
+        wait_step(conn, obs)
         return
     previous = _load_state(conn, obs.binding_id)
     folded = fold_row(previous, obs)
     if folded is None:
         return
+    wait_step(conn, obs)
     _save_state(conn, folded)
     open_attempt = _open_bot_turn(conn, obs.binding_id)
     if predates_event_start(previous, obs, folded.running, open_attempt):
@@ -189,6 +197,17 @@ def _apply_row(conn: sqlite3.Connection, obs: FoldObs) -> None:
     step = bot_turn_step(open_attempt, obs, folded.running, ROW_IDLE)
     if step is not None:
         _save_attempt(conn, step)
+
+
+def _apply_worker_row(conn: sqlite3.Connection, obs: FoldObs) -> None:
+    existing, suffix = _worker_attempt(conn, obs.binding_id, obs.slot_key), ""
+    change = newest_change(conn, obs.binding_id, obs.seq)
+    if change is not None:
+        resumed = resumed_worker(existing, obs, change.after_seq, change.since_ms)
+        if resumed is None:
+            return
+        existing, suffix = resumed
+    _save_attempt(conn, worker_step(existing, obs, suffix))
 
 
 def _apply_event(conn: sqlite3.Connection, obs: FoldObs) -> None:
@@ -208,6 +227,18 @@ def _apply_event(conn: sqlite3.Connection, obs: FoldObs) -> None:
             step = bot_turn_step(open_attempt, obs, None, CHAT_DONE)
             if step is not None:
                 _save_attempt(conn, step)
+
+
+def _apply_untracked(conn: sqlite3.Connection, obs: FoldObs) -> None:
+    """The owner untracked the bot (FP-70): its open attempts and waits end here, and its state is
+    dropped so that the first row after "Track again" starts from nothing."""
+    conn.execute(
+        "UPDATE attempt SET running = 0, ended_ms = max(started_ms, ?), ended_seq = ?,"
+        " end_signal = ? WHERE binding_id = ? AND running = 1",
+        (obs.received_at_ms, obs.seq, UNTRACKED, obs.binding_id),
+    )
+    end_waits(conn, obs)
+    conn.execute("DELETE FROM bot_state WHERE binding_id = ?", (obs.binding_id,))
 
 
 def touch_slot_seen(
@@ -263,7 +294,8 @@ def touch_duplicate(conn: sqlite3.Connection, binding_id: str, item: Observation
 
 
 def rebuild_projection(store: Store, *, as_of_ms: int) -> RebuildReport:
-    """Empty `bot_state` and `attempt` and refold every stored observation in `seq` order.
+    """Empty `bot_state`, `attempt` and `wait_episode` and refold every stored observation in
+    `seq` order. A first wait fill still owed is done by the same refold.
 
     Reads only the store; `as_of_ms` is echoed and never used by the fold. `slot_seen` and the
     run and coverage tables are bookkeeping that cannot be recomputed and are left alone.
@@ -271,6 +303,8 @@ def rebuild_projection(store: Store, *, as_of_ms: int) -> RebuildReport:
     if not is_time_ms(as_of_ms):
         raise StoreUsageError("as_of_ms must be a non-negative integer")
     with translate_errors(), store.write() as conn:
+        conn.execute("DELETE FROM wait_episode")
+        conn.execute("DELETE FROM wait_fill")
         conn.execute("DELETE FROM attempt")
         conn.execute("DELETE FROM bot_state")
         rows = conn.execute(

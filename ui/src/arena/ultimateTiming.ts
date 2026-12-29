@@ -1,4 +1,9 @@
+import { HERO_IDS } from '../contracts/types';
 import type { HeroId } from '../contracts/types';
+
+/** Every hero except Vi, whose Ultimate sheets are separate, unscheduled work (FP-64-F1). Adding Vi here without a timing row, names row and sheets is a compile error. */
+export type UltimateHeroId = Exclude<HeroId, 'vi'>;
+export const ULTIMATE_HERO_IDS: readonly UltimateHeroId[] = HERO_IDS.filter((id): id is UltimateHeroId => id !== 'vi');
 
 /** How long each of the five phases of one Ultimate lasts, in milliseconds. Presentation only: it never reaches the backend. */
 export interface UltimatePhases {
@@ -15,7 +20,7 @@ export interface UltimateTiming extends UltimatePhases {
 }
 
 /** One row per hero. Totals run 1.2 to 2.1 s and every impact lands before 1.3 s; every launch is at least 120 ms so its 6 frames are at least 20 ms each. */
-export const ULTIMATE_TIMING: Readonly<Record<HeroId, UltimateTiming>> = {
+export const ULTIMATE_TIMING: Readonly<Record<UltimateHeroId, UltimateTiming>> = {
   vell: { charge: 300, launch: 150, flight: 500, impact: 350, dissipate: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
   stitch: { charge: 220, launch: 120, flight: 320, impact: 330, dissipate: 280, easing: 'cubic-bezier(0.1, 0.7, 0.3, 1)' },
   reeve: { charge: 420, launch: 180, flight: 560, impact: 350, dissipate: 320, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
@@ -30,7 +35,7 @@ export const ULTIMATE_TIMING: Readonly<Record<HeroId, UltimateTiming>> = {
 };
 
 /** A hero id a newer backend adds has no row, so it never plays an Ultimate. */
-export const ultimateTimingOf = (heroId: string): UltimateTiming | null => (Object.hasOwn(ULTIMATE_TIMING, heroId) ? ULTIMATE_TIMING[heroId as HeroId] : null);
+export const ultimateTimingOf = (heroId: string): UltimateTiming | null => (Object.hasOwn(ULTIMATE_TIMING, heroId) ? ULTIMATE_TIMING[heroId as UltimateHeroId] : null);
 
 /** From the start of the exchange to the moment the projectile lands. */
 export const ultimateImpactMs = (timing: UltimatePhases): number => timing.charge + timing.launch + timing.flight;

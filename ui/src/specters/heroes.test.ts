@@ -16,10 +16,11 @@ const EXPORT_ANCHORS: Record<string, [number, number]> = {
   lume: [0.49503801, 0.90039062],
   moss: [0.56576046, 0.90039062],
   bur: [0.5, 0.90039062],
+  vi: [0.499, 0.9082],
 };
 
 /** The export's idle loop lengths in `src/index.css`. */
-const EXPORT_IDLE_MS: Record<string, number> = { reeve: 1800, vell: 2000, stitch: 1750, poly: 2200, rattle: 1850, ember: 1450, shard: 2400, tide: 1900, lume: 2100, moss: 2000, bur: 1800 };
+const EXPORT_IDLE_MS: Record<string, number> = { reeve: 1800, vell: 2000, stitch: 1750, poly: 2200, rattle: 1850, ember: 1450, shard: 2400, tide: 1900, lume: 2100, moss: 2000, bur: 1800, vi: 1700 };
 
 describe('heroes', () => {
   it('has an anchor and an idle length for every hero id, and nothing else', () => {
@@ -42,7 +43,13 @@ describe('heroes', () => {
     }
   });
 
-  it('equals the anchors and idle lengths of the export', () => {
+  it('stands Vi at the measured anchor, not the centre', () => {
+    expect(anchorOf('vi')).toEqual([0.499, 0.9082]);
+    expect(anchorOf('vi')).not.toBe(CENTER_ANCHOR);
+    expect(HERO_ANCHORS.vi[1]).not.toBe(0.90039062);
+  });
+
+  it('equals the anchors and idle lengths of the export (plus the measured Vi rows)', () => {
     expect(HERO_ANCHORS).toEqual(EXPORT_ANCHORS);
     expect(HERO_IDLE_MS).toEqual(EXPORT_IDLE_MS);
   });

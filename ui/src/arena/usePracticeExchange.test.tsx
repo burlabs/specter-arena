@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PRACTICE_HERO, PRACTICE_TARGET, usePracticeExchange } from './usePracticeExchange';
+import { resolveAbilities } from './abilityEligibility';
+import { PRACTICE_ABILITIES, PRACTICE_HERO, PRACTICE_TARGET, practiceAbilitiesOf, usePracticeExchange } from './usePracticeExchange';
 
 const status = vi.hoisted(() => ({ value: 'idle' as 'idle' | 'loading' | 'ready' | 'failed' }));
 vi.mock('./ultimateAssets', async (importOriginal) => ({ ...(await importOriginal<typeof import('./ultimateAssets')>()), ultimateStatusOf: () => status.value }));
@@ -43,6 +44,27 @@ describe('usePracticeExchange', () => {
   });
 });
 
+describe('usePracticeExchange with a Bot\'s own abilities', () => {
+  const bot = (level: number) => resolveAbilities({ bindingId: 'bot', level, xpReading: 'ready', mode: 'live' });
+
+  it('refuses a locked Cast and plays Attack at level 1', () => {
+    const { result } = renderHook(() => usePracticeExchange('vell', 'patchling', true, bot(1)));
+    act(() => result.current.play('cast'));
+    expect(result.current.playing).toBe(false);
+    act(() => result.current.play('attack'));
+    expect(result.current.snapshot.heroes.get(PRACTICE_HERO)?.kind).toBe('attack');
+  });
+
+  it('plays Cast at level 2 and refuses an Ultimate before level 5 even when its sheets are ready', () => {
+    status.value = 'ready';
+    const { result } = renderHook(() => usePracticeExchange('vell', 'patchling', true, bot(2)));
+    act(() => result.current.play('ultimate'));
+    expect(result.current.playing).toBe(false);
+    act(() => result.current.play('cast'));
+    expect(result.current.snapshot.heroes.get(PRACTICE_HERO)?.kind).toBe('cast');
+  });
+});
+
 describe('usePracticeExchange Ultimate', () => {
   it('plays a full Ultimate once the hero sheets are ready, ignores a press while it plays, and ends after the last strike', async () => {
     status.value = 'ready';
@@ -77,5 +99,26 @@ describe('usePracticeExchange Ultimate', () => {
     const unknown = renderHook(() => usePracticeExchange('not-a-hero', 'patchling', true));
     act(() => unknown.result.current.play('ultimate'));
     expect(unknown.result.current.playing).toBe(false);
+  });
+});
+
+describe('usePracticeExchange for a hero with no Ultimate', () => {
+  it('starts no Ultimate even when sheets read as ready, and leaves Cast playable', () => {
+    status.value = 'ready';
+    const { result } = renderHook(() => usePracticeExchange('newcomer', 'patchling', true));
+    act(() => result.current.play('ultimate'));
+    expect(result.current.playing).toBe(false);
+  });
+
+  it('keeps Attack refused for a hero with no combat timing, as before', () => {
+    const { result } = renderHook(() => usePracticeExchange('newcomer', 'patchling', true));
+    act(() => result.current.play('attack'));
+    expect(result.current.playing).toBe(false);
+  });
+
+  it('derives practice abilities from the hero', () => {
+    expect(practiceAbilitiesOf('newcomer').statuses.find((entry) => entry.id === 'ultimate')?.state).toBe('not-implemented');
+    expect(practiceAbilitiesOf('vell').statuses.find((entry) => entry.id === 'ultimate')?.state).toBe('available');
+    expect(PRACTICE_ABILITIES).toEqual(practiceAbilitiesOf(undefined));
   });
 });

@@ -31,6 +31,16 @@ describe('usePolled', () => {
     expect(load).toHaveBeenCalledTimes(3);
   });
 
+  it('polls at the interval it is given instead of POLL_MS', async () => {
+    const load = vi.fn().mockResolvedValue('a');
+    renderHook(() => usePolled(load, 'k', 30_000));
+    await flush();
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   it('skips ticks while hidden and refreshes once on becoming visible', async () => {
     const load = vi.fn().mockResolvedValue('a');
     renderHook(() => usePolled(load, 'k'));

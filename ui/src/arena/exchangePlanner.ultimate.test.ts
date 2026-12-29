@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HERO_IDS } from '../contracts/types';
 import { EMPTY_SIGNATURE, EMPTY_SNAPSHOT, advance, build, initialPlanner, plannerInputOf, signatureOf, snapshotOf } from './exchangePlanner';
 import type { Exchange, Pair, PlannerState } from './exchangePlanner';
+import { resolveAbilities } from './abilityEligibility';
 import { COUNTER_GAP_MS, FLINCH_MS, HERO_COMBAT, MINION_COUNTER } from './heroCombat';
 import { MINION_DURATIONS_MS } from './AnimatedMinion';
-import { ULTIMATE_GESTURE_TAIL_MS, ULTIMATE_TIMING, ultimateImpactMs, ultimateTotalMs } from './ultimateTiming';
+import { ULTIMATE_GESTURE_TAIL_MS, ULTIMATE_HERO_IDS, ULTIMATE_TIMING, ultimateImpactMs, ultimateTotalMs } from './ultimateTiming';
 
 vi.mock('./ultimateTiming', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./ultimateTiming')>();
   return { ...actual, ultimateTimingOf: (heroId: string) => (heroId === 'ember' ? null : actual.ultimateTimingOf(heroId)) };
 });
 
-const pairOf = (heroId: string, minionType: 'patchling' | 'patchbrute' = 'patchling'): Pair => ({ key: 'b:w1', bindingId: 'b', heroId, workId: 'w1', minionType });
+const pairOf = (heroId: string, minionType: 'patchling' | 'patchbrute' = 'patchling'): Pair => ({ key: 'b:w1', bindingId: 'b', heroId, workId: 'w1', minionType, abilities: resolveAbilities({ bindingId: 'b', level: 5, xpReading: 'ready', mode: 'live' }) });
 const withActive = (...active: Exchange[]): PlannerState => ({ ...initialPlanner(), active });
 
 describe('build for an Ultimate', () => {
-  it.each(HERO_IDS.filter((id) => id !== 'ember'))('lays %s out from its phase table, with the minion hit at the impact time', (heroId) => {
+  it.each(ULTIMATE_HERO_IDS.filter((id) => id !== 'ember'))('lays %s out from its phase table, with the minion hit at the impact time', (heroId) => {
     const timing = ULTIMATE_TIMING[heroId];
     const x = build(1, 'ultimate', pairOf(heroId), 'w1', 'patchling', 10_000, false);
     expect(x.kind).toBe('ultimate');
@@ -38,7 +38,7 @@ describe('build for an Ultimate', () => {
     expect(x.counterImpactMs).toBe(x.counterStartMs + MINION_COUNTER.patchling.impact);
     expect(x.flinchEndMs).toBe(x.counterImpactMs + FLINCH_MS);
     expect(x.endMs).toBe(2_010);
-    for (const heroId of HERO_IDS.filter((id) => id !== 'ember')) {
+    for (const heroId of ULTIMATE_HERO_IDS.filter((id) => id !== 'ember')) {
       const built = build(1, 'ultimate', pairOf(heroId, 'patchbrute'), 'w1', 'patchbrute', 0, false);
       expect(built.endMs).toBeGreaterThanOrEqual(built.fxEndMs);
       expect(built.endMs).toBe(Math.max(built.counterEndMs, built.flinchEndMs, built.fxEndMs));

@@ -11,6 +11,7 @@ import type { ArenaSelection } from './selection';
 import { asPortraitRecord } from './specterShape';
 import type { ArenaSpecter } from './specterShape';
 import { Button } from '../observatory/ui';
+import { ArenaRailTray } from './ArenaRailTray';
 import { CollapsedLabel } from './CollapsedLabel';
 
 /** Whether the Specters read has finished. While it has not, "no Specter yet" would be a guess. */
@@ -74,6 +75,7 @@ export function ArenaRail({ model, bots, specters, xp, selection, onSelect, open
       <Button variant="ghost" aria-expanded={open} aria-controls="sa-arena-rail-body" aria-label={open ? undefined : HUD.railShow} onClick={onToggle}>
         {open ? HUD.railHide : <CollapsedLabel glyph="›" text={HUD.railShow} />}
       </Button>
+      {!open && <ArenaRailTray model={model} bots={bots} specters={specters} selection={selection} onSelect={onSelect} />}
       <div id="sa-arena-rail-body" className="sa-arena-rail__body" hidden={!open}>
         <ul className="sa-arena-rail__list">
           {heroed.map((specter) => (

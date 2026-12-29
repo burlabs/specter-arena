@@ -1,17 +1,10 @@
 import { RECAP_COVERAGE_KEYS, RECAP_KEYS, RECAP_SPAN_KEYS } from '../contracts/types';
 import type { RecapSpanV1, RecapV1, TaskItemV1 } from '../contracts/types';
-import { isTaskItem } from '../tasks/model';
+import { hasExactKeys, isMs, isObject, isTaskItem } from '../tasks/model';
 import { ShapeError } from '../work/model';
 
 export const RECAP_TASK_CAP = 1000;
 const NOT_COLLECTED_REASONS: readonly string[] = ['paused', 'collector-gap', 'no-collector', 'before-first-run', 'purged'];
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isMs = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-const hasExactKeys = (value: Record<string, unknown>, keys: Record<string, true>): boolean => {
-  const names = Object.keys(keys);
-  return Object.keys(value).length === names.length && names.every((name) => name in value);
-};
 
 const bad = (what: string): never => {
   throw new ShapeError(`unexpected recap body: ${what}`);

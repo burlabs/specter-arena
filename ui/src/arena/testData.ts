@@ -1,6 +1,8 @@
+import { fireEvent, within } from '@testing-library/react';
 import { HERO_IDS } from '../contracts/types';
-import type { RosterItemV1, SpecterV2, TaskItemV1, XpSummaryV2 } from '../contracts/types';
+import type { RosterItemV1, TaskItemV1, XpSummaryV2 } from '../contracts/types';
 import { sizeClassOf } from '../tasks/model';
+import type { ArenaSpecter } from './specterShape';
 import type { SceneInputs } from './sceneModel';
 
 export const NOW = 1_794_916_800_000;
@@ -72,11 +74,10 @@ export const notCreditedOf = (n: number, bot: RosterItemV1, reason: 'unknown-ter
 const DEFAULT_PORTRAIT_ASSET = `ast_${'0'.repeat(24)}`;
 
 /** A hero for a bot: assignment follows the bot number so each bot in a test has its own hero. */
-export const specterOf = (bot: RosterItemV1, name: string, assetId: string | null = null): SpecterV2 => {
+export const specterOf = (bot: RosterItemV1, name: string, assetId: string | null = null): ArenaSpecter => {
   const assignment = (Number.parseInt(bot.bindingId.slice(-4), 10) || 1) - 1;
   const heroId = HERO_IDS[assignment % HERO_IDS.length] ?? 'vell';
   return {
-    contractVersion: 2,
     bindingId: bot.bindingId,
     version: assetId === null ? 0 : 1,
     heroId,
@@ -108,3 +109,12 @@ export const xpOf = (bot: RosterItemV1, totalXp: number, level: number): XpSumma
 });
 
 export const inputsOf = (extra: Partial<SceneInputs> = {}): SceneInputs => ({ mode: 'FIXTURE', nowMs: NOW, roster: [], specters: [], xp: [], tasks: [], ...extra });
+
+/** Opens the collapsed section whose summary reads `name`, the way a toggle event does. Returns its `<details>`. */
+export function openSection(root: HTMLElement, name: string): HTMLDetailsElement {
+  const details = within(root).getByText(name, { selector: 'summary' }).closest('details');
+  if (details === null) throw new Error(`no section named ${name}`);
+  details.open = true;
+  fireEvent(details, new Event('toggle'));
+  return details;
+}

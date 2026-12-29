@@ -38,6 +38,7 @@ export const ARENA = {
   emptyRosterTitle: 'No bots are on the roster yet',
   emptyRosterBody: 'The collector has not seen any Kiro Crew bots. Create or open a bot in Crew, then refresh.',
   noWork: 'No tasks are on the field.',
+  unknownBot: 'A bot not on the roster',
   staleBanner: 'Showing data from',
   retry: 'Retry',
   unsupportedTitle: 'Tasks are not available on this backend',
@@ -81,10 +82,36 @@ export const HUD = {
   resume: 'Resume animation',
   minimapShow: 'Show overview',
   minimapHide: 'Hide overview',
+  minimapCovered: 'Overview hidden',
   railShow: 'Show Specter rail',
   railHide: 'Hide Specter rail',
-  inspectorShow: 'Show inspector',
-  inspectorHide: 'Hide inspector',
+} as const;
+
+export const STATUS = {
+  label: 'Arena status',
+  calm: 'No active warnings',
+  more: (count: number): string => `+${count} more`,
+  collectorPaused: 'Collection paused',
+  staleData: 'Showing older data',
+  readForbidden: 'Tasks not permitted',
+  coverageGap: (count: number): string => `${count} ${count === 1 ? 'bot has' : 'bots have'} a collection gap`,
+  coverageUnknown: (count: number): string => `${count} ${count === 1 ? 'bot is' : 'bots are'} unknown`,
+  rosterPartial: 'Partial roster',
+  tasksTruncated: 'Task list truncated',
+  tasksNotDrawn: (count: number): string => `${count} ${count === 1 ? 'task' : 'tasks'} not drawn`,
+  xpUnavailable: 'XP unavailable',
+  specterUnavailable: 'Specters unavailable',
+} as const;
+
+export const TOOLBAR = {
+  label: 'Arena toolbar',
+  listShow: 'List',
+  listHide: 'Hide list',
+  tray: 'Specter tray',
+} as const;
+
+export const OPS = {
+  summary: 'Operational details',
 } as const;
 
 export const MODE = {
@@ -103,11 +130,6 @@ export const FILTERS = [
 
 export type FilterValue = (typeof FILTERS)[number]['value'];
 
-export const CUE = {
-  eyebrow: 'Task closed',
-  title: 'Task credited',
-} as const;
-
 export const INSPECTOR = {
   region: 'Encounter inspector',
   close: 'Close inspector',
@@ -119,7 +141,6 @@ export const INSPECTOR = {
   failedTitle: 'Evidence could not be loaded',
   failedBody: 'Nothing shown earlier is kept. Retry in a moment.',
   retry: 'Retry',
-  defeated: 'Defeated',
   committedXp: (xp: number): string => `${xp} XP credited`,
   handoffHeading: 'Reach Crew',
   summaryHeading: 'Diagnostic summary',
@@ -130,6 +151,19 @@ export const INSPECTOR = {
   summaryHelp: 'Ids, states, times and counts only. No notes, names, links or message text.',
   specterFiction: 'Fiction, written for this Specter',
   openWork: 'Open tasks',
+  currentTask: 'Current task',
+  diagnostics: 'Diagnostics and Crew links',
+  moreTasks: (count: number): string => `+${count} more`,
+  abilities: 'Abilities',
+  notAvailableYet: 'Not available yet',
+  unlocked: 'Unlocked',
+  unlocksAt: (level: number): string => `Unlocks at Lv. ${level}`,
+  levelNotKnown: 'Unavailable until the level is read',
+  recapAttackOnly: 'Not used in recorded combat',
+  viewProfile: 'View full profile',
+  aboutSpecter: 'About this Specter',
+  coverageActivity: 'Coverage and activity',
+  taskDetails: 'Task details',
   noOpenWork: 'No open task is linked to this Specter.',
   attempts: 'Attempts',
   coverage: 'Coverage',
@@ -149,3 +183,27 @@ export function levelXpText(reading: 'ready' | 'loading' | 'failed', level: numb
   if (reading === 'failed') return ARENA.xpUnavailable;
   return `${ARENA.level(level)} · ${ARENA.xpCommitted(xp)}${suffix}`;
 }
+
+/** FP-65 Needs you words. A wait that ends says only "No longer waiting": never approved, answered or expired. */
+export const WAITS = {
+  panelHeading: 'Needs you',
+  guideButton: 'What the emblems mean',
+  reason: { 'approval-pending': 'Needs approval', 'question-pending': 'Has a question' },
+  helperReason: { 'approval-pending': 'Helper needs approval', 'question-pending': 'Helper has a question' },
+  freed: 'No longer waiting',
+  showAll: (count: number): string => `Show all ${count}`,
+  showFewer: 'Show fewer',
+  stale: 'Waits could not be refreshed, so this list may be out of date.',
+  unknown: (count: number): string => `${count} ${count === 1 ? 'chat has' : 'chats have'} no recent reading.`,
+  rowHint: 'Opens the chat in Crew.',
+  announce: (parts: readonly string[]): string => parts.join('. '),
+  bound: (reason: string, elapsed: string): string => `${reason}, ${elapsed}`,
+  wisp: (reason: string): string => `${reason} (helper)`,
+} as const;
+
+/** FP-69 Warband words. A helper that pauses is resting: never done, finished or failed, and never with a run length. */
+export const WARBAND = {
+  totals: (total: number, parts: readonly string[]): string => `${total} helper${total === 1 ? '' : 's'}: ${parts.join(', ')}`,
+  stale: 'This list may be incomplete or out of date.',
+  guide: 'Spirits are helper chats: open eyes working, closed eyes resting, dashed unknown.',
+} as const;

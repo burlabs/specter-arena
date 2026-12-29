@@ -6,6 +6,9 @@ export function appApiPath(suffix: `/${string}`): string {
 
 export const PING_PATH = appApiPath('/ping');
 
+/** Crew's own schedule list, granted as the exact path `=/api/crons` (FP-67). GET only; used by `patrols/useSchedule.ts` alone. */
+export const SCHEDULE_PATH = '/api/crons';
+
 export const ROSTER_PATH = appApiPath('/roster');
 
 function withQuery(path: string, params: Record<string, string | number | null | undefined>): string {
@@ -65,6 +68,15 @@ export const taskPath = (taskId: string): string => appApiPath(`/tasks/${enc(tas
 export const RECAP_PATH = appApiPath('/recap');
 /** `recap.v1` for one period, both ends in epoch milliseconds. GET only. */
 export const recapPath = (fromMs: number, toMs: number): string => withQuery(RECAP_PATH, { fromMs, toMs });
+export const WAITS_PATH = appApiPath('/waits');
+/** `waits.v1`: the open waits, or with both ends the waits that overlap a period. GET only. */
+export const waitsPath = (period: { fromMs: number; toMs: number } | null = null): string =>
+  period === null ? WAITS_PATH : withQuery(WAITS_PATH, { fromMs: period.fromMs, toMs: period.toMs });
+/** `warbands.v1`: the helper chats of every Bot. GET only. */
+export const warbandsPath = (): string => appApiPath('/warbands');
+export const TRACKING_PATH = appApiPath('/tracking');
+/** `POST` tracks the bot again, or hides it and stops observing it; both answer `tracking.v1`. */
+export const trackingChangePath = (bindingId: string, tracked: boolean): string => appApiPath(`/roster/${enc(bindingId)}/${tracked ? '' : 'un'}track`);
 export const xpHistoryPath = (bindingId: string, limit = 50, cursor: string | null = null): string =>
   withQuery(appApiPath(`/roster/${enc(bindingId)}/xp`), { limit, cursor });
 

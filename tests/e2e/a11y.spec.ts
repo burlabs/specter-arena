@@ -6,7 +6,7 @@ import { gotoRoster } from './support';
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
-const SECTIONS = ['Arena', 'Roster', 'Specters', 'Data'] as const;
+const SECTIONS = ['Arena', 'Roster', 'Data'] as const;
 
 const sectionTab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name });
 const rosterList = (page: Page) => page.getByRole('list', { name: 'Bots' });
@@ -44,9 +44,10 @@ test('AX-2 selected states have no violation: bot, Specter, and every Arena toke
   await expect(page.getByRole('button', { name: 'Change avatar' })).toBeVisible();
   expect(await violations(page), 'Specter tab of the bot detail').toEqual([]);
 
-  await sectionTab(page, 'Specters').click();
-  await expect(page.getByRole('region', { name: 'Specter showcase' })).toBeVisible();
-  expect(await violations(page), 'Specter showcase').toEqual([]);
+  await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+  await expect(page.getByRole('region', { name: 'Specter designs' })).toBeVisible();
+  expect(await violations(page), 'Specter designs').toEqual([]);
 
   await sectionTab(page, 'Arena').click();
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
@@ -95,6 +96,7 @@ test('AX-4 with forced colors on, a keyboard-focused tab, button, link and searc
   }
   await sectionTab(page, 'Arena').click();
   await page.locator('[data-sprite="enemy"]').first().click();
+  await page.getByRole('complementary', { name: 'Encounter inspector' }).getByText('Task details', { exact: true }).click();
   const handoff = page.locator('a[data-handoff="open-bots"]');
   await handoff.focus();
   await page.keyboard.press('Shift+Tab');
@@ -103,22 +105,26 @@ test('AX-4 with forced colors on, a keyboard-focused tab, button, link and searc
   expect((await outline(handoff)).style).not.toBe('none');
 });
 
-test('AX-5 with reduced motion requested, Roster, Specters and Arena run no animation', async ({ page }) => {
+test('AX-5 with reduced motion requested, Roster, Specter designs and Arena run no animation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 'arena');
-  for (const section of ['Roster', 'Specters', 'Arena'] as const) {
+  for (const section of ['Roster', 'Arena'] as const) {
     await sectionTab(page, section).click();
     await expect(page.getByRole('tabpanel', { name: section })).toBeVisible();
     await page.waitForTimeout(300);
     expect(await page.evaluate(() => document.getAnimations().length), section).toBe(0);
   }
+  await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+  await expect(page.getByRole('region', { name: 'Specter designs' })).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.getAnimations().length), 'Specter designs').toBe(0);
 });
 
-test('AX-6 one keyboard-only pass reaches all four tabs and moves focus into each panel', async ({ page }) => {
+test('AX-6 one keyboard-only pass reaches all three tabs and moves focus into each panel', async ({ page }) => {
   await open(page, 'arena');
   const ready: Record<(typeof SECTIONS)[number], Locator> = {
     Roster: rosterList(page),
-    Specters: page.getByRole('region', { name: 'Specter showcase' }),
     Arena: page.getByRole('group', { name: 'Arena map' }),
     Data: page.getByRole('button', { name: 'Pause collection' }),
   };
@@ -137,10 +143,11 @@ test('AX-6 one keyboard-only pass reaches all four tabs and moves focus into eac
   await expect(sectionTab(page, 'Arena')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('AX-7 the Specter showcase and its states have no WCAG 2.1 A or AA axe violation', async ({ page }) => {
+test('AX-7 the Specter designs view and its states have no WCAG 2.1 A or AA axe violation', async ({ page }) => {
   await open(page, 'arena');
-  await sectionTab(page, 'Specters').click();
-  await expect(page.getByRole('region', { name: 'Specter showcase' })).toBeVisible();
+  await sectionTab(page, 'Roster').click();
+  await page.getByRole('button', { name: 'Browse Specter designs' }).click();
+  await expect(page.getByRole('region', { name: 'Specter designs' })).toBeVisible();
   expect(await violations(page), 'default').toEqual([]);
   await page.getByRole('radio', { name: /^Stitch/ }).check();
   await page.getByRole('button', { name: /^Bots with this Specter/ }).click();
@@ -154,9 +161,40 @@ test('AX-7 the Specter showcase and its states have no WCAG 2.1 A or AA axe viol
   expect(await violations(page), 'reduced motion').toEqual([]);
 });
 
+test('AX-9 FP-37 the Specter and task inspectors have no WCAG 2.1 A or AA axe violation, collapsed and with every section open', async ({ page }) => {
+  await page.goto('./?scenario=arena');
+  await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
+  await page.getByRole('button', { name: 'List' }).click();
+  const inspector = page.getByRole('complementary', { name: 'Encounter inspector' });
+  const openAll = async () => {
+    for (const summary of await inspector.locator('summary').all()) await summary.click();
+  };
+  await page.getByRole('table', { name: 'Specters' }).getByRole('button', { name: 'Atlas', exact: true }).click();
+  await expect(inspector.getByRole('heading', { level: 2, name: 'Atlas' })).toBeVisible();
+  expect(await violations(page), 'specter inspector, sections closed').toEqual([]);
+  await openAll();
+  expect(await violations(page), 'specter inspector, sections open').toEqual([]);
+  await page.getByRole('table', { name: 'Tasks' }).getByRole('button').first().click();
+  await expect(inspector.getByRole('heading', { level: 3, name: 'Task evidence' })).toHaveCount(0);
+  expect(await violations(page), 'task inspector, details closed').toEqual([]);
+  await openAll();
+  await expect(inspector.getByRole('heading', { level: 3, name: 'Task evidence' })).toBeVisible();
+  expect(await violations(page), 'task inspector, details open').toEqual([]);
+});
+
 test('AX-8 FP-32 the Arena has no WCAG 2.1 A or AA axe violation while the Specters are being summoned', async ({ page }) => {
   await page.goto('./?scenario=arena');
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
   await expect(page.locator('.sa-hero__summon').first()).toBeAttached({ timeout: 4000 });
   expect(await violations(page), 'during the entrance').toEqual([]);
+});
+
+test('AX-FP65 the Arena with twelve waits and the emblem guide open has no WCAG 2.1 A or AA axe violation (FP-65-AC14, FP-65-AC18)', async ({ page }) => {
+  await gotoRoster(page, './?scenario=arena&waits=twelve');
+  await sectionTab(page, 'Arena').click();
+  await expect(page.getByRole('region', { name: 'Needs you' }).getByRole('button')).toHaveCount(12);
+  expect(await violations(page), 'Needs you').toEqual([]);
+  await page.getByRole('button', { name: 'What the emblems mean' }).click();
+  await expect(page.getByText('A question is waiting for you')).toBeVisible();
+  expect(await violations(page), 'emblem guide open').toEqual([]);
 });

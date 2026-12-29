@@ -2,6 +2,8 @@ import type { RecapSpanV1, RecapV1, TaskItemV1 } from '../contracts/types';
 import { MEDIUM_BELOW_MS, SMALL_BELOW_MS } from '../tasks/model';
 import type { RecapKind } from './recapPeriods';
 
+const DAY_MS = 86_400_000;
+
 /** The playback constants: play length, beat and minimum-stay times, and the shortest stretch that gets its own skip label. */
 export const TIMELINE = {
   MIN_PLAY_MS: 30_000,
@@ -170,7 +172,7 @@ export function buildTimeline(recap: RecapV1, kind: RecapKind): Timeline {
   const raw = rawSegments(recap, busy);
   const playable = recap.tasks.length > 0;
   const activeMs = busy.reduce((sum, [from, to]) => sum + (to - from), 0);
-  const maxPlay = kind === 'week' ? TIMELINE.MAX_PLAY_WEEK_MS : TIMELINE.MAX_PLAY_MS;
+  const maxPlay = kind === 'week' || (kind === 'away' && recap.toMs - recap.fromMs > DAY_MS) ? TIMELINE.MAX_PLAY_WEEK_MS : TIMELINE.MAX_PLAY_MS;
   const lengthMs = !playable || activeMs === 0 ? 0 : Math.min(maxPlay, Math.max(TIMELINE.MIN_PLAY_MS, activeMs / TIMELINE.ACTIVE_DIVISOR));
   const rate = lengthMs === 0 ? 1 : activeMs / lengthMs;
   const beatCount = raw.filter((segment) => segment.kind === 'beat').length;

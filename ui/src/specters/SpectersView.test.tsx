@@ -89,7 +89,7 @@ describe('SpectersView states', () => {
     render(<Harness />);
     expect(screen.getByRole('status').textContent).toBe('Loading Specters…');
     await flush();
-    expect(screen.getByRole('region', { name: 'Specter showcase' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Specter designs' })).toBeTruthy();
   });
 
   it('explains an old backend instead of showing an error', async () => {
@@ -115,7 +115,7 @@ describe('SpectersView states', () => {
 
   it('shows the heroes even when no bot is on the roster', async () => {
     await open('specters-none', { items: [] });
-    expect(heroNames()).toHaveLength(11);
+    expect(heroNames()).toHaveLength(12);
     expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Vell');
   });
 
@@ -133,9 +133,9 @@ describe('SpectersView states', () => {
 });
 
 describe('the hero strip and the stage', () => {
-  it('lists the 11 heroes with how many bots hold each, and starts on the first hero a bot holds', async () => {
+  it('lists the 12 heroes with how many bots hold each, and starts on the first hero a bot holds', async () => {
     await open('specters');
-    expect(heroNames()).toEqual(['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur']);
+    expect(heroNames()).toEqual(['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur', 'vi']);
     const group = within(screen.getByRole('radiogroup', { name: 'Heroes' }));
     expect(group.getByRole('radio', { name: 'Vell held by 1' })).toBeTruthy();
     expect(group.getByRole('radio', { name: 'Tide not held yet' })).toBeTruthy();
@@ -238,6 +238,14 @@ describe('the Ultimate button', () => {
   const sheets = () => [...stage().querySelectorAll<HTMLElement>('.sa-ult__sheet')];
   const minion = () => stage().querySelector('.sa-minion') as HTMLElement;
   const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  it('labels the practice stage Practice preview, says it touches no Bot’s level or unlocks, and names Exalted as coming later', async () => {
+    await open('specters');
+    expect(screen.getByText('Practice preview')).toBeTruthy();
+    expect(screen.getByText('Shows every implemented ability. It does not read or change any bot’s level or unlocks.')).toBeTruthy();
+    expect(screen.getByText('Exalted Ultimate: coming later.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Exalted/ })).toBeNull();
+  });
 
   it('names the Ultimate under the epithet and offers a third button beside Attack and Cast', async () => {
     await open('specters');
@@ -374,9 +382,21 @@ describe('the assign button', () => {
 
 describe('the avatar pack link', () => {
   const link = () => screen.getByRole('link', { name: /avatar pack$/ }) as HTMLAnchorElement;
+  const openAvatar = () => fireEvent.click(screen.getByRole('button', { name: 'Crew avatar' }));
+
+  it('keeps the pack steps and address behind a concise Crew avatar button', async () => {
+    await open('specters');
+    const button = screen.getByRole('button', { name: 'Crew avatar' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('link', { name: /avatar pack$/ })).toBeNull();
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(link().textContent).toBe('Download Vell’s avatar pack');
+  });
 
   it('says how to use the chosen hero as a Crew avatar and links to its pack file', async () => {
     await open('specters');
+    openAvatar();
     expect(screen.getByText('Use this Specter as your Crew avatar: download its avatar pack, then in Crew open Avatar → Customize → Library → Import.')).toBeTruthy();
     expect(link().textContent).toBe('Download Vell’s avatar pack');
     expect(link().href).toBe('https://github.com/burlabs/specter-arena/blob/main/avatar-packs/packs/specters-vell.pack.json');
@@ -386,11 +406,13 @@ describe('the avatar pack link', () => {
 
   it('shows the address as selectable text in case the link cannot open', async () => {
     await open('specters');
+    openAvatar();
     expect(screen.getByText('If the link does not open, copy this address:').querySelector('code')?.textContent).toBe(link().href);
   });
 
   it('follows the chosen hero and names bur in lowercase', async () => {
     await open('specters');
+    openAvatar();
     fireEvent.click(screen.getByRole('radio', { name: /^bur/ }));
     expect(link().textContent).toBe('Download bur’s avatar pack');
     expect(link().href).toBe('https://github.com/burlabs/specter-arena/blob/main/avatar-packs/packs/specters-bur.pack.json');
@@ -400,6 +422,7 @@ describe('the avatar pack link', () => {
     const post = vi.spyOn(useAppApi(), 'post');
     const get = vi.spyOn(useAppApi(), 'get');
     await open('specters');
+    openAvatar();
     const before = get.mock.calls.length;
     fireEvent.click(screen.getByRole('radio', { name: /^Stitch/ }));
     expect(link().href).toContain('specters-stitch.pack.json');

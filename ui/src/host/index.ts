@@ -11,10 +11,13 @@ export {
   PING_PATH,
   PORTRAITS_PATH,
   ROSTER_PATH,
+  SCHEDULE_PATH,
   SPECTERS_ASSIGNMENT_PATH,
   SPECTERS_PATH,
   RECAP_PATH,
   TASKS_PATH,
+  TRACKING_PATH,
+  WAITS_PATH,
   XP_PATH,
   XP_SUMMARIES_VIEW,
   appApiPath,
@@ -29,12 +32,15 @@ export {
   specterPortraitPath,
   taskPath,
   tasksPath,
+  trackingChangePath,
+  waitsPath,
+  warbandsPath,
   xpHistoryPath,
   xpPagedPath,
 } from './paths';
 export { HostApiError, useHostApi } from './useHostApi';
 export type { HostApi, HostSourceMode } from './useHostApi';
-export { useHostNavigate } from './useHostNavigate';
+export { chatPath, useHostNavigate } from './useHostNavigate';
 export type { HostPath } from './useHostNavigate';
 export { useSourceMode } from './useSourceMode';
 export type { SourceMode } from './useSourceMode';

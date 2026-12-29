@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:specter-arena:contract:warband-member:v1",
+  "title": "Warband member v1",
+  "description": "One helper chat a Bot started (FP-69). memberId is opaque, never a Crew id or chat key: an attempt id of attempt-item.v1, or an id of the same form. state is waiting (an open approval or question wait) or working (running), both only while the chat is freshly seen; unknown (running at its last reading, which is not fresh); or resting (not running, last changed within 30 minutes). resting is a pause: it never says the helper finished or how it went. sinceMs is an integer for waiting (the start of the wait) and resting (the last stored change) and null for working and unknown, because the store keeps no start of the current run; any other pairing is invalid. No chat key, title, tool name or text is carried (FP-69-AC08). A display fact: no XP, achievement or level reads it.",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "memberId": {
+      "type": "string",
+      "pattern": "^att_[0-9a-f]{24}$"
+    },
+    "bindingId": {
+      "$ref": "urn:specter-arena:contract:bot-binding:v1#/definitions/bindingId"
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "waiting",
+        "working",
+        "unknown",
+        "resting"
+      ]
+    },
+    "sinceMs": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "contractVersion",
+    "memberId",
+    "bindingId",
+    "state",
+    "sinceMs"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "state": {
+        "enum": [
+          "waiting",
+          "resting"
+        ]
+      }
+    },
+    "required": [
+      "state"
+    ]
+  },
+  "then": {
+    "properties": {
+      "sinceMs": {
+        "type": "integer"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "sinceMs": {
+        "type": "null"
+      }
+    }
+  }
+}

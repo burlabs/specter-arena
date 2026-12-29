@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Final
 
 HEROES_PATH: Final = Path(__file__).with_name("heroes.json")
-ROSTER_SIZE: Final = 11
+ROSTER_SIZE: Final = 12
 MAX_ORDINAL_ROMAN: Final = 3999
 LIMITS: Final[Mapping[str, int]] = {"name": 6, "epithet": 60, "personality": 220, "appearance": 200}
 _ID: Final = re.compile(r"[a-z]{2,12}")

@@ -888,3 +888,57 @@ def test_reclosing_changes_no_other_task_and_touches_no_migration(
         assert reclose_waiting_at_end(conn, START + 10 * MIN) == 1
     assert query(store, "SELECT * FROM task WHERE task_id = ?", other[0][0]) == other
     assert query(store, "SELECT count(*) FROM schema_migrations") == versions
+
+
+# ---- FP-69: a helper is a task from its first run --------------------------------------------
+
+
+def test_fp69_a_helper_has_no_task_before_its_first_run_and_is_credited_at_its_first_pause(
+    tmp_path: Path,
+) -> None:
+    """Crew first reports a helper chat idle, then running (FP-69-AC01, FP-69-AC02)."""
+    store, _ = covered_store(tmp_path)
+    beat(store, START)
+    worker_row(store, 0, 1, START, running=False)
+    beat(store, START + 1_000)
+    assert (tasks(store), award_total(store)) == ([], 0)
+    beat(store, START + 30_000)
+    worker_row(store, 0, 1, START + 30_000, running=True)
+    assert only(store)[2] == "open" and award_total(store) == 0
+    beat(store, START + 1_200_000)
+    worker_row(store, 0, 1, START + 1_200_000, running=False)
+    found = only(store)
+    assert (found[2], found[3], found[8]) == ("credited", "clean-end", 20)
+
+
+def test_fp69_a_helper_that_never_runs_never_has_a_task(tmp_path: Path) -> None:
+    store, _ = covered_store(tmp_path)
+    for step in range(3):
+        at = START + step * MIN
+        beat(store, at)
+        worker_row(store, 0, 1, at, running=False, lastActivityMs=at)
+    run_sweep(store, START + 3 * MIN)
+    assert (tasks(store), award_total(store)) == ([], 0)
+
+
+def test_fp69_a_helper_credited_before_its_run_keeps_its_task_after_the_upgrade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The task and award an older build wrote stay byte for byte (FP-69-AC03)."""
+    start = task_module._CANDIDATES.index("  AND (a.kind = 'bot-turn' OR a.running = 1")
+    end = task_module._CANDIDATES.index("  AND (t.task_id IS NULL OR t.running")
+    older = task_module._CANDIDATES[:start] + task_module._CANDIDATES[end:]
+    store, _ = covered_store(tmp_path)
+    beat(store, START)
+    with monkeypatch.context() as patch:
+        patch.setattr(task_module, "_CANDIDATES", older)
+        worker_row(store, 0, 1, START, running=False)
+        run_sweep(store, START)
+    assert only(store)[2] == "credited" and award_total(store) == 10
+    before = hashes(store)
+    run_sweep(store, START + MIN)
+    store.close()
+    store = open_store(tmp_path / "data")
+    run_sweep(store, START + MIN)
+    assert hashes(store) == before
+    store.close()

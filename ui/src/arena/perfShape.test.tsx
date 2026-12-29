@@ -1,5 +1,5 @@
 import { setArenaScenario } from '@kirocrew/app-sdk';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ObservatoryPage } from '../observatory/ObservatoryPage';
 
@@ -16,10 +16,11 @@ describe('arena-perf-1 shape (SC10-8)', () => {
     expect(container.querySelectorAll('[data-sprite="specter"]')).toHaveLength(20);
     expect(container.querySelectorAll('[data-sprite="enemy"]')).toHaveLength(80);
 
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
     const rows = (caption: string) => within(screen.getByRole('table', { name: caption })).getAllByRole('row').length - 1;
     expect(rows('Specters')).toBe(20);
     expect(rows('Tasks')).toBe(112);
-    expect(screen.getByText('32 more open tasks are listed below and not drawn in the scene.')).toBeTruthy();
+    expect(screen.getAllByText('32 more open tasks are listed below and not drawn in the scene.')).toHaveLength(2);
     expect(screen.getAllByText('Not drawn in the scene')).toHaveLength(32);
   });
 

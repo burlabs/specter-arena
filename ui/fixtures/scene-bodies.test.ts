@@ -30,9 +30,9 @@ describe('scene-bodies', () => {
   const BASE_KEYS = ['arena-map', 'minion-patchling-sprite', 'minion-patchbrute-sprite', 'minion-patchling-portrait', 'minion-patchbrute-portrait'];
   const HERO_KEYS = roster.heroes.flatMap((hero) => [hero.spriteKey, hero.thumbnailKey]);
 
-  it('serves 27 keys in the pinned order: the five base keys, then each hero sprite and thumbnail in roster order', () => {
+  it('serves 29 keys in the pinned order: the five base keys, then each hero sprite and thumbnail in roster order', () => {
     expect(SCENE_ASSET_KEYS_SERVED).toEqual([...BASE_KEYS, ...HERO_KEYS]);
-    expect(SCENE_ASSET_KEYS_SERVED).toHaveLength(27);
+    expect(SCENE_ASSET_KEYS_SERVED).toHaveLength(29);
   });
 
   it('serves every key, each valid under scene-asset.v1 with matching dimensions and length', async () => {
@@ -49,7 +49,7 @@ describe('scene-bodies', () => {
     }
   });
 
-  it('serves the 22 hero keys at 512 px for a sprite and 96 px for a thumbnail', async () => {
+  it('serves the 24 hero keys at 512 px for a sprite and 96 px for a thumbnail', async () => {
     for (const key of HERO_KEYS) {
       const body = (await (await get(key)).json()) as SceneAssetV1;
       const side = key.endsWith('-sprite') ? 512 : 96;

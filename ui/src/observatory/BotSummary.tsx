@@ -7,15 +7,26 @@ import { ConditionBadge } from './ConditionBadge';
 import { Time } from './Time';
 import { botCondition, nameOf, workerChips } from './model';
 
-export function BotSummary({ item, xp }: { item: RosterItemV1; xp: XpView }) {
+interface Props {
+  item: RosterItemV1;
+  xp: XpView;
+  /** Under a hero profile that already shows level and XP: the heading says "Current work" and the XP cards are left out. */
+  compact?: boolean;
+}
+
+export function BotSummary({ item, xp, compact = false }: Props) {
   const headingId = useId();
   const condition = botCondition(item.condition);
   const { coverage } = item;
   return (
     <section className="sa-detail" aria-labelledby={headingId}>
-      <h2 id={headingId} tabIndex={-1}>
-        {nameOf(item)}
-      </h2>
+      {compact ? (
+        <h3 id={headingId}>Current work</h3>
+      ) : (
+        <h2 id={headingId} tabIndex={-1}>
+          {nameOf(item)}
+        </h2>
+      )}
       <div className="sa-chips">
         <ConditionBadge view={condition} />
         {workerChips(item.workers).map((chip) => (
@@ -43,7 +54,7 @@ export function BotSummary({ item, xp }: { item: RosterItemV1; xp: XpView }) {
           Last observed <Time ms={item.lastObservedAtMs} />
         </p>
       </div>
-      <XpCards xp={xp} />
+      {!compact && <XpCards xp={xp} />}
     </section>
   );
 }

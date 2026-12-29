@@ -5,6 +5,7 @@ import type { RosterItemV1 } from '../contracts/types';
 import { rosterBody } from '@kirocrew/app-sdk';
 import { ArenaView } from './ArenaView';
 import { clearSceneArtCache } from './sceneAssetCache';
+import { specterOf } from './testData';
 
 const collector = { state: 'running', reasonCode: null, sinceMs: 1 };
 const bots: RosterItemV1[] = rosterBody('default').items;
@@ -17,7 +18,8 @@ const flush = async () => {
 const run = async (ms: number, step = 50) => {
   for (let elapsed = 0; elapsed < ms; elapsed += step) await act(async () => void (await vi.advanceTimersByTimeAsync(step)));
 };
-const mount = () => render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={new Map()} xp={new Map()} />);
+const heroesForAll = () => new Map(bots.map((bot) => [bot.bindingId, specterOf(bot, 'Vesper')]));
+const mount = (specters: ReturnType<typeof heroesForAll> = new Map()) => render(<ArenaView bots={bots} complete collector={collector} rosterRevision={1} specters={specters} xp={new Map()} />);
 const choose = async (name: string) => {
   fireEvent.click(within(screen.getByRole('group', { name: 'Arena view' })).getByRole('button', { name }));
   await flush();
@@ -88,6 +90,29 @@ describe('a recap', () => {
     expect(document.body.textContent).not.toMatch(/\d\s?%/);
   });
 
+  it('keeps the controls, scrub bar, source label and clock on screen with the footer closed, and holds the legend and summary in the footer', async () => {
+    mount();
+    await flush();
+    await choose('Today');
+    const footer = document.querySelector('details.sa-ops') as HTMLDetailsElement;
+    expect(footer.open).toBe(false);
+    expect(screen.getByRole('toolbar', { name: 'Recap controls' })).toBeTruthy();
+    expect(slider()).toBeTruthy();
+    expect(screen.getByLabelText('Recorded time').closest('details.sa-ops')).toBeNull();
+    const toolbar = screen.getByRole('group', { name: 'Arena toolbar' });
+    expect(within(toolbar).getByText('RECORDED — not live')).toBeTruthy();
+    expect(within(toolbar).getByText(/^Today: /)).toBeTruthy();
+    expect(within(toolbar).getByRole('status', { name: /^Arena status:/ })).toBeTruthy();
+    expect(within(footer).getByRole('group', { name: 'Recap summary' })).toBeTruthy();
+    expect(within(footer).getByText(/^Notches are time with no task running/)).toBeTruthy();
+    expect(within(footer).getByText(/^Attacks show live activity/)).toBeTruthy();
+    expect(within(footer).getByText(/Heroes shown as they are today/)).toBeTruthy();
+    expect(within(footer).getByText(/Recorded combat uses Attack only\. A recap keeps no historical level/)).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Tasks' })).toBeNull();
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'List' }));
+    expect(screen.getByRole('table', { name: 'Tasks' })).toBeTruthy();
+  });
+
   it('has a scrub slider with an accessible name and a text value, and Exit to live in the toolbar', async () => {
     mount();
     await flush();
@@ -132,7 +157,7 @@ describe('a recap', () => {
 
   it('celebrates a defeat the playhead walks across, and Exit to live shows no celebration at all', async () => {
     const get = vi.spyOn(useAppApi(), 'get');
-    mount();
+    mount(heroesForAll());
     await flush();
     await choose('Today');
     fireEvent.click(screen.getByRole('button', { name: '4x' }));
@@ -140,17 +165,19 @@ describe('a recap', () => {
     let cue = false;
     for (let step = 0; step < 400 && !cue; step += 1) {
       await run(50);
-      cue = document.querySelector('[data-cue]') !== null;
+      cue = document.querySelector('.sa-xp-cue') !== null;
     }
     expect(cue).toBe(true);
+    expect(document.querySelector('.sa-xp-cue')?.closest('[data-cue-for]')?.getAttribute('data-cue-for')).toMatch(/^bnd_/);
+    expect(document.querySelector('.sa-level-tag')).toBeNull();
     const before = get.mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Exit to live' }));
     await flush();
-    expect(document.querySelector('[data-cue]')).toBeNull();
+    expect(document.querySelector('.sa-xp-cue')).toBeNull();
     expect(screen.queryByText('RECORDED — not live')).toBeNull();
     expect(screen.getByRole('button', { name: 'Live' }).getAttribute('aria-pressed')).toBe('true');
     await run(500);
-    expect(document.querySelector('[data-cue]')).toBeNull();
+    expect(document.querySelector('.sa-xp-cue')).toBeNull();
     expect(get.mock.calls.length).toBeGreaterThan(before);
   });
 
@@ -162,7 +189,7 @@ describe('a recap', () => {
     await run(100);
     fireEvent.change(slider(), { target: { value: String(slider().max) } });
     await run(100);
-    expect(document.querySelector('[data-cue]')).toBeNull();
+    expect(document.querySelector('.sa-xp-cue')).toBeNull();
   });
 });
 
@@ -272,7 +299,7 @@ describe('reduced motion (FP30-R08)', () => {
     expect(Number(slider().value)).toBeGreaterThan(0);
     fireEvent.change(slider(), { target: { value: '4000' } });
     expect(slider().value).toBe('4000');
-    expect(document.querySelector('[data-cue]')).toBeNull();
+    expect(document.querySelector('.sa-xp-cue')).toBeNull();
   });
 });
 
@@ -281,14 +308,18 @@ describe('selection, panes and limits', () => {
     mount();
     await flush();
     await choose('Today');
+    expect(document.querySelector('.sa-is-rail-collapsed.sa-is-inspector-collapsed')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
     fireEvent.click(within(screen.getByRole('table', { name: 'Tasks' })).getAllByRole('button')[0]!);
     await flush();
     expect(screen.getAllByRole('status').map((node) => node.textContent).join('|')).toMatch(/Selected /);
+    expect(document.querySelector('.sa-is-inspector-collapsed')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Show Specter rail/ }));
     fireEvent.click(within(screen.getByRole('complementary', { name: 'Specters' })).getAllByRole('button')[1]!);
     await flush();
     expect(screen.getAllByRole('status').map((node) => node.textContent).join('|')).toMatch(/Selected /);
     fireEvent.click(screen.getByRole('button', { name: /Hide Specter rail/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Hide inspector/ }));
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Encounter inspector' })).getByRole('button', { name: 'Close inspector' }));
     expect(document.querySelector('.sa-is-rail-collapsed.sa-is-inspector-collapsed')).not.toBeNull();
   });
 
@@ -311,6 +342,8 @@ describe('selection, panes and limits', () => {
     await flush();
     await choose('Yesterday');
     expect(screen.getByText('First 82 tasks of 87')).toBeTruthy();
+    expect(screen.getByText('First 82 tasks of 87').closest('details.sa-ops')).not.toBeNull();
+    expect(screen.getByRole('status', { name: /Arena status: Task list truncated.*1 task not drawn/ })).toBeTruthy();
     expect(screen.getByText('+1 more not drawn')).toBeTruthy();
     expect(screen.getByText(/1 task of bots that are not on the roster counted, not drawn\./)).toBeTruthy();
   });

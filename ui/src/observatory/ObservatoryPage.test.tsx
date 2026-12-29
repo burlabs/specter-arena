@@ -33,6 +33,11 @@ const rowNames = () => {
   const list = screen.queryByRole('list', { name: 'Bots' });
   return list === null ? [] : within(list).getAllByRole('listitem').map((row) => row.querySelector('strong')?.textContent);
 };
+function showDesigns() {
+  fireEvent.click(within(screen.getByRole('tablist', { name: 'Sections' })).getByRole('tab', { name: 'Roster' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Browse Specter designs' }));
+}
+
 const selectRow = (name: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
 
 describe('first load', () => {
@@ -255,6 +260,26 @@ describe('detail and announcements', () => {
 });
 
 describe('header, collector and notes', () => {
+  it('keeps the collector sentence, notes and legend out of the Arena header and puts them in the Arena footer', async () => {
+    setFixtureScenario('default');
+    render(<ObservatoryPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Specters of the Abyss' });
+    await waitFor(() => expect(document.querySelector('details.sa-ops')).not.toBeNull());
+    const header = document.querySelector('header.sa-header') as HTMLElement;
+    expect(header.querySelector('.sa-collector')).toBeNull();
+    expect(header.querySelector('.sa-notes')).toBeNull();
+    expect(within(header).queryByRole('button', { name: /What the states mean/ })).toBeNull();
+    expect(within(header).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    const footer = within(document.querySelector('details.sa-ops') as HTMLElement);
+    expect(footer.getByText(/Collector is running\./)).toBeTruthy();
+    expect(footer.getByText(/Scheduled \(cron\) turns are not observable/)).toBeTruthy();
+    expect(footer.getByText('2 bots on Crew have no memory store and cannot be monitored.')).toBeTruthy();
+    expect(footer.getByRole('button', { name: /What the states mean/ })).toBeTruthy();
+    showRoster();
+    expect(header.querySelector('.sa-collector')).not.toBeNull();
+    expect(within(header).getByRole('button', { name: /What the states mean/ })).toBeTruthy();
+  });
+
   it('shows the collector, both notes and a legend with one not-observable state', async () => {
     await open();
     expect(screen.getByText(/Collector is running\./)).toBeTruthy();
@@ -398,17 +423,16 @@ describe('what the page never does', () => {
 describe('sections', () => {
   const sections = () => within(screen.getByRole('tablist', { name: 'Sections' }));
   const rosterTab = () => sections().getByRole('tab', { name: 'Roster' });
-  const specterTab = () => sections().getByRole('tab', { name: 'Specters' });
-
   const arenaTab = () => sections().getByRole('tab', { name: 'Arena' });
 
-  it('offers Arena, Roster, Specters and Data with the Arena selected on load, and no Work tab', async () => {
+  it('offers Arena, Roster and Data with the Arena selected on load, and no Work tab', async () => {
     setFixtureScenario('default');
     render(<ObservatoryPage />);
     await screen.findByRole('heading', { level: 1, name: 'Specters of the Abyss' });
     await waitFor(() => expect(screen.queryByText('Loading bots…')).toBeNull());
-    expect(sections().getAllByRole('tab').map((entry) => entry.textContent)).toEqual(['Arena', 'Roster', 'Specters', 'Data']);
+    expect(sections().getAllByRole('tab').map((entry) => entry.textContent)).toEqual(['Arena', 'Roster', 'Data']);
     expect(screen.queryByRole('tab', { name: 'Work' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Specters' })).toBeNull();
     expect(arenaTab().getAttribute('aria-selected')).toBe('true');
     expect(rosterTab().getAttribute('aria-selected')).toBe('false');
     expect(screen.getByRole('tabpanel', { name: 'Arena' }).id).toBe(arenaTab().getAttribute('aria-controls'));
@@ -417,14 +441,12 @@ describe('sections', () => {
   it('moves between sections with the arrow, Home and End keys', async () => {
     await open();
     fireEvent.keyDown(rosterTab(), { key: 'ArrowRight' });
-    expect(specterTab().getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(specterTab(), { key: 'Home' });
+    expect(sections().getByRole('tab', { name: 'Data' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(sections().getByRole('tab', { name: 'Data' }), { key: 'Home' });
     expect(arenaTab().getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(arenaTab(), { key: 'End' });
     expect(sections().getByRole('tab', { name: 'Data' }).getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(sections().getByRole('tab', { name: 'Data' }), { key: 'ArrowLeft' });
-    expect(specterTab().getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(specterTab(), { key: 'ArrowLeft' });
     expect(rosterTab().getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(rosterTab(), { key: 'ArrowLeft' });
     expect(arenaTab().getAttribute('aria-selected')).toBe('true');
@@ -472,6 +494,21 @@ describe('sections', () => {
     }
   });
 
+  it('keeps the open inspector and the rail when a profile is opened and the page returns to the Arena', async () => {
+    setArenaScenario('arena');
+    render(<ObservatoryPage />);
+    await screen.findByRole('group', { name: 'Arena map' });
+    fireEvent.click(screen.getByRole('button', { name: 'Show Specter rail' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Atlas/ }))[0] as HTMLElement);
+    expect(await screen.findByRole('list', { name: 'Abilities' })).toBeTruthy();
+    fireEvent.click(rosterTab());
+    expect(screen.queryByRole('group', { name: 'Arena map' })).toBeNull();
+    fireEvent.click(arenaTab());
+    await screen.findByRole('group', { name: 'Arena map' });
+    expect(await screen.findByRole('list', { name: 'Abilities' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hide Specter rail' })).toBeTruthy();
+  });
+
   it('tells the rail when the Specters read failed, instead of listing every bot as having no Specter', async () => {
     setArenaScenario('arena');
     vi.spyOn(useAppApi(), 'get').mockImplementation((path: string) =>
@@ -496,25 +533,37 @@ describe('sections', () => {
     expect(screen.queryByRole('heading', { level: 3, name: 'Collection' })).toBeNull();
   });
 
-  it('shows the Specters panel and hides the roster, then restores it unchanged', async () => {
+  it('opens the designs inside the Roster, focuses their heading, and Back returns to the bots unchanged with focus on Browse', async () => {
     await open();
     selectRow('Atlas');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'atl' } });
-    fireEvent.click(specterTab());
-    expect(screen.getByRole('tabpanel', { name: 'Specters' })).toBeTruthy();
-    expect(await screen.findByRole('region', { name: 'Specter showcase' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse Specter designs' }));
+    expect(rosterTab().getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByRole('region', { name: 'Specter designs' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Specter designs' }));
     expect(screen.queryByRole('list', { name: 'Bots' })).toBeNull();
-    fireEvent.click(rosterTab());
-    expect(screen.queryByRole('region', { name: 'Specter showcase' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to bots' }));
+    expect(screen.queryByRole('region', { name: 'Specter designs' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Browse Specter designs' }));
     expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('atl');
     expect(screen.getByRole('heading', { level: 2, name: 'Atlas' })).toBeTruthy();
   });
 
-  it('leaves the slash key alone while the Specters section is open', async () => {
+  it('shows no design as a bot: no level and no XP in the designs view', async () => {
+    setSpecterScenario('specters');
     await open();
-    fireEvent.click(specterTab());
+    showDesigns();
+    const designs = await screen.findByRole('region', { name: 'Specter designs' });
+    await within(designs).findByRole('radiogroup', { name: 'Heroes' });
+    expect(designs.textContent).not.toMatch(/Level \d|\d+ XP/);
+    expect(within(designs).getByText('Practice preview')).toBeTruthy();
+  });
+
+  it('leaves the slash key alone while the designs view is open', async () => {
+    await open();
+    showDesigns();
     expect(fireEvent.keyDown(document.body, { key: '/' })).toBe(true);
-    fireEvent.click(rosterTab());
+    fireEvent.click(screen.getByRole('button', { name: 'Back to bots' }));
     expect(fireEvent.keyDown(document.body, { key: '/' })).toBe(false);
   });
 });
@@ -544,13 +593,13 @@ describe('Specters in the roster rows', () => {
     expect(screen.queryByText(/Specter:/)).toBeNull();
   });
 
-  it('opens the Specters tab with the bot list and its own style element', async () => {
+  it('opens the designs view with its own style element', async () => {
     setSpecterScenario('specters');
     await open();
     expect(document.head.querySelectorAll('style[data-specter-arena]')).toHaveLength(1);
     expect(document.head.querySelectorAll('style[data-specter-arena-specters]')).toHaveLength(1);
-    fireEvent.click(within(screen.getByRole('tablist', { name: 'Sections' })).getByRole('tab', { name: 'Specters' }));
-    expect(await screen.findByRole('region', { name: 'Specter showcase' })).toBeTruthy();
+    showDesigns();
+    expect(await screen.findByRole('region', { name: 'Specter designs' })).toBeTruthy();
   });
 });
 
@@ -586,7 +635,7 @@ describe('assigning Specters', () => {
     await screen.findByRole('heading', { level: 1, name: 'Specters of the Abyss' });
     await flushAll();
     expect(dialog()).toBeNull();
-    fireEvent.click(sectionsTab('Specters'));
+    showDesigns();
     expect(await screen.findByRole('button', { name: 'Assign Specters (4)' })).toBeTruthy();
   });
 
@@ -601,15 +650,15 @@ describe('assigning Specters', () => {
     }
   });
 
-  it('reopens from the Specters tab, and a finished walkthrough empties the button and gives the Roster its heroes', async () => {
+  it('reopens from the designs view, and a finished walkthrough empties the button and gives the Roster its heroes', async () => {
     await openUnassigned();
     fireEvent.click(within(dialog() as HTMLElement).getByRole('button', { name: 'Randomize all unassigned' }));
     await waitFor(() => expect(within(dialog() as HTMLElement).getByRole('heading', { level: 2 }).textContent).toBe('Specters assigned'));
     expect(within(dialog() as HTMLElement).getByRole('status').textContent).toBe('4 assigned, 0 skipped');
     fireEvent.click(within(dialog() as HTMLElement).getByRole('button', { name: 'Done' }));
     expect(dialog()).toBeNull();
-    fireEvent.click(sectionsTab('Specters'));
-    await screen.findByRole('region', { name: 'Specter showcase' });
+    showDesigns();
+    await screen.findByRole('region', { name: 'Specter designs' });
     expect(screen.queryByRole('button', { name: /^Assign Specters/ })).toBeNull();
     fireEvent.click(sectionsTab('Roster'));
     expect(screen.getAllByText(/^Specter: /)).toHaveLength(7);
@@ -635,6 +684,7 @@ describe('assigning Specters', () => {
     await openUnassigned();
     fireEvent.click(within(dialog() as HTMLElement).getByRole('button', { name: 'Close' }));
     await screen.findByRole('group', { name: 'Arena map' });
+    fireEvent.click(screen.getByRole('button', { name: 'Show Specter rail' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Assign a Specter to Ember' }));
     expect(within(dialog() as HTMLElement).getByRole('heading', { level: 2 }).textContent).toBe('Choose a Specter for Ember');
   });
@@ -643,8 +693,8 @@ describe('assigning Specters', () => {
     setSpecterScenario('specters');
     await open();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzz' } });
-    fireEvent.click(sectionsTab('Specters'));
-    await screen.findByRole('region', { name: 'Specter showcase' });
+    showDesigns();
+    await screen.findByRole('region', { name: 'Specter designs' });
     fireEvent.click(await screen.findByRole('button', { name: 'Bots with this Specter (1)' }));
     fireEvent.click(screen.getByRole('button', { name: /^Atlas .*Show in the Roster$/ }));
     expect(sectionsTab('Roster').getAttribute('aria-selected')).toBe('true');
@@ -660,8 +710,8 @@ describe('assigning Specters', () => {
     writeWatched([ATLAS]);
     await open();
     expect(screen.getByRole('tab', { name: 'Watched' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(sectionsTab('Specters'));
-    await screen.findByRole('region', { name: 'Specter showcase' });
+    showDesigns();
+    await screen.findByRole('region', { name: 'Specter designs' });
     fireEvent.click(await screen.findByRole('radio', { name: /^Stitch/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Bots with this Specter (1)' }));
     fireEvent.click(screen.getByRole('button', { name: /^Brindle .*Show in the Roster$/ }));

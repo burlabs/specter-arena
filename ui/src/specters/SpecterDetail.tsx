@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { RosterItemV1, SpecterV2, SpecterV3 } from '../contracts/types';
+import type { RosterItemV1, SpecterV4 } from '../contracts/types';
 import { specterPortraitPath, useHostApi } from '../host';
 import { Button } from '../observatory/ui';
 import { PortraitPicker } from './PortraitPicker';
@@ -11,7 +11,7 @@ import type { SpectersState } from './useSpecters';
 
 interface Props {
   bot: RosterItemV1;
-  specter: SpecterV3 | null;
+  specter: SpecterV4 | null;
   specters: SpectersState;
   /** The bot's level and XP, drawn by the list so the card and the detail agree. */
   progression: ReactNode;
@@ -57,7 +57,7 @@ export function SpecterDetail({ bot, specter, specters, progression, onAssign }:
     setBusy(true);
     setWriteError(null);
     try {
-      specters.apply(await api.postJson<SpecterV2>(specterPortraitPath(bot.bindingId), { expectedVersion: specter.version, assetId }));
+      specters.apply(await api.postJson<SpecterV4>(specterPortraitPath(bot.bindingId), { expectedVersion: specter.version, assetId }));
       focusHeading.current = true;
       setPicking(false);
     } catch (error) {

@@ -37,6 +37,7 @@ APP_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_FIELDS = {"entryPoint", "type", "healthCheck", "routes"}
 OWN_NAMESPACE_API = "/apps/specter-arena/api/*"
 AGENTS_API_ENTRY = "/api/agents"
+CRONS_API_ENTRY = "=/api/crons"
 SLOTS_EVENT = "slots:user"
 DENIED_API_PATHS = (
     "/api/usage",
@@ -72,11 +73,11 @@ def test_manifest_has_identity_backend_and_ui_only() -> None:
 def test_manifest_identity() -> None:
     manifest = load_manifest()
     assert manifest["name"] == "specter-arena"
-    assert manifest["version"] == "0.1.0"
+    assert manifest["version"] == "0.2.0"
 
 
 def test_manifest_pins_the_probed_crew_version() -> None:
-    assert load_manifest()["minKiroCrewVersion"] == "0.12.0"
+    assert load_manifest()["minKiroCrewVersion"] == "0.13.0"
 
 
 def test_backend_section_matches_the_crew_runtime_contract() -> None:
@@ -94,7 +95,7 @@ def test_manifest_declares_exactly_the_release_grants() -> None:
     # The SDK rejects any path not listed here, including the app's own proxy namespace.
     # The app generates nothing (PA-2), so there is no chat grant and no agent.
     assert load_manifest()["permissions"] == {
-        "api": [OWN_NAMESPACE_API, AGENTS_API_ENTRY],
+        "api": [OWN_NAMESPACE_API, AGENTS_API_ENTRY, CRONS_API_ENTRY],
         "events": [SLOTS_EVENT],
     }
 
@@ -106,6 +107,16 @@ def test_no_grant_reaches_usage_members_or_member_records() -> None:
         assert not grants.has_api(path), path
     assert grants.events == frozenset({SLOTS_EVENT})
     assert not grants.has_event("subagent:user")
+
+
+def test_the_schedule_grant_is_one_exact_path_and_optional() -> None:
+    # FP-67-AC02: `=/api/crons` reads the one path; a child path or the bare prefix is not granted.
+    grants = read_grants(MANIFEST_PATH)
+    assert grants.has_api("/api/crons")
+    assert not grants.has_api("/api/crons/job-1")
+    assert not grants.has_api("/api/cron")
+    assert "/api/crons" not in grants.api
+    assert grants.missing() == ()
 
 
 def test_the_release_has_no_agents_directory() -> None:

@@ -79,10 +79,11 @@ class _Candidate:
 # Which attempts are tasks. A bot turn must be the binding's own DM slot, a worker must not be,
 # so a slot that is neither (a summoning or other app-internal chat never reaches `attempt`, and
 # would not match here either) never becomes a task. Every such attempt is one, whatever its
-# length (`xp-policy-3`), except that a short bot turn that ended long ago is not (the hourly cap
-# in `_over_short_cap` cannot be applied to it afterwards). Only attempts with no task, or whose
-# task disagrees with them on running or end time, come back: a sweep after an ordinary batch
-# reads a handful of rows.
+# length (`xp-policy-3`), except that a worker is not before its own first run
+# (FP-69; a run of a later attempt of the same chat, after "Track again", does not count), and a
+# short bot turn that ended long ago is not (the hourly cap in `_over_short_cap` cannot be applied
+# to it afterwards). Only attempts with no task, or whose task disagrees with them on running or
+# end time, come back: a sweep after an ordinary batch reads a handful of rows.
 _CANDIDATES = """
 SELECT a.attempt_id, a.binding_id, a.kind, a.slot_key, a.started_ms, a.ended_ms, a.ended_seq,
        a.end_signal, a.running, t.task_id, t.state
@@ -94,6 +95,14 @@ WHERE ((a.kind = 'bot-turn' AND a.slot_key = b.dm_key)
   AND (a.kind = 'worker' OR t.task_id IS NOT NULL
        OR coalesce(a.ended_ms, :now) - a.started_ms >= :short
        OR coalesce(a.ended_ms, :now) >= :now - :recent)
+  AND (a.kind = 'bot-turn' OR a.running = 1 OR t.task_id IS NOT NULL
+       OR EXISTS (SELECT 1 FROM observation o WHERE o.binding_id = a.binding_id
+                  AND o.slot_key = a.slot_key AND o.kind = 'row-change'
+                  AND o.seq >= a.started_seq
+                  AND json_extract(o.payload, '$.running') = 1
+                  AND NOT EXISTS (SELECT 1 FROM attempt n WHERE n.binding_id = a.binding_id
+                                  AND n.slot_key = a.slot_key AND n.kind = 'worker'
+                                  AND n.started_seq > a.started_seq AND n.started_seq <= o.seq)))
   AND (t.task_id IS NULL OR t.running <> a.running OR t.ended_ms IS NOT a.ended_ms)
 ORDER BY a.started_seq, a.attempt_id
 """
@@ -458,7 +467,8 @@ LEFT JOIN slot_seen k ON k.binding_id = t.binding_id AND k.slot_key = a.slot_key
 _PAGE_SQL = (
     _SELECT
     + """
-WHERE (:state IS NULL OR t.state = :state) AND (:binding IS NULL OR t.binding_id = :binding)
+WHERE t.binding_id NOT IN (SELECT binding_id FROM untracked_bot)
+  AND (:state IS NULL OR t.state = :state) AND (:binding IS NULL OR t.binding_id = :binding)
   AND (:skip_short = 0 OR t.kind <> 'bot-turn' OR t.ended_ms IS NULL
        OR t.ended_ms - t.started_ms >= :short_ms)
   AND (:after_ms IS NULL OR t.updated_ms < :after_ms

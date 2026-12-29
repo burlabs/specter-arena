@@ -47,10 +47,10 @@ HERO_KEYS = [key for hero in load_heroes() for key in (hero.sprite_key, hero.thu
 KEYS = [*BASE_KEYS, *HERO_KEYS]
 SIZES = {  # width, height, byte length of the pinned export files
     "arena-map": (1672, 941, 2_096_047),
-    "minion-patchling-sprite": (512, 512, 166_244),
-    "minion-patchbrute-sprite": (512, 512, 237_354),
-    "minion-patchling-portrait": (256, 256, 72_210),
-    "minion-patchbrute-portrait": (256, 256, 87_269),
+    "minion-patchling-sprite": (1536, 512, 490_814),
+    "minion-patchbrute-sprite": (512, 512, 185_891),
+    "minion-patchling-portrait": (256, 256, 51_880),
+    "minion-patchbrute-portrait": (256, 256, 64_174),
     "hero-vell-sprite": (512, 512, 123_954),
     "hero-vell-thumbnail": (96, 96, 9_364),
     "hero-stitch-sprite": (512, 512, 121_677),
@@ -73,6 +73,8 @@ SIZES = {  # width, height, byte length of the pinned export files
     "hero-moss-thumbnail": (96, 96, 9_686),
     "hero-bur-sprite": (512, 512, 185_420),
     "hero-bur-thumbnail": (96, 96, 13_024),
+    "hero-vi-sprite": (512, 512, 143_611),
+    "hero-vi-thumbnail": (96, 96, 13_033),
 }
 
 
@@ -97,9 +99,9 @@ def started(opened: Store) -> tuple[Starlette, SpecterService]:
     return app, service
 
 
-def test_the_allowlist_is_the_five_base_keys_then_the_22_hero_keys_and_each_file_exists() -> None:
+def test_the_allowlist_is_the_five_base_keys_then_the_24_hero_keys_and_each_file_exists() -> None:
     assert [art.key for art in SCENE] == KEYS
-    assert len(KEYS) == 27 and len(HERO_KEYS) == 22
+    assert len(KEYS) == 29 and len(HERO_KEYS) == 24
     assert sorted(p.name for p in SCENE_DIR.glob("*.png")) == sorted(f"{k}.png" for k in KEYS)
     assert (SCENE_MAX_BYTES, SCENE_MAX_SIDE) == (4_194_304, 4096)
 
@@ -189,7 +191,7 @@ def test_every_hero_key_loads_with_its_size_and_none_is_skipped_silently() -> No
 def test_every_hero_in_the_roster_has_a_sprite_and_a_thumbnail_pinned_in_the_allowlist() -> None:
     pinned = {art.key for art in HERO_SCENE}
     roster = {key for hero in load_heroes() for key in (hero.sprite_key, hero.thumbnail_key)}
-    assert pinned == roster and len(pinned) == 22
+    assert pinned == roster and len(pinned) == 24
     assert all(art.source.endswith(("-sprite.png", "-thumbnail.png")) for art in HERO_SCENE)
 
 

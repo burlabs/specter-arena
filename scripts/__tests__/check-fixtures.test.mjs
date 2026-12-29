@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
   DIAGNOSTIC_MARKER,
+  SPIKE_MARKER,
   FIXTURE_MARKER,
   backendRuntimeFiles,
   findFixtureContent,
@@ -33,6 +34,10 @@ function bundle(files) {
 }
 
 describe('findFixtureContent', () => {
+  it('flags the Three.js spike marker', () => {
+    assert.deepEqual(findFixtureContent(`/* ${SPIKE_MARKER} */`), [`contains ${SPIKE_MARKER}`]);
+  });
+
   it('flags the fixture marker', () => {
     assert.deepEqual(findFixtureContent(`const label = "${FIXTURE_MARKER}";`), [`contains ${FIXTURE_MARKER}`]);
   });
@@ -187,7 +192,7 @@ describe('scanManifest', () => {
       scanManifest(path).map(({ reason }) => reason),
       ['/api/usage', '/api/sessions/usage', '/apps/specter-arena/api/probe'].map(
         (entry) =>
-          `release manifest permissions.api entry "${entry}" is not allowed; only ${OWN_API_ENTRY}, /api/agents, each once (probe permissions belong in probe/manifest-overlay.json)`,
+          `release manifest permissions.api entry "${entry}" is not allowed; only ${OWN_API_ENTRY}, /api/agents, =/api/crons, each once (probe permissions belong in probe/manifest-overlay.json)`,
       ),
     );
   });
@@ -198,7 +203,7 @@ describe('scanManifest', () => {
       assert.deepEqual(
         scanManifest(path).map(({ reason }) => reason),
         [
-          `release manifest permissions.api entry "${entry}" is not allowed; only ${OWN_API_ENTRY}, /api/agents, each once (probe permissions belong in probe/manifest-overlay.json)`,
+          `release manifest permissions.api entry "${entry}" is not allowed; only ${OWN_API_ENTRY}, /api/agents, =/api/crons, each once (probe permissions belong in probe/manifest-overlay.json)`,
         ],
         entry,
       );

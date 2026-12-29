@@ -2,11 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { RosterItemV1 } from '../contracts/types';
 import { BotDetail } from './BotDetail';
 import { OperationalLegend } from './OperationalLegend';
+import { OperationalNotes } from './OperationalNotes';
 import { RosterKpis } from './RosterKpis';
 import { RosterList } from './RosterList';
 import { Tabs } from './Tabs';
 import { Time } from './Time';
-import { FAILURE_COPY, collectorWords, noteWords, truncationWords } from './copy';
+import { FAILURE_COPY } from './copy';
 import { botCondition, isOpen, matchesQuery, nameOf } from './model';
 import { useAttempts } from './useAttempts';
 import { useInjectedStyle } from './useInjectedStyle';
@@ -15,6 +16,7 @@ import type { RosterData } from './useRoster';
 import { useWatched } from './watched';
 import { AssignDialog } from '../specters/AssignDialog';
 import { SpectersView } from '../specters/SpectersView';
+import { SHOWCASE } from '../specters/copy';
 import { useAssignFlow } from '../specters/useAssignFlow';
 import { useHeroes } from '../specters/useHeroes';
 import { useSpecterStyle } from '../specters/useSpecterStyle';
@@ -22,7 +24,11 @@ import { useSpecters } from '../specters/useSpecters';
 import { DataView } from '../lifecycle/DataView';
 import { useDataStyle } from '../lifecycle/useDataStyle';
 import { ArenaView } from '../arena/ArenaView';
+import { useArenaMemory } from '../arena/useArenaMemory';
 import { useArenaStyle } from '../arena/useArenaStyle';
+import { KEPT } from '../tracking/copy';
+import { TrackingPanel } from '../tracking/TrackingPanel';
+import { useTracking } from '../tracking/useTracking';
 import { useWorkStyle } from '../work/useWorkStyle';
 import { useXp, xpViewOf } from '../work/useXp';
 import { Button, EmptyState, ErrorState, Icon, Panel } from './ui';
@@ -34,12 +40,14 @@ const VIEWS: ReadonlyArray<{ name: ViewName; label: string }> = [
   { name: 'all', label: 'All bots' },
 ];
 
-type SectionName = 'arena' | 'roster' | 'specters' | 'data';
+type SectionName = 'arena' | 'roster' | 'data';
+
+/** The Roster shows the bots, or the approved Specter designs (which are not bots). */
+type RosterView = 'bots' | 'designs';
 
 const SECTIONS: ReadonlyArray<{ name: SectionName; label: string }> = [
   { name: 'arena', label: 'Arena' },
   { name: 'roster', label: 'Roster' },
-  { name: 'specters', label: 'Specters' },
   { name: 'data', label: 'Data' },
 ];
 
@@ -64,10 +72,21 @@ export function ObservatoryPage() {
   const specters = useSpecters();
   const heroes = useHeroes();
   const xp = useXp();
+  const arenaMemory = useArenaMemory();
   const data = state.data;
+  const tracking = useTracking((bindingId, tracked) => {
+    refresh();
+    if (tracked) {
+      setQuery('');
+      setLatchedView('all');
+      setFocusId(bindingId);
+    } else if (bindingId === selectedId) searchRef.current?.focus();
+  });
+  const trackingItems = tracking.items;
   const rosterIds = useMemo(
-    () => (data === null ? null : { ids: new Set(data.items.map((item) => item.bindingId)), complete: data.complete }),
-    [data],
+    // An untracked bot keeps its place in Watched, so nothing is pruned before the tracking list is known.
+    () => (data === null ? null : { ids: new Set([...data.items, ...(trackingItems ?? [])].map((item) => item.bindingId)), complete: data.complete && trackingItems !== null }),
+    [data, trackingItems],
   );
   const { watched, toggle, clear, persistFailed, full } = useWatched(rosterIds);
   const assignFlow = useAssignFlow({ ready: data?.complete === true && specters.status === 'ready', bots: data?.items ?? NO_BOTS, unassigned: specters.unassigned });
@@ -88,6 +107,27 @@ export function ObservatoryPage() {
   const panelId = `${tabsId}-panel`;
   const tabId = (name: ViewName) => `${tabsId}-tab-${name}`;
   const [section, setSection] = useState<SectionName>('arena');
+  const [rosterView, setRosterView] = useState<RosterView>('bots');
+  const browseRef = useRef<HTMLButtonElement>(null);
+  const designsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [designsFocus, setDesignsFocus] = useState<'designs' | 'browse' | null>(null);
+  const showDesigns = () => {
+    setSection('roster');
+    setRosterView('designs');
+    setDesignsFocus('designs');
+  };
+  const showBots = () => {
+    setRosterView('bots');
+    setDesignsFocus('browse');
+  };
+  useEffect(() => {
+    if (designsFocus === null) return;
+    const target = designsFocus === 'designs' ? designsHeadingRef.current : browseRef.current;
+    if (target === null) return;
+    target.focus();
+    setDesignsFocus(null);
+  }, [designsFocus, specters.status, heroes.items]);
+  const [modesHost, setModesHost] = useState<HTMLElement | null>(null);
   const sectionsId = useId();
   const sectionPanelId = `${sectionsId}-panel`;
   const sectionTabId = (name: SectionName) => `${sectionsId}-tab-${name}`;
@@ -111,6 +151,7 @@ export function ObservatoryPage() {
     if (view === 'watched' && !watched.has(bindingId)) setLatchedView('all');
     select(bindingId);
     setSection('roster');
+    setRosterView('bots');
     setFocusId(bindingId);
   };
   useEffect(() => {
@@ -124,13 +165,13 @@ export function ObservatoryPage() {
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
-      if (section !== 'roster' || searchRef.current === null) return;
+      if (section !== 'roster' || rosterView !== 'bots' || searchRef.current === null) return;
       event.preventDefault();
       searchRef.current.focus();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [section]);
+  }, [section, rosterView]);
 
   const items = data?.items ?? [];
   const inView = useMemo(() => (view === 'watched' ? items.filter((item) => watched.has(item.bindingId)) : items), [view, items, watched]);
@@ -164,6 +205,8 @@ export function ObservatoryPage() {
 
   const list = (() => {
     if (items.length === 0) {
+      // Every bot is untracked: the panel above lists them.
+      if (trackingItems?.length) return null;
       return <EmptyState title="No bots are on the roster yet" body="The collector has not seen any Kiro Crew bots. Create or open a bot in Crew, then refresh." />;
     }
     if (visible.length === 0 && query.trim() !== '' && inView.length > 0) {
@@ -199,6 +242,7 @@ export function ObservatoryPage() {
         <header className="sa-header">
           <div className="sa-header__top">
             <h1>Specters of the Abyss</h1>
+            {section === 'arena' && <div className="sa-header__modes" ref={setModesHost} />}
             <div className="sa-header__actions">
               <span>
                 Updated <Time ms={roster.fetchedAtMs} />
@@ -206,22 +250,9 @@ export function ObservatoryPage() {
               <Button onClick={refresh}>Refresh</Button>
             </div>
           </div>
-          <p className="sa-collector" role="status">
-            {collectorWords(roster.collector.state, roster.collector.reasonCode)}
-            {roster.collector.sinceMs !== null && (
-              <>
-                {' '}
-                Since <Time ms={roster.collector.sinceMs} />.
-              </>
-            )}
-          </p>
-          <ul className="sa-notes" aria-label="Notes">
-            {roster.notes.map((note) => (
-              <li key={note.code}>{noteWords(note.code, note.count)}</li>
-            ))}
-            {roster.truncated && <li>{truncationWords(items.length)}</li>}
-            {persistFailed && <li>Selection won&apos;t be remembered in this browser</li>}
-          </ul>
+          {section !== 'arena' && (
+            <OperationalNotes collector={roster.collector} notes={roster.notes} truncated={roster.truncated} itemCount={items.length} persistFailed={persistFailed} />
+          )}
           {failure !== null && (
             <div className="sa-banner" role="alert">
               <span>
@@ -230,12 +261,28 @@ export function ObservatoryPage() {
               <Button onClick={refresh}>Retry</Button>
             </div>
           )}
-          <OperationalLegend open={legendOpen} onToggle={() => setLegendOpen((open) => !open)} />
+          {section !== 'arena' && <OperationalLegend open={legendOpen} onToggle={() => setLegendOpen((open) => !open)} />}
         </header>
 
         <Tabs label="Sections" tabs={SECTIONS} value={section} panelId={sectionPanelId} tabId={sectionTabId} onChange={setSection} />
         <div role="tabpanel" id={sectionPanelId} aria-labelledby={sectionTabId(section)}>
-          <div hidden={section !== 'roster'}>
+          {section === 'roster' && rosterView === 'designs' && (
+            <>
+              <div className="sa-roster-views">
+                <Button variant="ghost" onClick={showBots}>
+                  {SHOWCASE.back}
+                </Button>
+              </div>
+              <SpectersView bots={items} specters={specters} heroes={heroes} pendingCount={assignFlow.pending.length} onAssign={() => assignFlow.open()} onShowInRoster={showInRoster} headingRef={designsHeadingRef} />
+            </>
+          )}
+          <div hidden={section !== 'roster' || rosterView !== 'bots'}>
+            <div className="sa-roster-views">
+              <Button ref={browseRef} onClick={showDesigns}>
+                {SHOWCASE.browse}
+              </Button>
+            </div>
+            <TrackingPanel {...tracking} />
             <RosterKpis items={items} />
             <div className="sa-layout">
               <Panel label="Roster">
@@ -287,13 +334,19 @@ export function ObservatoryPage() {
                 ) : (
                   <p>Select a bot to see its condition and why.</p>
                 )}
+                {selected !== undefined && trackingItems && (
+                  <>
+                    <Button onClick={() => tracking.change(selected.bindingId, false)}>Untrack</Button>
+                    <p className="sa-help">{KEPT}</p>
+                  </>
+                )}
               </Panel>
             </div>
           </div>
-          {section === 'specters' && <SpectersView bots={items} specters={specters} heroes={heroes} pendingCount={assignFlow.pending.length} onAssign={() => assignFlow.open()} onShowInRoster={showInRoster} />}
           {section === 'data' && <DataView />}
           {section === 'arena' && (
             <ArenaView
+              modesHost={modesHost}
               bots={items}
               complete={roster.complete}
               collector={roster.collector}
@@ -302,8 +355,12 @@ export function ObservatoryPage() {
               specterStatus={specters.status}
               xp={xp.byBinding}
               xpStatus={xp.status}
+              xpTruncated={xp.truncated === true}
               unassigned={unassignedIds}
               onAssign={assignFlow.open}
+              onShowInRoster={showInRoster}
+              memory={arenaMemory}
+              operational={{ notes: roster.notes, rosterTruncated: roster.truncated, itemCount: items.length, persistFailed }}
             />
           )}
         </div>

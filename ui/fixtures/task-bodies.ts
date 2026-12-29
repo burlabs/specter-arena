@@ -2,7 +2,7 @@
 import type { TaskItemV1, TasksV1, XpEntryV1, XpSummariesV3, XpSummaryV1, XpSummaryV2 } from '../src/contracts/types.ts';
 import { XP_SUMMARIES_VIEW, appApiPath } from '../src/host/paths.ts';
 import { canonicalArenaScenario, perfTasks } from './arena-scenarios.ts';
-import { FIXTURE_NOW_MS, activeScenario, attemptsBody, rosterBody } from './monitoring-bodies.ts';
+import { FIXTURE_NOW_MS, activeScenario, attemptsBody, hiddenBots, rosterBody } from './monitoring-bodies.ts';
 
 export const TASK_SCENARIO_NAMES = ['tasks-none', 'tasks', 'tasks-many', 'tasks-failure', 'tasks-offline', 'tasks-expired', 'tasks-unsupported', 'arena-perf-tasks', 'arena-stale-tasks'] as const;
 export type TaskScenarioName = (typeof TASK_SCENARIO_NAMES)[number];
@@ -140,7 +140,26 @@ export function closeWatchedTask(): void {
   watchedClosed = true;
 }
 
-if (typeof window !== 'undefined') (window as unknown as { __specterFixtureTasks: { close: () => void; watchedTaskId: string } }).__specterFixtureTasks = { close: closeWatchedTask, watchedTaskId: WATCHED_TASK_ID };
+let shortTurnCredits = 0;
+
+/** One bot turn of Atlas that ended cleanly in 40 s: it earns 3 XP and, like every short turn, is left out of the closed task streams. */
+const shortTurnPlan = (index: number): Plan => ({
+  bot: 1,
+  attemptId: syntheticAttemptId(1, 50 + index),
+  kind: 'bot-turn',
+  startedAgoMs: 100_000 + index * 1_000,
+  endedAgoMs: 60_000 + index * 1_000,
+  attemptState: 'ended',
+  closeReason: 'clean-end',
+});
+
+/** Test and preview seam: Atlas records one more short-turn credit at the next read. */
+export function recordShortTurnCredit(): void {
+  shortTurnCredits += 1;
+}
+
+if (typeof window !== 'undefined')
+  (window as unknown as { __specterFixtureTasks: { close: () => void; watchedTaskId: string; shortTurn: () => void } }).__specterFixtureTasks = { close: closeWatchedTask, watchedTaskId: WATCHED_TASK_ID, shortTurn: recordShortTurnCredit };
 
 function perfPlans(): Plan[] {
   const monitoring = activeScenario();
@@ -190,6 +209,7 @@ export function activeTaskScenario(): TaskScenarioName {
 export function resetTaskFixtures(): void {
   override = null;
   watchedClosed = false;
+  shortTurnCredits = 0;
 }
 
 const byUpdated = (a: TaskItemV1, b: TaskItemV1): number => b.updatedAtMs - a.updatedAtMs || (a.taskId < b.taskId ? 1 : a.taskId > b.taskId ? -1 : 0);
@@ -197,7 +217,7 @@ const byUpdated = (a: TaskItemV1, b: TaskItemV1): number => b.updatedAtMs - a.up
 /** Every task of one scenario, newest update first. */
 export function tasksOf(scenario: TaskScenarioName): TaskItemV1[] {
   let plans: Plan[];
-  if (scenario === 'tasks' || scenario === 'arena-stale-tasks') plans = [...observedPlans(), ...EXTRA_PLANS, watchedPlan()];
+  if (scenario === 'tasks' || scenario === 'arena-stale-tasks') plans = [...observedPlans(), ...EXTRA_PLANS, watchedPlan(), ...Array.from({ length: shortTurnCredits }, (_, index) => shortTurnPlan(index))];
   else if (scenario === 'arena-perf-tasks') plans = perfPlans();
   else if (scenario === 'tasks-many') plans = [...observedPlans(), ...manyPlans()];
   else plans = [];
@@ -228,7 +248,25 @@ function legacyOf(scenario: TaskScenarioName): readonly Legacy[] {
   return scenario === 'tasks' || scenario === 'arena-perf-tasks' || scenario === 'arena-stale-tasks' ? LEGACY : [];
 }
 
+/**
+ * `?fixtureLevels=1,3,6,10` gives bot 1, 2, 3 and 4 exactly those levels, for the FP-40 browser checks. Fixture only: the production
+ * UI reads levels from the backend and has no such switch.
+ */
+function fixtureLevelsOf(): readonly number[] {
+  const raw = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('fixtureLevels');
+  if (raw === null) return [];
+  const levels = raw.split(',').map(Number);
+  return levels.length <= 20 && levels.every((level) => Number.isInteger(level) && level >= 1 && level <= LEVEL_FLOORS.length) ? levels : [];
+}
+
+const fixtureLevelBindings = (): string[] => fixtureLevelsOf().map((_, index) => bindingIdOf(index + 1));
+
 function summaryOf(scenario: TaskScenarioName, bindingId: string): XpSummaryV2 {
+  const forced = fixtureLevelsOf()[fixtureLevelBindings().indexOf(bindingId)];
+  if (forced !== undefined) {
+    const floor = LEVEL_FLOORS[forced - 1] ?? 0;
+    return { contractVersion: 2, bindingId, totalXp: floor, level: forced, levelTableVersion: LEVEL_TABLE_VERSION, levelFloorXp: floor, nextLevelXp: LEVEL_FLOORS[forced] ?? null, acceptedWorkCount: 0, creditedTaskCount: 0, policyVersion: TASK_POLICY };
+  }
   const credited = tasksOf(scenario).filter((task) => task.bindingId === bindingId && task.state === 'credited');
   const legacy = legacyOf(scenario).filter((entry) => bindingIdOf(entry.bot) === bindingId);
   const total = credited.reduce((sum, task) => sum + (task.xpCredited ?? 0), 0) + legacy.reduce((sum, entry) => sum + entry.amount, 0);
@@ -267,7 +305,7 @@ function listTasks(scenario: TaskScenarioName, search: string): Response {
   const binding = params.get('bindingId');
   const leaveOutShortTurns = params.get('shortTurns') === 'exclude';
   const isShortTurn = (task: TaskItemV1): boolean => task.kind === 'bot-turn' && task.endedAtMs !== null && task.runMs < MINUTE_MS;
-  const all = tasksOf(scenario).filter((task) => (state === null || task.state === state) && (binding === null || task.bindingId === binding) && !(leaveOutShortTurns && isShortTurn(task)));
+  const all = tasksOf(scenario).filter((task) => !hiddenBots.has(task.bindingId) && (state === null || task.state === state) && (binding === null || task.bindingId === binding) && !(leaveOutShortTurns && isShortTurn(task)));
   const page = pageOf(all, search, LIST_PAGE);
   if (page === null) return apiError(400, 'invalid_cursor');
   const body: TasksV1 = { contractVersion: 1, items: page.items, nextCursor: page.nextCursor, asOfMs: FIXTURE_NOW_MS };
@@ -277,7 +315,7 @@ function listTasks(scenario: TaskScenarioName, search: string): Response {
 function xpSummaries(scenario: TaskScenarioName, search: string): Response {
   const params = new URLSearchParams(search);
   const view = params.get('view');
-  const ids = [...new Set([...tasksOf(scenario).filter((task) => task.state === 'credited').map((task) => task.bindingId), ...legacyOf(scenario).map((entry) => bindingIdOf(entry.bot))])].sort();
+  const ids = [...new Set([...tasksOf(scenario).filter((task) => task.state === 'credited').map((task) => task.bindingId), ...legacyOf(scenario).map((entry) => bindingIdOf(entry.bot)), ...fixtureLevelBindings()])].sort();
   if (view !== XP_SUMMARIES_VIEW) return apiError(400, 'invalid_request');
   const rawCursor = params.get('cursor');
   if (rawCursor !== null && !/^b_bnd_[0-9a-f]{24}$/.test(rawCursor)) return apiError(400, 'invalid_cursor');

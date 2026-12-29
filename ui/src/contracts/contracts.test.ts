@@ -29,11 +29,15 @@ import {
   ROSTER_SIGNALS_KEYS,
   ROSTER_TOKEN_READING_KEYS,
   ROSTER_V2_KEYS,
+  HEROES_V2_ITEM_KEYS,
+  HEROES_V2_KEYS,
   ROSTER_WORKERS_KEYS,
   SCENE_ASSET_KEYS,
   SPECTER_KEYS,
   SPECTER_V3_KEYS,
+  SPECTER_V4_KEYS,
   SPECTERS_V3_KEYS,
+  SPECTERS_V4_KEYS,
   SPECTERS_KEYS,
   WORK_ATTEMPT_KEYS,
   WORK_CONTRIBUTOR_KEYS,
@@ -54,6 +58,12 @@ import {
   XP_SUMMARY_TASK_VIEW_KEYS,
   RECAP_COVERAGE_KEYS,
   RECAP_KEYS,
+  WAIT_ITEM_KEYS,
+  WAITS_KEYS,
+  WARBANDS_KEYS,
+  WARBAND_MEMBER_KEYS,
+  TRACKING_ITEM_KEYS,
+  TRACKING_KEYS,
   RECAP_SPAN_KEYS,
   TASK_ITEM_KEYS,
   TASKS_KEYS,
@@ -90,6 +100,11 @@ import type {
   TaskItemV1,
   RecapV1,
   TasksV1,
+  WaitItemV1,
+  WaitsV1,
+  WarbandMemberV1,
+  WarbandsV1,
+  TrackingV1,
 } from './types.ts';
 
 // The wire schemas and their shared cases live outside ui/src and backend/specter_arena, so
@@ -193,6 +208,10 @@ const TYPED: readonly TypedSchema[] = [
   { schema: 'specters', version: 3, path: [], keys: SPECTERS_V3_KEYS },
   { schema: 'heroes', path: [], keys: HEROES_KEYS },
   { schema: 'heroes', path: ['properties', 'items', 'items'], keys: HEROES_ITEM_KEYS },
+  { schema: 'specter', version: 4, path: [], keys: SPECTER_V4_KEYS },
+  { schema: 'specters', version: 4, path: [], keys: SPECTERS_V4_KEYS },
+  { schema: 'heroes', version: 2, path: [], keys: HEROES_V2_KEYS },
+  { schema: 'heroes', version: 2, path: ['properties', 'items', 'items'], keys: HEROES_V2_ITEM_KEYS },
   { schema: 'work-item', path: [], keys: WORK_ITEM_KEYS },
   { schema: 'work-item', path: ['properties', 'attempts', 'items'], keys: WORK_ATTEMPT_KEYS },
   { schema: 'work-item', path: ['properties', 'contributors', 'items'], keys: WORK_CONTRIBUTOR_KEYS },
@@ -213,6 +232,12 @@ const TYPED: readonly TypedSchema[] = [
   { schema: 'recap', path: [], keys: RECAP_KEYS },
   { schema: 'recap', path: ['properties', 'coverage'], keys: RECAP_COVERAGE_KEYS },
   { schema: 'recap', path: ['properties', 'coverage', 'properties', 'spans', 'items'], keys: RECAP_SPAN_KEYS },
+  { schema: 'wait-item', path: [], keys: WAIT_ITEM_KEYS },
+  { schema: 'waits', path: [], keys: WAITS_KEYS },
+  { schema: 'warband-member', path: [], keys: WARBAND_MEMBER_KEYS },
+  { schema: 'warbands', path: [], keys: WARBANDS_KEYS },
+  { schema: 'tracking', path: [], keys: TRACKING_KEYS },
+  { schema: 'tracking', path: ['properties', 'items', 'items'], keys: TRACKING_ITEM_KEYS },
   { schema: 'xp-history', path: [], keys: XP_HISTORY_KEYS },
   { schema: 'xp-history', path: ['properties', 'items', 'items'], keys: XP_ENTRY_KEYS },
   { schema: 'data-lifecycle', path: [], keys: DATA_LIFECYCLE_KEYS },
@@ -472,6 +497,26 @@ describe('hand-written types', () => {
       },
     };
     expect(ajv.getSchema('urn:specter-arena:contract:recap:v1')?.(recap)).toBe(true);
+    const wait: WaitItemV1 = {
+      contractVersion: 1,
+      waitId: 'wai_0123456789abcdef01234567',
+      bindingId: 'bnd_0123456789abcdef01234567',
+      source: 'helper',
+      reasonCode: 'approval-pending',
+      startedMs: 1760000000000,
+      endedMs: null,
+      gapOverlap: false,
+      chatKey: 'chat-4-1794779970',
+    };
+    const waits: WaitsV1 = { contractVersion: 1, asOfMs: 1760000400000, items: [wait, { ...wait, waitId: 'wai_0123456789abcdef01234568', source: 'bot', reasonCode: 'question-pending', endedMs: 1760000300000, chatKey: 'member-x' }], truncated: false, unknownCount: 1 };
+    expect(ajv.getSchema('urn:specter-arena:contract:wait-item:v1')?.(wait)).toBe(true);
+    expect(ajv.getSchema('urn:specter-arena:contract:waits:v1')?.(waits)).toBe(true);
+    const member: WarbandMemberV1 = { contractVersion: 1, memberId: 'att_0123456789abcdef01234567', bindingId: 'bnd_0123456789abcdef01234567', state: 'resting', sinceMs: 1760000000000 };
+    const warbands: WarbandsV1 = { contractVersion: 1, asOfMs: 1760000400000, items: [member, { ...member, memberId: 'att_0123456789abcdef01234568', state: 'working', sinceMs: null }], truncated: false };
+    expect(ajv.getSchema('urn:specter-arena:contract:warband-member:v1')?.(member)).toBe(true);
+    expect(ajv.getSchema('urn:specter-arena:contract:warbands:v1')?.(warbands)).toBe(true);
+    const tracking: TrackingV1 = { contractVersion: 1, asOfMs: 1760000400000, truncated: false, items: [{ bindingId: 'bnd_0123456789abcdef01234567', displayName: null, tracked: false, sinceMs: 1760000000000, goneFromCrew: true }] };
+    expect(ajv.getSchema('urn:specter-arena:contract:tracking:v1')?.(tracking)).toBe(true);
     for (const [name, value] of accepted) {
       expect(ajv.getSchema(`urn:specter-arena:contract:${name}:v1`)?.(value)).toBe(true);
     }
@@ -502,32 +547,29 @@ describe('$ref forms the contracts rely on', () => {
 });
 
 describe('PA-2 identity contracts', () => {
-  it('HERO_IDS equals the heroId enum of specter.v2', () => {
-    const schema = readJson(`${schemasDir}specter.v2.schema.json`) as { properties: { heroId: { enum: string[] } } };
-    expect([...HERO_IDS]).toEqual(schema.properties.heroId.enum);
-  });
-
-  it('HERO_IDS equals the heroId enum of specter.v3, and ASSIGNED_BY its assignedBy enum', () => {
-    const schema = readJson(`${schemasDir}specter.v3.schema.json`) as {
+  it('HERO_IDS equals the heroId enum of specter.v4, and ASSIGNED_BY its assignedBy enum', () => {
+    const schema = readJson(`${schemasDir}specter.v4.schema.json`) as {
       properties: { heroId: { enum: string[] }; assignedBy: { enum: string[] } };
     };
     expect([...HERO_IDS]).toEqual(schema.properties.heroId.enum);
     expect([...ASSIGNED_BY]).toEqual(schema.properties.assignedBy.enum);
   });
 
-  it('the v3 assignment contracts say FROZEN in OWNERS.md', () => {
-    const owners = readFileSync(`${contractsDir}OWNERS.md`, 'utf8');
-    for (const name of ['specter', 'specters']) {
-      const row = owners.split('\n').find((line) => line.startsWith(`| \`${name}\` | 3 |`)) ?? '';
-      expect(row).toContain('| FROZEN |');
+  it('the retired specter.v2 and specter.v3 enums are the first eleven hero ids', () => {
+    for (const file of ['specter.v2', 'specter.v3']) {
+      const schema = readJson(`${schemasDir}${file}.schema.json`) as { properties: { heroId: { enum: string[] } } };
+      expect(HERO_IDS.filter((id) => id !== 'vi')).toEqual(schema.properties.heroId.enum);
     }
   });
 
-  it('the four retired v1 identity contracts say RETIRED in OWNERS.md and the v2 ones say FROZEN', () => {
+  it('the v4 and heroes v2 contracts say FROZEN in OWNERS.md and the retired majors say RETIRED', () => {
     const owners = readFileSync(`${contractsDir}OWNERS.md`, 'utf8');
     const row = (name: string, version: number) => owners.split('\n').find((line) => line.startsWith(`| \`${name}\` | ${version} |`)) ?? '';
+    for (const name of ['specter', 'specters']) expect(row(name, 4)).toContain('| FROZEN |');
+    expect(row('heroes', 2)).toContain('| FROZEN |');
     for (const name of ['specter-profile', 'specter', 'specters', 'summoning']) expect(row(name, 1)).toContain('| RETIRED |');
-    for (const name of ['specter', 'specters']) expect(row(name, 2)).toContain('| FROZEN |');
+    for (const name of ['specter', 'specters']) for (const version of [2, 3]) expect(row(name, version)).toContain('| RETIRED |');
+    expect(row('heroes', 1)).toContain('| RETIRED |');
   });
 });
 

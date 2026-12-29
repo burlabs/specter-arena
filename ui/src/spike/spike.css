@@ -1,0 +1,18 @@
+/* SPECTER-SPIKE-ONLY: developer panel styles, scoped under the spike root. */
+.specter-arena-spike-root {
+  margin: 16px 0 0;
+  padding: 12px;
+  border: 1px dashed #c9a227;
+  border-radius: 6px;
+  color: #e8e8f0;
+  background: #14161f;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.specter-arena-spike-root .specter-arena-spike-banner { margin: 0 0 8px; font-weight: 600; color: #ffd166; }
+.specter-arena-spike-root .specter-arena-spike-stage { position: relative; width: 100%; height: 320px; background: #10131f; }
+.specter-arena-spike-root .specter-arena-spike-canvas { display: block; width: 100%; height: 100%; }
+.specter-arena-spike-root .specter-arena-spike-picks { display: flex; gap: 8px; margin: 8px 0; }
+.specter-arena-spike-root .specter-arena-spike-readout { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.specter-arena-spike-root .specter-arena-spike-readout dt { color: #9aa0b8; }
+.specter-arena-spike-root .specter-arena-spike-readout dd { margin: 0; overflow-wrap: anywhere; }
+.specter-arena-spike-root .specter-arena-spike-row { display: contents; }

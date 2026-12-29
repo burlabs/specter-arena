@@ -1,7 +1,7 @@
 {
   "name": "specter-arena",
-  "version": "0.1.0",
-  "minKiroCrewVersion": "0.12.0",
+  "version": "0.2.0",
+  "minKiroCrewVersion": "0.13.0",
   "displayName": "Specters of the Abyss",
   "description": "Turn your Kiro Crew agents into Specters and watch their work unfold as battles across a haunted arena. XP is credited as tasks end cleanly. The screenshots use demo data.",
   "author": "burlabs",
@@ -13,7 +13,7 @@
     "monitoring"
   ],
   "highlights": [
-    "Assign each bot a Specter: Vell, Stitch, Reeve, Rattle, Ember, Shard, Poly, Tide, Lume, Moss or bur.",
+    "Assign each bot a Specter: Vell, Stitch, Reeve, Rattle, Ember, Shard, Poly, Tide, Lume, Moss, bur or Vi.",
     "Observed bot tasks appear as minions on the map, sized by how long each has run.",
     "XP is credited automatically when a task ends cleanly. It reflects observed activity, not verified outcomes.",
     "A live arena with lanes and jungle, two-way battles between heroes and minions, and recaps of today, yesterday or this week.",
@@ -37,7 +37,8 @@
   "permissions": {
     "api": [
       "/apps/specter-arena/api/*",
-      "/api/agents"
+      "/api/agents",
+      "=/api/crons"
     ],
     "events": [
       "slots:user"
@@ -61,7 +62,7 @@
   ],
   "configuration": [
     "No setup. On your first visit the app walks you through assigning a Specter to each bot, or randomizes them for you.",
-    "Permissions: calls to its own backend, the bot list from /api/agents, and the slots:user event.",
+    "Permissions: calls to its own backend, the bot list from /api/agents, a read of the Crew schedule from /api/crons (the app only reads it), and the slots:user event.",
     "The screenshots use demo data, not live Crew activity."
   ],
   "heroImage": "store/hero.png",

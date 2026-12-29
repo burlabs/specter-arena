@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ASSIGNED_BY } from '../contracts/types';
-import type { AssignHeroRequest, HeroId, SpecterV2, SpecterV3 } from '../contracts/types';
+import type { AssignHeroRequest, HeroId, SpecterV4 } from '../contracts/types';
 import { HostApiError, SPECTERS_ASSIGNMENT_PATH, specterHeroPath, useHostApi } from '../host';
 import { usePolled } from '../observatory/usePolled';
 
@@ -11,19 +11,19 @@ export type AssignResult = { kind: 'assigned' } | { kind: 'already' } | { kind: 
 
 export interface SpectersState {
   status: 'loading' | 'ready' | 'failed';
-  byBinding: ReadonlyMap<string, SpecterV3>;
+  byBinding: ReadonlyMap<string, SpecterV4>;
   /** Bindings that hold no hero yet (`unassignedBindingIds`); a bot is never in both this list and `byBinding`. */
   unassigned: readonly string[];
   failure: SpecterFailure | null;
   refresh: () => void;
   /** An action response wins over the poll until the poll reaches the same version. The avatar route answers with specter.v2. */
-  apply: (next: SpecterV2 | SpecterV3) => void;
+  apply: (next: SpecterV4) => void;
   /** Gives a bot a hero (`null` asks for a random one) and shows the result at once. */
   assign: (bindingId: string, heroId: HeroId | null) => Promise<AssignResult>;
 }
 
 export interface ParsedSpecters {
-  items: SpecterV3[];
+  items: SpecterV4[];
   unassigned: string[];
 }
 
@@ -33,9 +33,9 @@ class ShapeError extends Error {}
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 
-function isSpecterFields(value: unknown): value is SpecterV2 | SpecterV3 {
+function isSpecterFields(value: unknown): value is SpecterV4 {
   if (typeof value !== 'object' || value === null) return false;
-  const item = value as Partial<SpecterV3>;
+  const item = value as Partial<SpecterV4>;
   const portrait: unknown = item.portrait;
   return (
     isText(item.bindingId) &&
@@ -50,22 +50,22 @@ function isSpecterFields(value: unknown): value is SpecterV2 | SpecterV3 {
   );
 }
 
-function isSpecterV3(value: unknown): value is SpecterV3 {
+function isSpecterV4(value: unknown): value is SpecterV4 {
   if (!isSpecterFields(value)) return false;
-  const item = value as Partial<SpecterV3>;
-  return item.contractVersion === 3 && ASSIGNED_BY.some((kind) => kind === item.assignedBy);
+  const item = value as Partial<SpecterV4>;
+  return item.contractVersion === 4 && ASSIGNED_BY.some((kind) => kind === item.assignedBy);
 }
 
-/** An older backend (specters.v2), the canned fixture response and a newer major all fail here and show "unexpected". */
+/** An older backend (specters.v3 or v2), the canned fixture response and a newer major all fail here and show "unexpected". */
 export function parseSpecters(body: unknown): ParsedSpecters {
   const envelope = body as { contractVersion?: unknown; items?: unknown; unassignedBindingIds?: unknown } | null;
   const items = envelope?.items;
   const ids = envelope?.unassignedBindingIds;
   if (
-    envelope?.contractVersion !== 3 ||
+    envelope?.contractVersion !== 4 ||
     !Array.isArray(items) ||
     items.length > MAX_ITEMS ||
-    !items.every(isSpecterV3) ||
+    !items.every(isSpecterV4) ||
     !Array.isArray(ids) ||
     ids.length > MAX_ITEMS ||
     !ids.every(isText)
@@ -90,7 +90,7 @@ export function errorCodeOf(error: unknown): string {
   return 'offline';
 }
 
-type Override = { version: number; specter: SpecterV2 | SpecterV3 };
+type Override = { version: number; specter: SpecterV4 };
 
 export function useSpecters(): SpectersState {
   const api = useHostApi();
@@ -113,20 +113,17 @@ export function useSpecters(): SpectersState {
   }, [polledItems]);
 
   const byBinding = useMemo(() => {
-    const map = new Map<string, SpecterV3>((polledItems ?? []).map((item) => [item.bindingId, item]));
+    const map = new Map<string, SpecterV4>((polledItems ?? []).map((item) => [item.bindingId, item]));
     for (const [bindingId, override] of overrides) {
       const listed = map.get(bindingId);
-      if ((listed?.version ?? -1) < override.version) {
-        const fallback = listed?.assignedBy ?? 'auto';
-        map.set(bindingId, { ...override.specter, contractVersion: 3, assignedBy: 'assignedBy' in override.specter ? override.specter.assignedBy : fallback });
-      }
+      if ((listed?.version ?? -1) < override.version) map.set(bindingId, override.specter);
     }
     return map;
   }, [polledItems, overrides]);
 
   const unassigned = useMemo(() => (polled.data?.unassigned ?? []).filter((id) => !byBinding.has(id)), [polled.data, byBinding]);
 
-  const apply = useCallback((next: SpecterV2 | SpecterV3) => {
+  const apply = useCallback((next: SpecterV4) => {
     setOverrides((previous) => new Map(previous).set(next.bindingId, { version: next.version, specter: next }));
   }, []);
 
@@ -136,7 +133,7 @@ export function useSpecters(): SpectersState {
       const body: AssignHeroRequest = { expectedVersion: 0, heroId };
       try {
         const next = await api.postJson<unknown>(specterHeroPath(bindingId), body);
-        if (!isSpecterV3(next)) throw new ShapeError('unexpected specter body');
+        if (!isSpecterV4(next)) throw new ShapeError('unexpected specter body');
         apply(next);
         return { kind: 'assigned' };
       } catch (error) {

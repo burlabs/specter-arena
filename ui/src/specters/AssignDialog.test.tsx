@@ -60,10 +60,10 @@ describe('the first step', () => {
     expect(document.activeElement).toBe(heading());
   });
 
-  it('lists the 11 heroes with the fewest holders first and the holder counts beside them', async () => {
+  it('lists the 12 heroes with the fewest holders first and the holder counts beside them', async () => {
     await open('specters-unassigned', FOUR);
     const radios = within(dialog()).getAllByRole('radio') as HTMLInputElement[];
-    expect(radios.map((radio) => radio.value)).toEqual(['rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur', 'vell', 'stitch', 'reeve']);
+    expect(radios.map((radio) => radio.value)).toEqual(['rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur', 'vi', 'vell', 'stitch', 'reeve']);
     expect(radios[0]?.checked).toBe(true);
     expect(within(dialog()).getByRole('radio', { name: 'Vell held by 1' })).toBeTruthy();
     expect(within(dialog()).getByRole('radio', { name: 'Tide not held yet' })).toBeTruthy();
@@ -158,7 +158,7 @@ describe('skipping and the summary', () => {
     await press('Skip for now');
     expect(heading().textContent).toBe('Specters assigned');
     expect(within(dialog()).getByRole('status').textContent).toBe('2 assigned, 2 skipped');
-    expect(within(dialog()).getByText('Skipped bots can be assigned later from the Specters tab or the Roster.')).toBeTruthy();
+    expect(within(dialog()).getByText('Skipped bots can be assigned later from the Roster.')).toBeTruthy();
     const done = within(dialog()).getByRole('button', { name: 'Done' });
     expect(document.activeElement).toBe(done);
     fireEvent.click(done);

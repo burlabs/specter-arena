@@ -74,6 +74,7 @@ REJECT_REASONS = frozenset(
     {
         "wrong-installation",
         "unknown-binding",
+        "untracked",
         "binding-mismatch",
         "store-less-bot",
         "bad-dm-key",
@@ -141,6 +142,8 @@ class RosterPoll:
     polled_at_ms: int
     rows: tuple[RosterRowIn, ...] = ()
     reason: str | None = None
+    # True only when the list can be trusted to name every bot (FP-70, `supervisor._trusted`).
+    complete: bool = False
 
 
 @dataclass(frozen=True, slots=True)

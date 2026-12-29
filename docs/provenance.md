@@ -4,6 +4,8 @@
 
 All code and docs in this repository were written for Specters of the Abyss starting from an empty repository (the initial commit holds only `LICENSE`), with three exceptions: the files listed under "Generated code: Figma Make export" below began as Figma Make output and were adapted here; the raster images listed under "Art: created by Eric Jeffers using ChatGPT (OpenAI) image generation" were supplied by Eric Jeffers; and the vector scene art described under "Figma Make-authored vector code, ported as TSX" was authored in the Figma Make project and is ported as code.
 
+The `untracked` and `gone` emblems (FP-70, `ui/src/arena/StatusEmblem.tsx`) are original vector drawings made for this project; no outside art was used.
+
 ## Reference only: Dragonboat
 
 `burlabs/dragonboat-cms` at `8c63c62a6b109602d9618649fb66df4b896b08b0` is a separate Kiro Crew app by the same organization. It was read as a pattern reference while planning this repository. Nothing was copied from it: no source, configuration, assets, or docs.
@@ -52,13 +54,15 @@ Ported CSS has no Tailwind and every selector is scoped under the app root. No i
 
 ## Art: created by Eric Jeffers using ChatGPT (OpenAI) image generation
 
-Every raster image this repository ships was created by Eric Jeffers using ChatGPT (OpenAI) image generation. That is Eric's statement of 2026-11-18 (the program decisions log, "Art release") and it is recorded here as given. The files are not tied to any bot, role or character category: the portraits are the heroes' default faces and a gallery any bot's avatar can use, and the arena map, the two minion sprites, the two minion portraits and the heroes' 512 px sprites and 96 px thumbnails are scene art.
+Every raster image this repository ships, except the four minion images described below, was created by Eric Jeffers using ChatGPT (OpenAI) image generation. That is Eric's statement of 2026-11-18 (the program decisions log, "Art release") and it is recorded here as given. The files are not tied to any bot, role or character category: the portraits are the heroes' default faces and a gallery any bot's avatar can use, and the arena map, the two minion sprites, the two minion portraits and the heroes' 512 px sprites and 96 px thumbnails are scene art.
 
 How the files in each group were made, as recorded in the metadata of the Figma Make export (`public/assets/*.json`, read 2026-11-18):
 
 - A01, A02 and A03 portraits (vell, stitch, reeve, ember, rattle, shard, lume, moss, tide). The export's own metadata states that the pixels were cut out of one generated ten-character roster sheet (1536 x 1024, sha256 `f8c9f81e132f00d4e712c336fb4853d1ee88d2e7e892f06f41aff98b6dc3905f`), with an estimated alpha matte and a resize, and that no further image generation or redesign was used. The sheet is not shipped.
-- bur, Patchling and Patchbrute. The export's metadata calls them newly generated isolated artwork. Only the 256 px portraits (bur and the two minions), the 512 px minion sprites, the 512 px hero sprites and the 96 px hero thumbnails listed below ship; the full-size masters do not.
-- Hero sprites and thumbnails (all 11 heroes). Files of the same export, carried byte for byte. The A01, A02 and A03 metadata states that the 512 px exports are interpolated from smaller roster cutouts and that no new native detail is created. A chunk walk of all 22 files on 2026-11-19 found only IHDR, IDAT and IEND, so none carries a C2PA or other ancillary chunk.
+- The four minion images (Abyss Wave). They replace Patchling and Patchbrute. Original vector drawings written as code by an AI coding agent (Claude) for this repository and rendered to PNG; source: `scripts/gen-abyss-wave.py`. The minion roles (caster, melee, siege, super) follow the lane-wave idea common to MOBA games. No image, model or drawing from another game was used or copied.
+- bur, and the earlier Patchling and Patchbrute art, which no longer ships. The export's metadata calls them newly generated isolated artwork. Only the 256 px portraits (bur and the two minions), the 512 px minion sprites, the 512 px hero sprites and the 96 px hero thumbnails listed below ship; the full-size masters do not.
+- Hero sprites and thumbnails (the first 11 heroes). Files of the same export, carried byte for byte. The A01, A02 and A03 metadata states that the 512 px exports are interpolated from smaller roster cutouts and that no new native detail is created. A chunk walk of all 22 files on 2026-11-19 found only IHDR, IDAT and IEND, so none carries a C2PA or other ancillary chunk.
+- Vi (hero 12). Created by Eric Jeffers using ChatGPT (OpenAI) image generation and selected as the second compact helmet variation; see "Vi approved artwork (2026-12-26)" for the three files, which are not from the Figma Make export. The source master is not shipped.
 - poly. The export carries no metadata file for poly. The same roster sheet is named "Poly Spotlight", so poly most likely comes from it, but this is not stated anywhere in the export. Eric's statement above covers the file; the processing detail is unconfirmed.
 - Arena map. Supplied as one painted image and used unchanged by the export (`src/map/layout.ts`, mode `static-art`).
 
@@ -82,10 +86,10 @@ Each shipped raster has one row below with its repo path and sha256. The check f
 | `backend/specter_arena/specters/art/bur.png` | `bur-portrait.png` | 256 x 256 RGBA | 73785 | `f5c5c7bec8d2a890905c3b6a9531e1ceb84126cfb88efff78ccd512490b608a4` | gallery portrait (bur) |
 | `backend/specter_arena/specters/art/poly.png` | `poly-portrait.png` | 256 x 256 RGBA | 69472 | `5e932feb493e778ea81a97e8abcbbe4fac17b34c61bbcd21a01083a804d28c51` | gallery portrait (poly) |
 | `backend/specter_arena/specters/scene/arena-map.png` | `arena-map.png` | 1672 x 941 RGB | 2096047 | `58cac8daa5aa13448f075e203648f43c677cec5ef69e55b2638d7c7340565f7d` | arena map |
-| `backend/specter_arena/specters/scene/minion-patchling-sprite.png` | `minion-patchling-sprite.png` | 512 x 512 RGBA | 166244 | `e64f5a3de03b5df6f608871fded48f9ae8b91f719271fbdac4c6e3eae3826d6a` | Patchling minion sprite |
-| `backend/specter_arena/specters/scene/minion-patchbrute-sprite.png` | `minion-patchbrute-sprite.png` | 512 x 512 RGBA | 237354 | `e3dd138466d66a4fb3dddda64987366fd0b91a83e41f882619b0aa5abde254c9` | Patchbrute minion sprite |
-| `backend/specter_arena/specters/scene/minion-patchling-portrait.png` | `minion-patchling-portrait.png` | 256 x 256 RGBA | 72210 | `f540745966dc68bbea76e4168cc3cc50880f82c5384c3838d42dae8fe07d6be6` | Patchling minion portrait |
-| `backend/specter_arena/specters/scene/minion-patchbrute-portrait.png` | `minion-patchbrute-portrait.png` | 256 x 256 RGBA | 87269 | `08f4a47e140262cb2cfc5a5630618fea51c6021187a44bc10436463df8543e88` | Patchbrute minion portrait |
+| `backend/specter_arena/specters/scene/minion-patchling-sprite.png` | none (drawn for this repository) | 1536 x 512 RGBA | 490814 | `8ebb4d48cc32c1ab094b3e84a60d5df24f4fe95e6e830b014e0b00a2a8090cb1` | Abyss Wave sheet, three 512 px cells: caster, melee, siege |
+| `backend/specter_arena/specters/scene/minion-patchbrute-sprite.png` | none (drawn for this repository) | 512 x 512 RGBA | 185891 | `9c7e2c17533ae3694f78dab841bef9557ade119886036c77ac1aa83ed3e31c6d` | Abyss Wave super minion |
+| `backend/specter_arena/specters/scene/minion-patchling-portrait.png` | none (drawn for this repository) | 256 x 256 RGBA | 51880 | `a72d225d86c1d2a7f99d922517a9a54ae23e5b7ef20dd26f4e434f9de4af1826` | Abyss Wave melee minion portrait |
+| `backend/specter_arena/specters/scene/minion-patchbrute-portrait.png` | none (drawn for this repository) | 256 x 256 RGBA | 64174 | `25c4c4d63907504f02f6037375d89a8c7e605c10de367df9e0dd907734f1e008` | Abyss Wave super minion portrait |
 | `backend/specter_arena/specters/scene/hero-vell-sprite.png` | `a01-vell-sprite.png` | 512 x 512 RGBA | 123954 | `8516a878b19dbce5a531fbd140c2c31f93d2bee240fc361bc30796f5cabd3850` | hero sprite |
 | `backend/specter_arena/specters/scene/hero-stitch-sprite.png` | `a01-stitch-sprite.png` | 512 x 512 RGBA | 121677 | `12a7ca36a67fa3d1216ddc6cb13be8e8604db747e85c14a7c881d5c1e85ece5f` | hero sprite |
 | `backend/specter_arena/specters/scene/hero-reeve-sprite.png` | `a01-reeve-sprite.png` | 512 x 512 RGBA | 153328 | `4a2a44bd25923d73158ead6d03e8d0f5773e6792733f37ea2da5f1bca3e290da` | hero sprite |
@@ -216,7 +220,7 @@ These files are not from the Figma Make export. Eric supplied them on 2026-11-21
 
 ## Kiro Crew avatar packs
 
-The 11 files under `avatar-packs/packs/` are portable Kiro Crew appearance-pack bundles (JSON). They are repository-only companion assets: the app never installs, reads or assigns them, and `npm run package` leaves `avatar-packs/` out of the release artifact.
+The 12 files under `avatar-packs/packs/` are portable Kiro Crew appearance-pack bundles (JSON). They are repository-only companion assets: the app never installs, reads or assigns them, and `npm run package` leaves `avatar-packs/` out of the release artifact.
 
 - The art in every pack is Eric Jeffers's ChatGPT (OpenAI) image generation output, the same statement as "Art: created by Eric Jeffers using ChatGPT (OpenAI) image generation" above. Each state's SVG embeds that hero's committed 256 px portrait from `backend/specter_arena/specters/art/` byte for byte, as a base64 PNG data URI. Nothing was redrawn, re-encoded or resized for the packs.
 - The SVG wrappers (the CSS keyframes, transforms, sparkles, spores and other effects around the image) are vector code written for these packs. They are not ChatGPT image output and not Figma Make output.
@@ -236,10 +240,11 @@ The 11 files under `avatar-packs/packs/` are portable Kiro Crew appearance-pack 
 | `avatar-packs/packs/specters-lume.pack.json` | `backend/specter_arena/specters/art/lume.png` | `c68430e2eb2110cb39cae5353a9852a1171ff416` | 369997 |
 | `avatar-packs/packs/specters-moss.pack.json` | `backend/specter_arena/specters/art/moss.png` | `bde4f2148b1f4714e45e55a484a27f02933529db` | 330412 |
 | `avatar-packs/packs/specters-bur.pack.json` | `backend/specter_arena/specters/art/bur.png` | `d5939720a7f745193045210b81743be1c7e6392c` | 398671 |
+| `avatar-packs/packs/specters-vi.pack.json` | `backend/specter_arena/specters/art/vi.png` | `8f61e9af2f6185b64c015577bfc43edceae86edf` | 382050 |
 
 ## Figma Make-authored vector code, ported as TSX
 
-This is not ChatGPT image output, and the statement above does not cover it. The small SVG files in the export's `public/assets/scene/` (markers, five structures and two enemy drawings) were authored as vector markup inside the Figma Make project. The export's own catalog labels them "Original vector prototype authored for Specters of the Abyss" (`src/data/sceneAssets.ts`, field `source`). They fall under "Generated code: Figma Make export" above and are covered by the Figma AI Terms check recorded under "Terms checked" below. They ship only as TSX components in `ui/src/arena/SceneSvgs.tsx`, never as image files, so the image check does not list them. `marker-awaiting-approval.svg` was held back until FP-20 let the app read Crew's row flags; FP-21 ports it for `waiting` with `approval-pending` only. The three structures are ported in FP-16 as minimap landmarks; they are not drawn over the painted map.
+This is not ChatGPT image output, and the statement above does not cover it. The small SVG files in the export's `public/assets/scene/` (markers, five structures and two enemy drawings) were authored as vector markup inside the Figma Make project. The export's own catalog labels them "Original vector prototype authored for Specters of the Abyss" (`src/data/sceneAssets.ts`, field `source`). They fall under "Generated code: Figma Make export" above and are covered by the Figma AI Terms check recorded under "Terms checked" below. They ship only as TSX components in `ui/src/arena/SceneSvgs.tsx`, never as image files, so the image check does not list them. `marker-awaiting-approval.svg` was held back until FP-20 let the app read Crew's row flags; FP-21 ports it for `waiting` with `approval-pending` only; FP-65 removes it. The FP-65 status emblems (`ui/src/arena/StatusEmblem.tsx`) are original vector drawings written for this repository from the FP-65 spec mockup (`mockups/emblems.py` in the spec source); they use no League of Legends art, font or name. The three structures are ported in FP-16 as minimap landmarks; they are not drawn over the painted map.
 
 | File in the export (`public/assets/scene/`) | Bytes | sha256 | Ported as |
 |---|---|---|---|
@@ -247,7 +252,7 @@ This is not ChatGPT image output, and the statement above does not cover it. The
 | `marker-evidence.svg` | 561 | `881d57b7641370d350c41284b232f875801f0f97822bda7a174ac978493d150a` | `MarkerEvidenceSvg` in `ui/src/arena/SceneSvgs.tsx` |
 | `marker-coverage-unknown.svg` | 575 | `3e3f2b552ec8b0ff635e95e52bad566cefad71c0625f0c6c3e6f525acc22a761` | `MarkerCoverageUnknownSvg` in `ui/src/arena/SceneSvgs.tsx` |
 | `marker-outcome-accepted.svg` | 393 | `92f131df6c389a06dd2f344d4c27bd76ab7470919f6045615680da20fd3df50e` | `MarkerOutcomeAcceptedSvg` in `ui/src/arena/SceneSvgs.tsx` |
-| `marker-awaiting-approval.svg` | 442 | `8eaefbe881d5b42de80fb7dc0413aff5f4cb913fa09b1f1f657bf8ed3dbaffbc` | `MarkerAwaitingApprovalSvg` in `ui/src/arena/SceneSvgs.tsx` (FP-21), drawn only for a waiting bot whose Crew flag is `approval-pending` |
+| `marker-awaiting-approval.svg` | 442 | `8eaefbe881d5b42de80fb7dc0413aff5f4cb913fa09b1f1f657bf8ed3dbaffbc` | `MarkerAwaitingApprovalSvg` in `ui/src/arena/SceneSvgs.tsx` (FP-21), drawn only for a waiting bot whose Crew flag is `approval-pending`; removed in FP-65, replaced by the original approval emblem in `ui/src/arena/StatusEmblem.tsx` so one state has one picture |
 | `marker-assistance.svg` | 424 | `a0cd19c9bc30d1d409b8adf14ddef060ee95938e9e895d23f9e6ddf99c038607` | `MarkerAssistanceSvg` in `ui/src/arena/SceneSvgs.tsx` |
 | `structure-milestone-standing.svg` | 1309 | `dd21bcb2223589e5d724e7a5059372ecbdc5499b5fafe14a40872682fe291d6e` | `MilestoneStandingSvg` in `ui/src/arena/SceneSvgs.tsx` |
 | `structure-milestone-cleared.svg` | 1217 | `1b8c7152e3398c0caad04b7f0af12c1e87200eb0edfbec847d1a3f631b4cd5f2` | `MilestoneClearedSvg` in `ui/src/arena/SceneSvgs.tsx` |
@@ -284,3 +289,21 @@ Notes:
 ## Third-party dependencies
 
 See `DEPENDENCIES.md`.
+
+## Three.js spike test fixture (FP-38)
+
+`ui/spike/test-fixture.glb.json` is a TEST FIXTURE, not an approved asset and not a character. `scripts/gen-spike-fixture.mjs` generates it deterministically from a box and a cone (plain colours, no texture, no external buffer, no animation, about 3.4 KB). No third-party content is in it. The file carries a `.json` extension only because the Crew host refuses `.glb` (HTTP 403). The release artifact excludes `ui/spike/`. The spike's texture is the existing approved `ui/summoning/abyssal-summoning-strip.png`.
+
+## Vi approved artwork (2026-12-26)
+
+The Vi artwork was created by Eric Jeffers using ChatGPT (OpenAI) image generation and selected in the design conversation as the second compact helmet variation. The three exports below preserve that source through cropping/resizing only; the import copies their bytes without regeneration, recolouring or re-encoding. They are static assets registered as the twelfth hero (FP-64); they are not animation sheets. The source master (SHA-256 `9ef90eef0f50936334b7cfad363ea221426e6abddde7b2c11135effd00c98aee`) is retained outside this repository under the existing source-master exclusion policy. No source inspiration photograph or rejected variation is committed.
+
+| File in this repository | Source export | Pixels | Bytes | sha256 | Use |
+|---|---|---|---|---|---|
+| `backend/specter_arena/specters/scene/hero-vi-sprite.png` | `hero-vi-sprite.png` from approved Vi source | 512 x 512 RGBA | 143611 | `a78771731bf5c44fb308aba655089a772952e86fd5fdcfbd2b33133fc92444db` | hero sprite (vi) |
+| `backend/specter_arena/specters/art/vi.png` | `vi-portrait.png` from approved Vi source | 256 x 256 RGBA | 70489 | `3a6229407c9be9b531ad33adff030b9bccbe7bbdd54c658f203007f7efcd26fc` | gallery portrait (vi) |
+| `backend/specter_arena/specters/scene/hero-vi-thumbnail.png` | `hero-vi-thumbnail.png` from approved Vi source | 96 x 96 RGBA | 13033 | `a8a508e7f53fdff740535265e318c69b15148ccf745bf4d5b317c1996b3c23fa` | hero thumbnail (vi) |
+
+## FP-69 helper spirits
+
+The spirit in `ui/src/arena/WarbandSpirits.tsx` is an original inline SVG drawn for this project: one path for the outline and the eyes. It copies no other artwork and adds no image file.

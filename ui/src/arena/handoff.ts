@@ -16,4 +16,4 @@ export const CREW_HANDOFFS: readonly CrewHandoff[] = [
   { id: 'open-bots', label: 'Open Bots in Crew', evidencePath: 'docs/compatibility/handoff-routes.md#open-bots', buildHref: () => '/members' },
 ];
 
-export const HANDOFF_LIMIT_NOTE = "Opens the Bots page in Crew. It cannot open this bot's chat or approvals directly.";
+export const HANDOFF_LIMIT_NOTE = 'Opens the Bots page in Crew.';

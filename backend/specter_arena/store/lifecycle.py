@@ -75,6 +75,9 @@ class LifecycleRuns:
 #   4. the observation that opened each running attempt;
 #   5. every observation from a linked attempt's start to its end on its own slot (the evidence
 #      the inspector and a re-accept read; an open end runs to the newest).
+#   6. the observation that opened each wait that is open or ended at or after the cutoff, so a
+#      rebuild after the purge gives the same waits (FP65-WL-05).
+#   7. every `untracked` marker, so a rebuild never reopens what an untrack ended (FP70-WL-03).
 _OBSERVATION_CANDIDATES = """
 WITH keepers AS MATERIALIZED (
   SELECT binding_id, slot_key, started_seq, ended_seq, running,
@@ -83,7 +86,7 @@ WITH keepers AS MATERIALIZED (
   WHERE running = 1 OR attempt_id IN (SELECT attempt_id FROM work_attempt)
 )
 SELECT o.seq FROM observation o
-WHERE o.received_at_ms < :cutoff AND o.seq > :after
+WHERE o.received_at_ms < :cutoff AND o.seq > :after AND o.event_type <> 'untracked'
   AND o.seq NOT IN (
     SELECT max(d.seq) FROM observation d JOIN bot_binding b
       ON b.binding_id = d.binding_id AND d.slot_key = b.dm_key
@@ -97,6 +100,9 @@ WHERE o.received_at_ms < :cutoff AND o.seq > :after
   AND o.seq NOT IN (SELECT max(seq) FROM observation WHERE turn IS NOT NULL GROUP BY binding_id)
   AND o.seq NOT IN (SELECT max(seq) FROM observation WHERE turn_gen IS NOT NULL GROUP BY binding_id)
   AND o.seq NOT IN (SELECT observed_seq FROM bot_state)
+  AND o.seq NOT IN (
+    SELECT started_seq FROM wait_episode WHERE ended_ms IS NULL OR ended_ms >= :cutoff
+  )
   AND NOT EXISTS (
     SELECT 1 FROM keepers k
     WHERE k.binding_id = o.binding_id AND k.slot_key = o.slot_key
@@ -113,6 +119,9 @@ SELECT attempt_id FROM attempt
 WHERE running = 0 AND started_ms < :cutoff AND coalesce(ended_ms, started_ms) < :cutoff
   AND attempt_id NOT IN (SELECT attempt_id FROM work_attempt)
 """
+
+# A wait is display history only: it goes once it ended before the cutoff. An open one stays.
+_WAIT_CANDIDATES = "SELECT wait_id FROM wait_episode WHERE ended_ms < :cutoff"
 
 _QUARANTINE_CANDIDATES = "SELECT seq FROM quarantine WHERE received_at_ms < :cutoff"
 
@@ -397,6 +406,26 @@ def purge_attempts(store: Store, run_id: int, cutoff_ms: int, batch: int = PURGE
             return total
 
 
+def purge_waits(store: Store, cutoff_ms: int, batch: int = PURGE_BATCH) -> int:
+    """Delete waits that ended before the cutoff, in bounded batches. `data-lifecycle` is
+    FROZEN, so the run records no count for them."""
+    total = 0
+    while True:
+        with translate_errors(), store.write() as conn:
+            found = [
+                str(row[0])
+                for row in conn.execute(
+                    _WAIT_CANDIDATES + " ORDER BY wait_id LIMIT :n",
+                    {"cutoff": cutoff_ms, "n": batch},
+                )
+            ]
+            for wait_id in found:
+                conn.execute("DELETE FROM wait_episode WHERE wait_id = ?", (wait_id,))
+        total += len(found)
+        if len(found) < batch:
+            return total
+
+
 def run_purge(
     store: Store,
     cutoff_ms: int,
@@ -411,6 +440,7 @@ def run_purge(
     try:
         purge_observations(store, run_id, cutoff_ms, batch)
         purge_attempts(store, run_id, cutoff_ms, batch)
+        purge_waits(store, cutoff_ms, batch)
         purge_quarantine(store, run_id, cutoff_ms, batch)
     except BaseException:
         end_run(store, run_id, "failed", clock())

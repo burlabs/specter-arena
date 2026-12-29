@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import type { HeroesItemV1 } from '../contracts/types';
+import type { HeroesItemV2 } from '../contracts/types';
 import { HEROES_PATH, HostApiError, useHostApi } from '../host';
 import { usePolled } from '../observatory/usePolled';
 
@@ -7,22 +7,22 @@ export type HeroesFailure = 'unsupported' | 'offline' | 'unexpected' | 'unavaila
 
 export interface HeroesState {
   status: 'loading' | 'ready' | 'failed';
-  /** The 11 roster heroes in roster order; `null` until the first good response. */
-  items: readonly HeroesItemV1[] | null;
+  /** The 12 roster heroes in roster order; `null` until the first good response. */
+  items: readonly HeroesItemV2[] | null;
   failure: HeroesFailure | null;
   refresh: () => void;
 }
 
-/** The roster has exactly 11 heroes (heroes.v1 `minItems` and `maxItems`). */
-export const HERO_COUNT = 11;
+/** The roster has exactly 12 heroes (heroes.v2 `minItems` and `maxItems`). */
+export const HERO_COUNT = 12;
 
 class ShapeError extends Error {}
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 
-function isHero(value: unknown): value is HeroesItemV1 {
+function isHero(value: unknown): value is HeroesItemV2 {
   if (typeof value !== 'object' || value === null) return false;
-  const item = value as Partial<HeroesItemV1>;
+  const item = value as Partial<HeroesItemV2>;
   return (
     isText(item.heroId) &&
     isText(item.name) &&
@@ -35,11 +35,11 @@ function isHero(value: unknown): value is HeroesItemV1 {
   );
 }
 
-/** A newer major, a list that is not exactly 11 heroes and any malformed item all fail here and show "unexpected". */
-export function parseHeroes(body: unknown): HeroesItemV1[] {
+/** A newer major, a list that is not exactly 12 heroes and any malformed item all fail here and show "unexpected". */
+export function parseHeroes(body: unknown): HeroesItemV2[] {
   const envelope = body as { contractVersion?: unknown; items?: unknown } | null;
   const items = envelope?.items;
-  if (envelope?.contractVersion !== 1 || !Array.isArray(items) || items.length !== HERO_COUNT || !items.every(isHero)) {
+  if (envelope?.contractVersion !== 2 || !Array.isArray(items) || items.length !== HERO_COUNT || !items.every(isHero)) {
     throw new ShapeError('unexpected heroes body');
   }
   return items;

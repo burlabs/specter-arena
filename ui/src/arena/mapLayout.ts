@@ -65,4 +65,23 @@ export const ARENA_LAYOUT = {
     { id: 'central-bridge', x: 0.520933014354067, y: 0.4197662061636557, label: 'Central bridge' },
     { id: 'lower-bridge', x: 0.6046650717703349, y: 0.5589798087141339, label: 'Lower bridge' },
   ] satisfies readonly MapPoint[],
+  /**
+   * FP-67: twelve fixed spots for the night patrols, in board order (trouble first). They stand on the rim of the map, away from
+   * the lanes, because a fighter is drawn over a mark: closer in, a phone-sized map hides marks behind Specters and minions.
+   * `patrolSpots.test.ts` holds the distances. Placement only: a spot says nothing about a job.
+   */
+  patrolSpots: [
+    { x: 0.07, y: 0.12 },
+    { x: 0.2, y: 0.12 },
+    { x: 0.07, y: 0.35 },
+    { x: 0.07, y: 0.6 },
+    { x: 0.2, y: 0.88 },
+    { x: 0.33, y: 0.88 },
+    { x: 0.46, y: 0.88 },
+    { x: 0.61, y: 0.72 },
+    { x: 0.74, y: 0.7 },
+    { x: 0.93, y: 0.6 },
+    { x: 0.93, y: 0.36 },
+    { x: 0.93, y: 0.12 },
+  ] satisfies readonly NormalizedPoint[],
 } as const;

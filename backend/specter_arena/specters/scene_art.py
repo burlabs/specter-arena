@@ -33,22 +33,22 @@ _BASE_SCENE: Final[tuple[SceneArt, ...]] = (
     ),
     SceneArt(
         "minion-patchling-sprite",
-        "e64f5a3de03b5df6f608871fded48f9ae8b91f719271fbdac4c6e3eae3826d6a",
+        "8ebb4d48cc32c1ab094b3e84a60d5df24f4fe95e6e830b014e0b00a2a8090cb1",
         "minion-patchling-sprite.png",
     ),
     SceneArt(
         "minion-patchbrute-sprite",
-        "e3dd138466d66a4fb3dddda64987366fd0b91a83e41f882619b0aa5abde254c9",
+        "9c7e2c17533ae3694f78dab841bef9557ade119886036c77ac1aa83ed3e31c6d",
         "minion-patchbrute-sprite.png",
     ),
     SceneArt(
         "minion-patchling-portrait",
-        "f540745966dc68bbea76e4168cc3cc50880f82c5384c3838d42dae8fe07d6be6",
+        "a72d225d86c1d2a7f99d922517a9a54ae23e5b7ef20dd26f4e434f9de4af1826",
         "minion-patchling-portrait.png",
     ),
     SceneArt(
         "minion-patchbrute-portrait",
-        "08f4a47e140262cb2cfc5a5630618fea51c6021187a44bc10436463df8543e88",
+        "25c4c4d63907504f02f6037375d89a8c7e605c10de367df9e0dd907734f1e008",
         "minion-patchbrute-portrait.png",
     ),
 )
@@ -121,6 +121,12 @@ _HERO_PINS: Final[tuple[tuple[str, str, str, str], ...]] = (
         "bur",
         "c345fb7a0964868518ce28c53977eb05f2cef214a1672cb2362d494f0ca9df57",
         "fdd4655829f953bcbb6f1ff1da8371022c072c46b23987f22dcafefebd347909",
+    ),
+    (
+        "vi",
+        "hero-vi",
+        "a78771731bf5c44fb308aba655089a772952e86fd5fdcfbd2b33133fc92444db",
+        "a8a508e7f53fdff740535265e318c69b15148ccf745bf4d5b317c1996b3c23fa",
     ),
 )
 

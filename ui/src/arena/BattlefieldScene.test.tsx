@@ -12,6 +12,10 @@ import type { PresentationCue } from './PresentationCueLayer';
 import { clearSceneArtCache } from './sceneAssetCache';
 import { buildSceneModel } from './sceneModel';
 import type { ArenaSelection } from './selection';
+import type { SceneWaits } from './waits';
+import type { ReactNode } from 'react';
+import { PatrolMarks } from '../patrols/PatrolMarks';
+import { patrolOf } from '../patrols/testData';
 import { botOf, creditedOf, inputsOf, specterOf, taskOf, xpOf } from './testData';
 
 const atlas = botOf(1, { displayName: 'Atlas', state: 'working' });
@@ -223,13 +227,27 @@ describe('hero placement and minion size', () => {
     expect(container.querySelector<HTMLElement>('.sa-arena-stage')?.style.getPropertyValue('--sa-minion-base')).toBe('36.40px');
   });
 
-  it('puts the overview after the map frame, not inside it', () => {
+  it('draws the overview on a corner of the map frame, beside the viewport and not inside the pan area', () => {
     const { container } = render(<BattlefieldScene model={model} {...props} />);
     const minimap = container.querySelector('.sa-arena-minimap');
+    const overlay = container.querySelector<HTMLElement>('.sa-arena-overlay');
     expect(minimap).not.toBeNull();
-    expect(container.querySelector('.sa-arena-frame')?.contains(minimap)).toBe(false);
-    expect(minimap?.parentElement).toBe(container.querySelector('.sa-arena-scene'));
-    expect(container.querySelector('.sa-arena-frame')?.nextElementSibling).toBe(minimap);
+    expect(container.querySelector('.sa-arena-frame')?.contains(minimap)).toBe(true);
+    expect(container.querySelector('.sa-arena-viewport')?.contains(minimap)).toBe(false);
+    expect(overlay?.dataset.corner).toBe('bottom-right');
+    expect(overlay?.className).toContain('sa-arena-overlay--bottom-right');
+  });
+
+  it('draws the zoom and pause controls in the host it is given, and above the map without one', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const inline = render(<BattlefieldScene model={model} {...props} />);
+    expect(inline.container.querySelector('.sa-arena-scene > .sa-arena-hud')).not.toBeNull();
+    inline.unmount();
+    const hosted = render(<BattlefieldScene model={model} {...props} hudHost={host} />);
+    expect(host.querySelector('.sa-arena-hud')).not.toBeNull();
+    expect(hosted.container.querySelector('.sa-arena-hud')).toBeNull();
+    host.remove();
   });
 });
 
@@ -308,6 +326,55 @@ describe('camera and controls', () => {
     fireEvent.pointerCancel(viewport);
     fireEvent.click(screen.getByRole('button', { name: 'Reset view' }));
     expect(left()).toBe(before);
+  });
+
+  describe('touch (FP-68-AC04 to AC06)', () => {
+    const touch = (id: number, clientX: number, clientY: number) => ({ pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX, clientY });
+    const setup = () => {
+      const { container } = show();
+      const viewport = screen.getByRole('group', { name: 'Arena map' });
+      return { viewport, token: screen.getByRole('button', { name: /^Brindle,/ }), left: () => container.querySelector<HTMLElement>('.sa-arena-stage')!.style.left, zoom: () => screen.getByLabelText('Zoom').textContent };
+    };
+
+    it('leaves one finger at 1x to the page, and moves the map with it above 1x, from a token too', () => {
+      const { viewport, token, left } = setup();
+      const still = left();
+      expect(viewport.className).not.toContain('sa-is-zoomed');
+      fireEvent.pointerDown(viewport, touch(1, 100, 100));
+      fireEvent.pointerMove(viewport, touch(1, 60, 100));
+      fireEvent.pointerCancel(viewport, touch(1, 60, 100));
+      expect(left()).toBe(still);
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+      expect(viewport.className).toContain('sa-is-zoomed');
+      const zoomed = Number.parseFloat(left());
+      fireEvent.pointerDown(token, touch(1, 100, 100));
+      fireEvent.pointerMove(token, touch(1, 60, 100));
+      expect(Number.parseFloat(left())).toBeCloseTo(zoomed - 40);
+    });
+
+    it('zooms with two fingers even when one is on a token, ignores a third, and does not drag with the one that stays', () => {
+      const { viewport, token, left, zoom } = setup();
+      fireEvent.pointerDown(viewport, touch(1, 100, 100));
+      fireEvent.pointerDown(token, touch(2, 200, 100));
+      fireEvent.pointerDown(viewport, touch(3, 300, 300));
+      fireEvent.pointerMove(viewport, touch(3, 0, 0));
+      expect(zoom()).toBe('1.00×');
+      fireEvent.pointerMove(token, touch(2, 300, 100));
+      expect(zoom()).toBe('2.00×');
+      fireEvent.pointerUp(token, touch(2, 300, 100));
+      const settled = left();
+      fireEvent.pointerMove(viewport, touch(1, 10, 100));
+      expect(left()).toBe(settled);
+      expect(zoom()).toBe('2.00×');
+    });
+
+    it('forgets a finger whose end never arrived when a new first finger lands', () => {
+      const { viewport, zoom } = setup();
+      fireEvent.pointerDown(viewport, touch(2, 200, 100));
+      fireEvent.pointerDown(viewport, touch(1, 100, 100));
+      fireEvent.pointerMove(viewport, touch(1, 0, 100));
+      expect(zoom()).toBe('1.00×');
+    });
   });
 
   it('toggles the animation pause through the motion gate only', () => {
@@ -419,20 +486,97 @@ describe('empty model', () => {
 
 describe('celebration', () => {
   const shipped = model.enemies.find((enemy) => enemy.title === 'Worker task · 10 min')!;
-  const cue: PresentationCue = { id: 'c1', workId: shipped.workId, title: 'Worker task · 10 min', committedXp: 100, durationMs: 1_800 };
+  const cue: PresentationCue = { id: 'c1', workId: shipped.workId, bindingId: atlas.bindingId, committedXp: 100, durationMs: 1_800 };
 
   it('plays the defeat animation on the celebrating enemy only, and shows the cue', () => {
     const { container } = show({ cues: [cue], celebrating: new Set([shipped.workId]) });
     expect(container.querySelectorAll('.sa-minion.sa-is-defeat.sa-is-animated')).toHaveLength(1);
     expect(container.querySelector(`[data-token="${shipped.workId}"] .sa-is-defeat`)).not.toBeNull();
-    expect(container.querySelector('[data-cue]')?.textContent).toContain('Worker task · 10 min · +100 XP');
+    expect(container.querySelector(`[data-cue-for="${atlas.bindingId}"]`)?.textContent).toBe('+100 XP');
+  });
+
+  const rectOf = (container: HTMLElement) => {
+    const stage = container.querySelector<HTMLElement>('.sa-arena-stage')!;
+    const token = container.querySelector<HTMLElement>(`[data-token="${atlas.bindingId}"]`)!;
+    const anchor = container.querySelector<HTMLElement>(`[data-cue-for="${atlas.bindingId}"]`)!;
+    const hero = parseFloat(stage.style.getPropertyValue('--sa-hero-size'));
+    const stageLeft = parseFloat(stage.style.left);
+    const stageTop = parseFloat(stage.style.top);
+    const tokenX = stageLeft + (parseFloat(token.style.left) / 100) * parseFloat(stage.style.width);
+    const tokenY = stageTop + (parseFloat(token.style.top) / 100) * parseFloat(stage.style.height);
+    return { cueX: parseFloat(anchor.style.left), cueY: parseFloat(anchor.style.top), tokenX, tokenY, hero };
+  };
+
+  it('puts the cue exactly one hero height and the gap above the recipient token, at zoom 1', () => {
+    const { container } = show({ cues: [cue] });
+    const { cueX, cueY, tokenX, tokenY, hero } = rectOf(container);
+    expect(cueX).toBeCloseTo(tokenX, 1);
+    expect(cueY).toBeCloseTo(tokenY - (hero + 12), 1);
+  });
+
+  it('keeps that alignment at the maximum zoom', () => {
+    const { container } = show({ cues: [cue] });
+    for (let step = 0; step < 6; step += 1) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(screen.getByLabelText('Zoom').textContent).toBe('2.50×');
+    const { cueX, cueY, tokenX, tokenY, hero } = rectOf(container);
+    expect(cueX).toBeCloseTo(tokenX, 1);
+    expect(cueY).toBeCloseTo(tokenY - (hero + 12), 1);
+  });
+
+  it('keeps that alignment after the container is resized', () => {
+    let notify: ((entries: unknown[]) => void) | null = null;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: (entries: unknown[]) => void) {
+          notify = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { container } = show({ cues: [cue] });
+    const wide = rectOf(container);
+    act(() => notify?.([{ contentRect: { width: 500, height: 400 } }]));
+    const narrow = rectOf(container);
+    expect(narrow.cueX).not.toBeCloseTo(wide.cueX, 0);
+    expect(narrow.cueX).toBeCloseTo(narrow.tokenX, 1);
+    expect(narrow.cueY).toBeCloseTo(narrow.tokenY - (narrow.hero + 12), 1);
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the cue without float when motion is off', () => {
+    const { container } = show({ cues: [cue], animate: false });
+    expect(container.querySelector('.sa-xp-cue')?.classList.contains('sa-xp-cue--static')).toBe(true);
+    expect(container.querySelector('.sa-arena-scene.sa-is-static')).not.toBeNull();
+  });
+
+  it('draws nothing when the recipient is not on the map', () => {
+    const { container } = show({ cues: [{ ...cue, bindingId: 'bnd_unknown' }, { ...cue, id: 'c2', bindingId: null }] });
+    expect(container.querySelector('.sa-xp-cue')).toBeNull();
+  });
+
+  it('draws no cue for a recipient that has no Specter yet, because it is not drawn', () => {
+    const undrawn = buildSceneModel(inputsOf({ roster: [atlas], specters: [], tasks: work }));
+    const { container } = render(<BattlefieldScene model={undrawn} selection={null} onSelect={vi.fn()} motion={motion} cues={[cue]} celebrating={new Set()} onCueComplete={vi.fn()} />);
+    expect(container.querySelector('[data-token="' + atlas.bindingId + '"]')).toBeNull();
+    expect(container.querySelector('.sa-xp-cue')).toBeNull();
+  });
+
+  it('marks only the leveling Specter with the accent and a Level tag', () => {
+    const { container } = render(
+      <BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} levelUps={new Map([[atlas.bindingId, 5]])} />,
+    );
+    expect(container.querySelectorAll('.sa-token--specter.sa-is-levelup')).toHaveLength(1);
+    expect(container.querySelector(`[data-token="${atlas.bindingId}"]`)?.classList.contains('sa-is-levelup')).toBe(true);
+    expect(container.querySelector('.sa-level-tag')?.textContent).toBe('Level 5');
   });
 
   it('keeps every defeated enemy a still, labelled pose when nothing is celebrating', () => {
     const { container } = show();
     expect(container.querySelectorAll('.sa-is-defeat')).toHaveLength(0);
     expect(container.querySelector(`[data-token="${shipped.workId}"] .sa-is-defeated`)).not.toBeNull();
-    expect(container.querySelector('[data-cue]')).toBeNull();
+    expect(container.querySelector('.sa-xp-cue')).toBeNull();
   });
 
   it('reports completion of a cue to its owner', () => {
@@ -594,5 +738,113 @@ describe('summons', () => {
     );
     await waitFor(() => expect(still.container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
     expect(still.container.querySelector('.sa-hero__summon, .sa-is-summoning')).toBeNull();
+  });
+});
+
+describe('bound Specters and wisps (FP-65)', () => {
+  const mark = (waitId: string, reason: 'approval-pending' | 'question-pending', hot = false, elapsed = '2 min') => ({ waitId, reason, hot, elapsed });
+  const waitsFor = (over: Partial<SceneWaits> = {}): SceneWaits => ({ own: new Map(), wisps: new Map(), freed: new Set(), hot: new Set(), ...over });
+  const draw = (waits: SceneWaits, animate = true) =>
+    render(<BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={{ ...motion, animate }} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} waits={waits} />);
+  const token = (container: HTMLElement, id: string) => container.querySelector<HTMLElement>(`[data-token="${id}"]`);
+
+  it('binds a Specter whose own chat waits, with the reason emblem and elapsed time, and says both in its name (FP-65-AC17)', () => {
+    const { container } = draw(waitsFor({ own: new Map([[atlas.bindingId, mark('wai_1', 'approval-pending', true, '7 min')]]) }));
+    const atlasToken = token(container, atlas.bindingId);
+    expect(atlasToken?.querySelector('.sa-bound.sa-is-hot')).not.toBeNull();
+    expect(atlasToken?.querySelector('.sa-bound__tag')?.getAttribute('data-elapsed')).toBe('7 min');
+    expect(atlasToken?.querySelector('.sa-bound__tag [data-emblem="approval"]')).not.toBeNull();
+    expect(atlasToken?.getAttribute('aria-label')).toContain('Needs approval, 7 min');
+    expect(token(container, brindle.bindingId)?.querySelector('.sa-bound')).toBeNull();
+  });
+
+  it('draws a bound wisp beside the Bot for a helper wait, and the Specter keeps its own state (FP-65-AC10)', () => {
+    const before = token(draw(waitsFor()).container, brindle.bindingId)?.className;
+    cleanup();
+    const { container } = draw(waitsFor({ wisps: new Map([[brindle.bindingId, [mark('wai_2', 'question-pending'), mark('wai_3', 'approval-pending')]]]) }));
+    const brindleToken = token(container, brindle.bindingId);
+    expect(brindleToken?.querySelectorAll('.sa-wisp')).toHaveLength(2);
+    expect(brindleToken?.querySelector('.sa-wisp [data-emblem="question"]')).not.toBeNull();
+    expect(brindleToken?.querySelector(':scope > .sa-bound')).toBeNull();
+    expect(brindleToken?.className).toBe(before);
+    expect(brindleToken?.getAttribute('aria-label')).toContain('Helper has a question, 2 min');
+  });
+
+  it('replaces the old approval marker with the approval emblem, and draws it only while no bound tag says it', () => {
+    const fenn = botOf(4, { displayName: 'Fenn', state: 'waiting', condition: { ...botOf(4).condition, state: 'waiting', reasonCode: 'approval-pending' } });
+    const fennModel = buildSceneModel(inputsOf({ roster: [fenn], specters: [specterOf(fenn, 'Hollow')] }));
+    const plain = render(<BattlefieldScene model={fennModel} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} />);
+    expect(plain.container.querySelector('svg.sa-token__marker[data-emblem="approval"]')).not.toBeNull();
+    plain.unmount();
+    const bound = render(<BattlefieldScene model={fennModel} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} waits={waitsFor({ own: new Map([[fenn.bindingId, mark('wai_4', 'approval-pending')]]) })} />);
+    expect(bound.container.querySelector('svg.sa-token__marker')).toBeNull();
+    expect(bound.container.querySelector('.sa-bound__tag [data-emblem="approval"]')).not.toBeNull();
+  });
+
+  it('shows the same static mark and text without motion (FP-65-AC13)', () => {
+    const waits = waitsFor({ own: new Map([[atlas.bindingId, mark('wai_1', 'approval-pending')]]) });
+    const moving = draw(waits, true);
+    const label = token(moving.container, atlas.bindingId)?.getAttribute('aria-label');
+    const tag = token(moving.container, atlas.bindingId)?.querySelector('.sa-bound__tag')?.getAttribute('data-elapsed');
+    moving.unmount();
+    const still = draw(waits, false);
+    expect(still.container.querySelector('.sa-arena-scene')?.className).toContain('sa-is-static');
+    expect(token(still.container, atlas.bindingId)?.getAttribute('aria-label')).toBe(label);
+    expect(token(still.container, atlas.bindingId)?.querySelector('.sa-bound__tag')?.getAttribute('data-elapsed')).toBe(tag);
+    expect(tag).toBe('2 min');
+    expect(token(still.container, atlas.bindingId)?.querySelector('.sa-bound')).not.toBeNull();
+  });
+
+  it('leaves the fight as it is while a helper waits: same tokens, poses, strikes and hits (FP-65-AC21)', async () => {
+    const enemy = model.enemies[0]!.workId;
+    const exchanges: ExchangeSnapshot = {
+      heroes: new Map([[atlas.bindingId, { exchangeId: 7, kind: 'attack', workId: enemy }]]),
+      ultimates: new Map(),
+      enemies: new Map([[enemy, { exchangeId: 7, strong: false, power: 'attack', impactMs: Date.now(), bindingId: atlas.bindingId }]]),
+      counters: new Map(),
+      flinches: new Map(),
+      layers: 1,
+    };
+    const fightOf = async (waits: SceneWaits) => {
+      const { container } = render(<BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} exchanges={exchanges} waits={waits} />);
+      await waitFor(() => expect(container.querySelector('.sa-hero.sa-is-attack .sa-hero__fx, .sa-hero.sa-is-attack')).not.toBeNull());
+      await waitFor(() => expect(container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+      const fight = [...container.querySelectorAll('.sa-token, .sa-hero, .sa-hero__fx, .sa-minion, .sa-strike')].map((node) => `${node.getAttribute('class')} ${node.getAttribute('data-token') ?? ''}`);
+      cleanup();
+      return fight;
+    };
+    const plain = await fightOf(waitsFor());
+    expect(plain.some((node) => node.includes('sa-strike--attack'))).toBe(true);
+    expect(plain.some((node) => node.includes('sa-is-hit'))).toBe(true);
+    expect(await fightOf(waitsFor({ wisps: new Map([[atlas.bindingId, [mark('wai_2', 'question-pending')]]]) }))).toEqual(plain);
+  });
+
+  it('draws the same Specters, minions and fight with and without patrols (FP-67-AC18)', async () => {
+    const enemy = model.enemies[0]!.workId;
+    const exchanges: ExchangeSnapshot = {
+      ...EMPTY_SNAPSHOT,
+      heroes: new Map([[atlas.bindingId, { exchangeId: 7, kind: 'attack', workId: enemy }]]),
+      enemies: new Map([[enemy, { exchangeId: 7, strong: false, power: 'attack', impactMs: Date.now(), bindingId: atlas.bindingId }]]),
+    };
+    const fightOf = async (patrolMarks: ReactNode) => {
+      const { container } = render(<BattlefieldScene model={model} selection={null} onSelect={vi.fn()} motion={motion} cues={[]} celebrating={new Set()} onCueComplete={vi.fn()} exchanges={exchanges} patrolMarks={patrolMarks} />);
+      await waitFor(() => expect(container.querySelectorAll('img.sa-hero__img')).toHaveLength(3));
+      const fight = [...container.querySelectorAll('.sa-token, .sa-hero, .sa-hero__fx, .sa-minion, .sa-strike')].map((node) => `${node.getAttribute('class')} ${node.getAttribute('data-token') ?? ''}`);
+      const marks = container.querySelectorAll('.sa-patrol-mark').length;
+      cleanup();
+      return { fight, marks };
+    };
+    const plain = await fightOf(null);
+    const patrolled = await fightOf(<PatrolMarks items={[{ patrol: patrolOf(), status: 'running' }]} />);
+    expect(plain.fight.some((node) => node.includes('sa-strike--attack'))).toBe(true);
+    expect([plain.marks, patrolled.marks]).toEqual([0, 1]);
+    expect(patrolled.fight).toEqual(plain.fight);
+  });
+
+  it('breaks the chains of a freed Bot once, and rings a Specter past five minutes on the minimap', () => {
+    const { container } = draw(waitsFor({ freed: new Set([dune.bindingId]), hot: new Set([atlas.bindingId]) }));
+    expect(token(container, dune.bindingId)?.querySelector('.sa-bound.sa-is-freed')).not.toBeNull();
+    expect(container.querySelectorAll('.sa-arena-minimap__ring')).toHaveLength(1);
+    expect(container.querySelector(`[data-ring="${atlas.bindingId}"]`)).not.toBeNull();
   });
 });

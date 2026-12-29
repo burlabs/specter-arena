@@ -182,7 +182,7 @@ async def full_specter_flow(store: Store, binding: str) -> None:
     service = specter_service(store)
     await service.start()
     try:
-        assert (await service.get_specter(binding))["version"] == 0
+        assert (await service.get_assignment(binding))["version"] == 0
         art = await service.upload_asset(
             {"mediaType": "image/png", "dataBase64": base64.b64encode(png()).decode()}
         )

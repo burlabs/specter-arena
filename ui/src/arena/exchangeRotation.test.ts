@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HERO_IDS } from '../contracts/types';
+import { ULTIMATE_HERO_IDS } from './ultimateTiming';
 import {
   FIRST_ULTIMATE_DELAY_MS,
   MAX_CONCURRENT_EXCHANGES,
@@ -31,7 +31,7 @@ const specter = (id: string, heroId: SceneSpecter['heroId'], engaged: string[]):
   openAttemptIds: [],
   engagedWorkIds: engaged,
   xpTotal: 0,
-  level: 1,
+  level: 5,
   xpReading: 'ready',
   waitingReason: null,
 });
@@ -54,9 +54,9 @@ const model = (specters: SceneSpecter[], enemies: SceneEnemy[]): SceneModel => (
 
 /** `count` Specters, each with its own hero and its own minion, and every hero's sheets ready. */
 function field(count: number, over: Partial<PlannerInput> = {}): PlannerInput {
-  const specters = Array.from({ length: count }, (_, index) => specter(`bot-${index}`, HERO_IDS[index % HERO_IDS.length] ?? 'vell', [`task-${index}`]));
+  const specters = Array.from({ length: count }, (_, index) => specter(`bot-${index}`, ULTIMATE_HERO_IDS[index % ULTIMATE_HERO_IDS.length] ?? 'vell', [`task-${index}`]));
   const enemies = Array.from({ length: count }, (_, index) => enemy(`task-${index}`));
-  return { ...plannerInputOf(model(specters, enemies)), ultimate: { ready: new Set(HERO_IDS), failed: new Set() }, ...over };
+  return { ...plannerInputOf(model(specters, enemies)), ultimate: { ready: new Set(ULTIMATE_HERO_IDS), failed: new Set() }, ...over };
 }
 
 const T0 = 1_000_000;
@@ -236,7 +236,7 @@ describe('what an Ultimate step plays', () => {
   });
 
   it('plays a cast and moves on when the hero’s sheets failed', () => {
-    const { exchange, rotation } = play(atUltimateStep(), field(1, { ultimate: { ready: new Set(), failed: new Set(HERO_IDS) } }));
+    const { exchange, rotation } = play(atUltimateStep(), field(1, { ultimate: { ready: new Set(), failed: new Set(ULTIMATE_HERO_IDS) } }));
     expect(exchange?.kind).toBe('cast');
     expect(exchange?.strong).toBe(false);
     expect(rotation?.step).toBe(0);
@@ -293,7 +293,7 @@ describe('limits over 600 simulated seconds', () => {
   });
 
   it('plays the cap of two as attacks, so a Specter blocked by the cap is not lost', () => {
-    const blocked = field(11, { ultimate: { ready: new Set(HERO_IDS), failed: new Set() } });
+    const blocked = field(11, { ultimate: { ready: new Set(ULTIMATE_HERO_IDS), failed: new Set() } });
     const result = simulate(blocked, 60);
     expect(result.started.filter((exchange) => exchange.kind === 'ultimate').length).toBeGreaterThanOrEqual(1);
   });

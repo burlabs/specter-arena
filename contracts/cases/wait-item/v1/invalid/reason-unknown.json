@@ -1,0 +1,11 @@
+{
+  "contractVersion": 1,
+  "waitId": "wai_0123456789abcdef01234567",
+  "bindingId": "bnd_0123456789abcdef01234567",
+  "source": "helper",
+  "reasonCode": "expired",
+  "startedMs": 1798329300000,
+  "endedMs": null,
+  "gapOverlap": false,
+  "chatKey": "chat-4-1794779970"
+}

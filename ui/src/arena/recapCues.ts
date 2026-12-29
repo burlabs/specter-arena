@@ -1,4 +1,3 @@
-import { taskTitle } from '../tasks/copy';
 import type { PresentationCue } from './PresentationCueLayer';
 import type { Timeline } from './recapTimeline';
 import { CUE_DURATION_MS } from './useArenaScene';
@@ -15,5 +14,5 @@ export function crossings(prevPlayMs: number, nextPlayMs: number, timeline: Time
   if (!(step > 0) || step >= MAX_CROSSING_MS) return [];
   return timeline.tasks
     .filter((item) => item.defeatAtMs !== null && item.defeatAtMs > prevPlayMs && item.defeatAtMs <= nextPlayMs)
-    .map((item) => ({ id: `${item.task.taskId}@${item.defeatAtMs}`, workId: item.task.taskId, title: taskTitle(item.task), committedXp: item.task.xpCredited, durationMs: CUE_DURATION_MS }));
+    .map((item) => ({ id: `${item.task.taskId}@${item.defeatAtMs}`, workId: item.task.taskId, bindingId: item.task.bindingId, committedXp: item.task.xpCredited, durationMs: CUE_DURATION_MS }));
 }

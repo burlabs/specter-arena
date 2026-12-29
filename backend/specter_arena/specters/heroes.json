@@ -109,6 +109,16 @@
       "portraitSlug": "bur",
       "spriteKey": "hero-bur-sprite",
       "thumbnailKey": "hero-bur-thumbnail"
+    },
+    {
+      "id": "vi",
+      "name": "Vi",
+      "epithet": "Small wings, a very long memory",
+      "personality": "Watchful, mischievous and fiercely loyal. Vi remembers every kindness, keeps small lost things, and leaves gifts instead of saying thank you. Tilts its head before answering. Always goes back for the last one.",
+      "appearance": "Pale lavender ghost with black oval eyes, a compact charcoal crow helmet with purple insets, folded dark feather mantle, a wrapped scarf and a silver buckle with a hanging ring.",
+      "portraitSlug": "vi",
+      "spriteKey": "hero-vi-sprite",
+      "thumbnailKey": "hero-vi-thumbnail"
     }
   ]
 }

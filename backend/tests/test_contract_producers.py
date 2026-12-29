@@ -59,8 +59,13 @@ def schemas_without_a_producer(
     return missing
 
 
-def test_the_registry_lists_all_thirty_eight_schemas() -> None:
-    assert len(SCHEMA_IDS) == 38
+def test_the_registry_lists_all_forty_six_schemas() -> None:
+    assert len(SCHEMA_IDS) == 46
+    assert "urn:specter-arena:contract:tracking:v1" in SCHEMA_IDS
+    assert "urn:specter-arena:contract:warband-member:v1" in SCHEMA_IDS
+    assert "urn:specter-arena:contract:warbands:v1" in SCHEMA_IDS
+    assert "urn:specter-arena:contract:wait-item:v1" in SCHEMA_IDS
+    assert "urn:specter-arena:contract:waits:v1" in SCHEMA_IDS
     assert "urn:specter-arena:contract:roster:v2" in SCHEMA_IDS
     assert "urn:specter-arena:contract:roster-item:v2" in SCHEMA_IDS
     assert "urn:specter-arena:contract:roster:v1" in SCHEMA_IDS
@@ -74,6 +79,8 @@ def test_the_registry_lists_all_thirty_eight_schemas() -> None:
     assert "urn:specter-arena:contract:specters:v3" in SCHEMA_IDS
     assert "urn:specter-arena:contract:scene-asset:v1" in SCHEMA_IDS
     assert "urn:specter-arena:contract:heroes:v1" in SCHEMA_IDS
+    for urn in ("specter:v4", "specters:v4", "heroes:v2"):
+        assert f"urn:specter-arena:contract:{urn}" in SCHEMA_IDS
     assert "urn:specter-arena:contract:work-items:v2" in SCHEMA_IDS
     assert "urn:specter-arena:contract:work-list-item:v1" in SCHEMA_IDS
     assert "urn:specter-arena:contract:xp-summaries:v2" in SCHEMA_IDS
@@ -93,13 +100,20 @@ def test_every_schema_is_validated_against_a_real_producer_body() -> None:
     assert schemas_without_a_producer(producer_sources(), SCHEMA_IDS, retired) == []
 
 
-def test_exactly_the_four_pa_2_identity_contracts_are_retired() -> None:
+def test_exactly_the_nine_retired_identity_contracts_are_retired() -> None:
     retired = retired_schema_ids(OWNERS_FILE.read_text(encoding="utf-8"))
     assert set(retired) == {
-        f"urn:specter-arena:contract:{name}:v1"
-        for name in ("specter", "specter-profile", "specters", "summoning")
+        *(
+            f"urn:specter-arena:contract:{name}:v1"
+            for name in ("specter", "specter-profile", "specters", "summoning")
+        ),
+        "urn:specter-arena:contract:specter:v2",
+        "urn:specter-arena:contract:specter:v3",
+        "urn:specter-arena:contract:specters:v2",
+        "urn:specter-arena:contract:specters:v3",
+        "urn:specter-arena:contract:heroes:v1",
     }
-    assert len(retired) == 4
+    assert len(retired) == 9
     assert set(retired) <= set(SCHEMA_IDS)
 
 

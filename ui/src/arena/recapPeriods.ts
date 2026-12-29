@@ -1,4 +1,5 @@
-export type RecapKind = 'today' | 'yesterday' | 'week';
+/** `away` is the period since the owner's last visit; it is given, not computed, so `periodOf` does not take it. */
+export type RecapKind = 'today' | 'yesterday' | 'week' | 'away';
 
 export interface RecapPeriod {
   kind: RecapKind;
@@ -83,7 +84,7 @@ export function mondayOf(ms: number, timeZone?: string): number {
  * The period a recap covers, as two epoch-millisecond integers. Today and This week end at `nowMs`; Yesterday ends at
  * today's local midnight. On a Monday, This week equals Today. A period is never empty: `toMs` is at least `fromMs + 1`.
  */
-export function periodOf(kind: RecapKind, nowMs: number, timeZone?: string): RecapPeriod {
+export function periodOf(kind: Exclude<RecapKind, 'away'>, nowMs: number, timeZone?: string): RecapPeriod {
   const today = dateOf(nowMs, timeZone);
   const midnight = midnightOf(today, timeZone);
   const range = (fromMs: number, toMs: number): RecapPeriod => ({ kind, fromMs, toMs: Math.max(toMs, fromMs + 1) });

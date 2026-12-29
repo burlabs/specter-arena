@@ -29,6 +29,9 @@ const Arc = ({ box, paths }: { box: string; paths: readonly (readonly [string, s
   </svg>
 );
 
+const numbered = (root: string, part: string, names: readonly string[]) =>
+  names.map((n) => <i key={`${part}-${n}`} className={`sa-fx-${root}__${part} sa-fx-${root}__${part}--${n}`} />);
+
 const spore = (index: number) => ({ '--sa-spore-index': index }) as CSSProperties;
 
 /** Attack layers from the Figma Make export (`components/AnimatedSpecter.tsx`), same drawings and class structure. Decorative only. */
@@ -113,13 +116,19 @@ export function AttackEffect({ heroId }: { heroId: string }) {
           ))}
         </Layer>
       );
+    case 'vi':
+      return (
+        <Layer name="vi-quill">
+          <Bits root="vi-quill" names={['trail']} />
+          {numbered('vi-quill', 'feather', ['one', 'two'])}
+          <i className="sa-fx-vi-quill__burst" />
+          {numbered('vi-quill', 'fleck', ['one', 'two', 'three'])}
+        </Layer>
+      );
     default:
       return null;
   }
 }
-
-const numbered = (root: string, part: string, names: readonly string[]) =>
-  names.map((n) => <i key={`${part}-${n}`} className={`sa-fx-${root}__${part} sa-fx-${root}__${part}--${n}`} />);
 
 /** Cast layers (a milestone was seen). Same source as the attack layers. Decorative only. */
 export function CastEffect({ heroId }: { heroId: string }) {
@@ -206,6 +215,13 @@ export function CastEffect({ heroId }: { heroId: string }) {
         <Cast name="bur-avalanche">
           <Bits root="bur-avalanche" names={['mist', 'wave', 'sparkle']} />
           {numbered('bur-avalanche', 'flake', ['one', 'two', 'three', 'four'])}
+        </Cast>
+      );
+    case 'vi':
+      return (
+        <Cast name="vi-slipstream">
+          <Bits root="vi-slipstream" names={['wake', 'updraft']} />
+          {numbered('vi-slipstream', 'feather', ['one', 'two', 'three'])}
         </Cast>
       );
     default:

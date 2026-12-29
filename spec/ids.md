@@ -63,3 +63,35 @@ Central registry of spec-id prefixes. A prefix is reserved here before any requi
 | `FP19-DEL` | FP-19 delivery requirements | delivery | 1-99 | open |
 | `FP30-REQ` | FP-30 requirements R01 to R12 (Arena recaps), numbered FP30-REQ-01 to FP30-REQ-12 | delivery | 1-99 | open |
 | `FP30-WL` | FP-30 work-ledger requirements (recap read route and contract) | work-ledger | 1-99 | open |
+| `FP-64-AC` | FP-64 acceptance criteria | delivery | 1-99 | open |
+| `FP64-REQ` | FP-64 requirements: one per criterion, plus specter-identity and experience rules | delivery | 1-99 | open |
+| `FP64-CI` | FP-64 crew-integration requirements | crew-integration | 1-99 | open |
+| `FP64-WL` | FP-64 work-ledger requirements | work-ledger | 1-99 | open |
+| `FP64-DEL` | FP-64 delivery requirements | delivery | 1-99 | open |
+| `FP-73-AC` | FP-73 acceptance criteria | delivery | 1-99 | open |
+| `FP73-DEL` | FP-73 delivery requirements | delivery | 1-99 | open |
+| `FP-65-AC` | FP-65 acceptance criteria | delivery | 1-99 | open |
+| `FP65-WL` | FP-65 work-ledger requirements | work-ledger | 1-99 | open |
+| `FP65-CI` | FP-65 crew-integration requirements | crew-integration | 1-99 | open |
+| `FP65-REQ` | FP-65 experience requirements | experience | 1-99 | open |
+| `FP65-DEL` | FP-65 delivery requirements | delivery | 1-99 | open |
+| `FP-66-AC` | FP-66 acceptance criteria | delivery | 1-99 | open |
+| `FP66-REQ` | FP-66 experience requirements | experience | 1-99 | open |
+| `FP66-DEL` | FP-66 delivery requirements | delivery | 1-99 | open |
+| `FP-67-AC` | FP-67 acceptance criteria | delivery | 1-99 | open |
+| `FP67-CI` | FP-67 crew-integration requirements | crew-integration | 1-99 | open |
+| `FP67-REQ` | FP-67 experience requirements | experience | 1-99 | open |
+| `FP67-DEL` | FP-67 delivery requirements | delivery | 1-99 | open |
+| `FP-68-AC` | FP-68 acceptance criteria | delivery | 1-99 | open |
+| `FP68-REQ` | FP-68 experience requirements | experience | 1-99 | open |
+| `FP68-DEL` | FP-68 delivery requirements | delivery | 1-99 | open |
+| `FP-69-AC` | FP-69 acceptance criteria | delivery | 1-99 | open |
+| `FP69-WL` | FP-69 work-ledger requirements | work-ledger | 1-99 | open |
+| `FP69-CI` | FP-69 crew-integration requirements | crew-integration | 1-99 | open |
+| `FP69-REQ` | FP-69 experience requirements | experience | 1-99 | open |
+| `FP69-DEL` | FP-69 delivery requirements | delivery | 1-99 | open |
+| `FP-70-AC` | FP-70 acceptance criteria | delivery | 1-99 | open |
+| `FP70-WL` | FP-70 work-ledger requirements | work-ledger | 1-99 | open |
+| `FP70-CI` | FP-70 crew-integration requirements | crew-integration | 1-99 | open |
+| `FP70-REQ` | FP-70 experience requirements | experience | 1-99 | open |
+| `FP70-DEL` | FP-70 delivery requirements | delivery | 1-99 | open |

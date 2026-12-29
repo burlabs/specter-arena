@@ -69,17 +69,19 @@ export const ASSIGN = {
   done: 'Done',
   summaryTitle: 'Specters assigned',
   summary: (assigned: number, skipped: number, failed: number): string => `${assigned} assigned, ${skipped} skipped${failed > 0 ? `, ${failed} could not be assigned` : ''}`,
-  skippedHint: 'Skipped bots can be assigned later from the Specters tab or the Roster.',
+  skippedHint: 'Skipped bots can be assigned later from the Roster.',
   heroesLoading: 'Loading heroes…',
   heroesFailed: 'The heroes could not be loaded. You can still randomize.',
   botGone: 'This bot is no longer on the roster.',
-  detailHelp: 'Pick one of the 11 heroes, or let the app pick. A bot keeps its Specter once assigned.',
+  detailHelp: 'Pick one of the heroes, or let the app pick. A bot keeps its Specter once assigned.',
 } as const;
 
 export const SHOWCASE = {
-  label: 'Specter showcase',
-  heading: 'Specters',
-  intro: 'The 11 heroes. Their names and personalities are fixed.',
+  label: 'Specter designs',
+  heading: 'Specter designs',
+  intro: 'The approved designs. A design is not a bot: pick one for a practice preview and to see the bots wearing it.',
+  back: 'Back to bots',
+  browse: 'Browse Specter designs',
   assignButton: (count: number): string => `Assign Specters (${count})`,
   stageLabel: (name: string): string => `${name} and a practice target, large preview`,
   practiceTarget: 'Practice target, for show',
@@ -90,6 +92,9 @@ export const SHOWCASE = {
   ultimateLoading: 'The Ultimate art is loading.',
   ultimateUnavailable: 'The Ultimate art could not be loaded, so Ultimate is off for now. It tries again in a minute.',
   motionOff: 'Attack, Cast and Ultimate are off because reduced motion is requested.',
+  previewOnly: 'Practice preview',
+  previewOnlyNote: 'Shows every implemented ability. It does not read or change any bot’s level or unlocks.',
+  exaltedPending: 'Exalted Ultimate: coming later.',
   previewNote: 'These are previews. They do not show any bot’s work. The practice target is not a task and earns no XP.',
   holders: (count: number): string => `Bots with this Specter (${count})`,
   noHolders: (name: string): string => `No bot holds ${name} yet.`,
@@ -101,6 +106,10 @@ export const SHOWCASE = {
   avatarPackLine: 'Use this Specter as your Crew avatar: download its avatar pack, then in Crew open Avatar → Customize → Library → Import.',
   avatarPackLink: (name: string): string => `Download ${name}’s avatar pack`,
   avatarPackCopy: 'If the link does not open, copy this address:',
+  crewAvatar: 'Crew avatar',
+  botPracticeNote: 'Practice only. The target is not a task and earns no XP. Abilities unlock with this bot’s level.',
+  botPracticeLabel: (bot: string): string => `${bot}’s Specter`,
+  abilities: 'Abilities',
 } as const;
 
 export const ROSTER = { assign: 'Assign' } as const;

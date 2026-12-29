@@ -284,9 +284,9 @@ describe('packageRelease content', () => {
     assert.doesNotMatch(listing, /app-registry/);
   });
 
-  it('excludes only docs/images/, avatar-packs/ and the registry index from the artifact', () => {
-    for (const path of ['docs/images/banner.png', 'avatar-packs/index.json', 'avatar-packs/packs/specters-bur.pack.json', 'app-registry.json']) assert.ok(RELEASE_EXCLUDED.test(path), path);
-    for (const path of ['docs/release/install.md', 'ui/icons/logo-active@2x.png', 'x/docs/images/a.png', 'x/avatar-packs/a.json', 'avatar-packs-notes.md', 'x/app-registry.json', 'app-registry.json.bak']) assert.equal(RELEASE_EXCLUDED.test(path), false, path);
+  it('excludes only docs/images/, avatar-packs/, ui/spike/ and the registry index from the artifact', () => {
+    for (const path of ['docs/images/banner.png', 'avatar-packs/index.json', 'avatar-packs/packs/specters-bur.pack.json', 'app-registry.json', 'ui/spike/test-fixture.glb.json']) assert.ok(RELEASE_EXCLUDED.test(path), path);
+    for (const path of ['docs/release/install.md', 'ui/icons/logo-active@2x.png', 'x/docs/images/a.png', 'x/avatar-packs/a.json', 'avatar-packs-notes.md', 'ui/spike-notes.md', 'x/ui/spike/a.json', 'ui/summoning/abyssal-summoning-strip.png', 'x/app-registry.json', 'app-registry.json.bak']) assert.equal(RELEASE_EXCLUDED.test(path), false, path);
   });
 
   it('refuses a commit that lacks a sidebar icon', () => {

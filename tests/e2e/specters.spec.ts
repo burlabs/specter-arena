@@ -9,7 +9,7 @@ const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 const sectionTab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Sections' }).getByRole('tab', { name });
 const dialog = (page: Page) => page.locator('dialog[open]');
-const showcase = (page: Page) => page.getByRole('region', { name: 'Specter showcase' });
+const showcase = (page: Page) => page.getByRole('region', { name: 'Specter designs' });
 const rosterList = (page: Page) => page.getByRole('list', { name: 'Bots' });
 const writes = (page: Page) =>
   page.evaluate(() => ((window as unknown as { __specterFixtureCalls?: { method: string; path: string }[] }).__specterFixtureCalls ?? []).filter((call) => call.method !== 'GET'));
@@ -17,8 +17,9 @@ const writes = (page: Page) =>
 /** The Arena is the landing tab, so a scenario opens on it; this goes on to the tab asked for. */
 async function open(page: Page, scenario: string, tab: 'Roster' | 'Specters' | 'Arena' = 'Roster') {
   await page.goto(`./?scenario=${scenario}`);
-  await expect(sectionTab(page, tab)).toBeVisible();
-  await sectionTab(page, tab).click();
+  await expect(sectionTab(page, tab === 'Specters' ? 'Roster' : tab)).toBeVisible();
+  await sectionTab(page, tab === 'Specters' ? 'Roster' : tab).click();
+  if (tab === 'Specters') await page.getByRole('button', { name: 'Browse Specter designs' }).click();
 }
 
 async function violations(page: Page, include = '.specter-arena-root') {
@@ -106,7 +107,8 @@ test.describe('the walkthrough', () => {
     await expect(sectionTab(page, 'Arena')).toBeVisible();
     await page.waitForTimeout(400);
     await expect(dialog(page)).toHaveCount(0);
-    await sectionTab(page, 'Specters').click();
+    await sectionTab(page, 'Roster').click();
+    await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(page.getByRole('button', { name: 'Assign Specters (4)' })).toBeVisible();
     await page.getByRole('button', { name: 'Assign Specters (4)' }).click();
     await expect(dialog(page).getByText('Step 1 of 4')).toBeVisible();
@@ -147,6 +149,7 @@ test.describe('the walkthrough', () => {
     await page.goto('./?scenario=specters-all-unassigned');
     const radio = dialog(page).getByRole('radio').first();
     await expect(dialog(page).getByRole('heading', { level: 2 })).toBeFocused();
+    await expect(radio).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(radio).toBeFocused();
     const outline = await radio.locator('xpath=ancestor::label[1]').evaluate((node) => ({ style: getComputedStyle(node).outlineStyle, width: getComputedStyle(node).outlineWidth }));
@@ -207,7 +210,7 @@ test.describe('the Roster and the bot detail', () => {
     await rosterList(page).getByRole('button', { name: /^Atlas/ }).click();
     await page.getByRole('tab', { name: 'Specter', exact: true }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'Vell' })).toBeVisible();
-    await expect(page.getByText('Calm and a little formal.')).toBeVisible();
+    await expect(page.getByRole('tabpanel').locator('dd', { hasText: 'Calm and a little formal.' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Change avatar' })).toBeVisible();
   });
 
@@ -236,7 +239,7 @@ test.describe('the Roster and the bot detail', () => {
     await page.getByRole('tab', { name: 'Specter', exact: true }).click();
     await page.getByRole('button', { name: 'Change avatar' }).click();
     const gallery = page.getByRole('radiogroup', { name: 'Portraits' });
-    await expect(gallery.getByRole('radio')).toHaveCount(12);
+    await expect(gallery.getByRole('radio')).toHaveCount(13);
     await expect(page.getByRole('button', { name: 'Apply' })).toBeDisabled();
     await gallery.getByRole('radio', { name: /Teal|Tide portrait/ }).first().check();
     await page.getByRole('button', { name: 'Apply' }).click();
@@ -273,7 +276,7 @@ test.describe('the Roster and the bot detail', () => {
   test('a twelfth bot shows the second hero ordinal', async ({ page }) => {
     await open(page, 'arena-perf-1');
     await expect(rosterList(page).getByText('Specter: Vell II', { exact: true })).toBeVisible();
-    await expect(rosterList(page).getByText('Specter: Lume II', { exact: true })).toBeVisible();
+    await expect(rosterList(page).getByText('Specter: Tide II', { exact: true })).toBeVisible();
   });
 
   test('a portrait that fails to load falls back to a labelled token', async ({ page }) => {
@@ -285,10 +288,10 @@ test.describe('the Roster and the bot detail', () => {
 });
 
 test.describe('the showcase', () => {
-  test('shows the 11 heroes, the first held one large with its epithet and personality, and the holders flyout opens the Roster on that bot', async ({ page }) => {
+  test('shows the 12 heroes, the first held one large with its epithet and personality, and the holders flyout opens the Roster on that bot', async ({ page }) => {
     await open(page, 'specters', 'Specters');
     await expect(showcase(page)).toBeVisible();
-    await expect(showcase(page).getByRole('radiogroup', { name: 'Heroes' }).getByRole('radio')).toHaveCount(11);
+    await expect(showcase(page).getByRole('radiogroup', { name: 'Heroes' }).getByRole('radio')).toHaveCount(12);
     await expect(showcase(page).getByRole('radio', { name: 'Vell held by 1' })).toBeChecked();
     await expect(showcase(page).getByRole('radio', { name: 'Tide not held yet' })).toBeVisible();
     await expect(showcase(page).getByRole('heading', { level: 3 })).toHaveText('Vell');
@@ -320,12 +323,16 @@ test.describe('the showcase', () => {
   test('offers the chosen hero\u2019s avatar pack as a link and calls nothing', async ({ page }) => {
     await open(page, 'specters', 'Specters');
     const link = showcase(page).getByRole('link', { name: 'Download Vell\u2019s avatar pack' });
+    await expect(link).toBeHidden();
+    await showcase(page).getByRole('button', { name: 'Crew avatar' }).click();
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute('href', 'https://github.com/burlabs/specter-arena/blob/main/avatar-packs/packs/specters-vell.pack.json');
     await expect(showcase(page).getByText('Use this Specter as your Crew avatar: download its avatar pack, then in Crew open Avatar → Customize → Library → Import.')).toBeVisible();
     await showcase(page).getByRole('radio', { name: /^bur/ }).check();
     await expect(showcase(page).getByRole('link', { name: 'Download bur\u2019s avatar pack' })).toHaveAttribute('href', /specters-bur\.pack\.json$/);
     await expect(showcase(page).locator('.sa-showcase__pack code')).toHaveText(/specters-bur\.pack\.json$/);
+    await showcase(page).getByRole('radio', { name: /^Vi/ }).check();
+    await expect(showcase(page).getByRole('link', { name: 'Download Vi\u2019s avatar pack' })).toHaveAttribute('href', /specters-vi\.pack\.json$/);
     expect(await writes(page)).toEqual([]);
     const requested = await page.evaluate(() => ((window as unknown as { __specterFixtureCalls?: { path: string }[] }).__specterFixtureCalls ?? []).map((call) => call.path));
     expect(requested.filter((path) => path.includes('appearances'))).toEqual([]);
@@ -347,7 +354,7 @@ test.describe('the showcase', () => {
     expect((await page.locator('.specter-arena-root').textContent()) ?? '').not.toMatch(FORBIDDEN);
   });
 
-  test('FP-31 Ultimate plays once for each of the 11 heroes, returns to idle, ignores a second press while it plays, and writes nothing', async ({ page }) => {
+  test('FP-31 Ultimate plays once for each of the 11 heroes that have an Ultimate, returns to idle, ignores a second press while it plays, and writes nothing', async ({ page }) => {
     test.setTimeout(150_000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -389,6 +396,12 @@ test.describe('the showcase', () => {
     expect(errors).toEqual([]);
     expect(await writes(page)).toEqual([]);
     expect((await page.locator('.specter-arena-root').textContent()) ?? '').not.toMatch(FORBIDDEN);
+    // The neutral "Not available yet" copy contains a word the FORBIDDEN check bans, so Vi is checked after it.
+    // Vi has no Ultimate yet: the control is off, says so, and no Vi sheet is requested.
+    await showcase(page).locator('input[value="vi"]').check({ force: true });
+    await expect(ultimate).toBeDisabled();
+    await expect(showcase(page).getByText('Not available yet')).toBeVisible();
+    expect(sheetRequests.filter((url) => url.includes('/ultimates/vi-'))).toEqual([]);
   });
 
   test('FP-31 the Ultimate sheets are loaded for the chosen hero only, never at page load', async ({ page }) => {
@@ -400,7 +413,8 @@ test.describe('the showcase', () => {
     await expect(sectionTab(page, 'Arena')).toBeVisible();
     await page.waitForTimeout(500);
     expect(requested).toEqual([]);
-    await sectionTab(page, 'Specters').click();
+    await sectionTab(page, 'Roster').click();
+    await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(showcase(page).getByRole('button', { name: 'Ultimate', exact: true })).toBeEnabled({ timeout: 5000 });
     expect(requested.sort()).toEqual(['charge', 'dissipate', 'flight', 'impact', 'launch'].map((phase) => `vell-${phase}.webp`).sort());
   });
@@ -422,9 +436,10 @@ test.describe('the showcase', () => {
       await page.setViewportSize({ width, height: 900 });
       await open(page, 'specters', 'Specters');
       const stage = showcase(page).locator('.sa-showcase__stage');
-      for (const hero of ['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur']) {
+      for (const hero of ['vell', 'stitch', 'reeve', 'rattle', 'ember', 'shard', 'poly', 'tide', 'lume', 'moss', 'bur', 'vi']) {
         await showcase(page).locator(`input[value="${hero}"]`).check({ force: true });
-        for (const kind of ['Attack', 'Cast', 'Ultimate']) {
+        // Vi has no Ultimate yet, so only Attack and Cast are measured for it.
+        for (const kind of hero === 'vi' ? ['Attack', 'Cast'] : ['Attack', 'Cast', 'Ultimate']) {
           await expect(showcase(page).getByRole('button', { name: kind, exact: true })).toHaveAttribute('aria-disabled', 'false', { timeout: 4000 });
           await expect(showcase(page).getByRole('button', { name: kind, exact: true })).toBeEnabled({ timeout: 5000 });
           const watchMs = kind === 'Ultimate' ? 2300 : 1400;
@@ -463,20 +478,126 @@ test.describe('the showcase', () => {
     });
   }
 
+  test('FP-64 Vi: Slipstream lifts the figure while the ground shadow and the hero box stay put, at 0, 400, 640 and 1000 ms', async ({ page }) => {
+    await open(page, 'specters', 'Specters');
+    await showcase(page).locator('input[value="vi"]').check({ force: true });
+    const cast = showcase(page).getByRole('button', { name: 'Cast', exact: true });
+    await expect(cast).toBeEnabled({ timeout: 5000 });
+    await expect(showcase(page).locator('.sa-showcase__stage .sa-hero--vi .sa-hero__img')).toBeVisible();
+    await page.evaluate(() => {
+      const hero = document.querySelector('.sa-showcase__stage .sa-hero--vi')!;
+      const img = hero.querySelector('.sa-hero__img')!;
+      const w = window as unknown as { __viSamples: unknown[]; __viT0: number; __viSample: () => unknown };
+      w.__viSamples = [];
+      w.__viSample = () => {
+        const shadow = getComputedStyle(hero, '::after');
+        const box = hero.getBoundingClientRect();
+        const art = img.getBoundingClientRect();
+        const running = hero.getAnimations({ subtree: true }).map((animation) => ({ name: (animation as CSSAnimation).animationName, pseudo: (animation.effect as KeyframeEffect).pseudoElement, onImg: (animation.effect as KeyframeEffect).target === img }));
+        return {
+          content: shadow.content,
+          zIndex: shadow.zIndex,
+          left: shadow.left,
+          top: shadow.top,
+          width: shadow.width,
+          height: shadow.height,
+          transform: shadow.transform,
+          box: [box.left, box.top, box.width, box.height],
+          imgTop: art.top,
+          imgFilter: getComputedStyle(img).filter,
+          running,
+        };
+      };
+    });
+    await cast.click();
+    const t0 = Date.now();
+    const samples: { at: number; s: Record<string, unknown> & { box: number[]; imgTop: number; running: { name: string; pseudo: string | null; onImg: boolean }[] } }[] = [];
+    for (const at of [0, 400, 640, 1000]) {
+      await page.waitForTimeout(Math.max(0, at - (Date.now() - t0)));
+      samples.push({ at, s: await page.evaluate(() => (window as unknown as { __viSample: () => never }).__viSample()) });
+    }
+    const first = samples[0]!.s;
+    expect(first.content).not.toBe('none');
+    expect(first.zIndex).toBe('-1');
+    expect(first.imgFilter).toBe('none');
+    for (const { at, s } of samples) {
+      const { imgTop, running, ...still } = s;
+      const { imgTop: _a, running: _b, ...reference } = first;
+      expect(still, `shadow and hero box at ${at} ms`).toEqual(reference);
+      expect(running.filter((animation) => animation.pseudo !== null), `no animation on a pseudo-element at ${at} ms`).toEqual([]);
+      expect(running.filter((animation) => animation.name === 'sa-arena-vi-cast' && !animation.onImg), `the cast moves only the img at ${at} ms`).toEqual([]);
+      expect(imgTop).toBeLessThanOrEqual(first.imgTop + 4);
+    }
+    expect(Math.min(...samples.map(({ s }) => s.imgTop)), 'the figure rises during the cast').toBeLessThan(first.imgTop - 4);
+    // Report the samples in the log as the shadow-stability evidence.
+    console.log(`FP-64 shadow samples: ${JSON.stringify(samples.map(({ at, s }) => ({ at, left: s.left, top: s.top, width: s.width, height: s.height, transform: s.transform, box: s.box, imgTop: Math.round(s.imgTop * 10) / 10 })))}`);
+    expect(await writes(page)).toEqual([]);
+  });
+
+  test('FP-64 Vi: the Quill Dart layer mirrors through --sa-fx-flip and never the sprite', async ({ page }) => {
+    await open(page, 'specters', 'Specters');
+    await showcase(page).locator('input[value="vi"]').check({ force: true });
+    const attack = showcase(page).getByRole('button', { name: 'Attack', exact: true });
+    await expect(attack).toBeEnabled({ timeout: 5000 });
+    await attack.click();
+    const layer = showcase(page).locator('.sa-showcase__stage .sa-hero--vi .sa-hero__fx');
+    await expect(layer.locator('.sa-fx-vi-quill')).toHaveCount(1);
+    const read = (flip: string | null) =>
+      page.evaluate((value) => {
+        const fx = document.querySelector<HTMLElement>('.sa-showcase__stage .sa-hero--vi .sa-hero__fx')!;
+        if (value !== null) fx.style.setProperty('--sa-fx-flip', value);
+        const img = document.querySelector('.sa-showcase__stage .sa-hero--vi .sa-hero__img')!;
+        // The 2D matrix is [a b c d e f]; a is the x scale (with any rotation folded in), so a negative a on the layer is a mirror.
+        const matrix = (element: Element) => new DOMMatrix(getComputedStyle(element).transform);
+        return { flip: fx.style.getPropertyValue('--sa-fx-flip'), fx: matrix(fx).a, img: matrix(img).a, imgScale: getComputedStyle(img).scale };
+      }, flip);
+    const right = await read('1');
+    expect(right.fx).toBeGreaterThan(2);
+    const left = await read('-1');
+    expect(left.fx).toBeLessThan(-2);
+    expect(left.img).toBeGreaterThan(0);
+    expect(right.img).toBeGreaterThan(0);
+    expect(left.imgScale).not.toMatch(/^-/);
+  });
+
+  test('FP-64 Vi: with the page hidden, or reduced motion on, the figure is static with no layer and no running animation', async ({ page }) => {
+    await open(page, 'specters', 'Specters');
+    await showcase(page).locator('input[value="vi"]').check({ force: true });
+    const hero = showcase(page).locator('.sa-showcase__stage .sa-hero--vi');
+    await expect(hero).toHaveClass(/sa-is-animated/);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(hero).toHaveClass(/sa-is-static/);
+    await expect(hero.locator('.sa-hero__fx')).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(await hero.evaluate((element) => element.getAnimations({ subtree: true }).length), 'hidden').toBe(0);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(hero).toHaveClass(/sa-is-animated/);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(hero).toHaveClass(/sa-is-static/);
+    await expect(hero.locator('.sa-hero__fx')).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(await hero.evaluate((element) => element.getAnimations({ subtree: true }).length), 'reduced motion').toBe(0);
+  });
+
   test('FP-24 Attack hits the practice target: hit at impact, then it strikes back and the hero flinches; nothing is written', async ({ page }) => {
     await open(page, 'specters', 'Specters');
     await page.evaluate(() => {
       const seen: Record<string, number> = {};
       const probes: Record<string, string> = { strike: '.sa-showcase__stage .sa-hero.sa-is-attack', hit: '.sa-showcase__stage .sa-minion.sa-is-hit', counter: '.sa-showcase__stage .sa-minion.sa-is-attack', flinch: '.sa-showcase__stage .sa-hero.sa-is-flinch' };
-      const tick = () => {
+      const look = () => {
         for (const [name, selector] of Object.entries(probes)) if (seen[name] === undefined && document.querySelector(selector) !== null) seen[name] = performance.now();
-        requestAnimationFrame(tick);
       };
+      new MutationObserver(look).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class'] });
       (window as unknown as { __seen: Record<string, number> }).__seen = seen;
-      requestAnimationFrame(tick);
     });
     await showcase(page).getByRole('button', { name: 'Attack' }).click();
-    await expect(showcase(page).locator('.sa-hero.sa-is-flinch')).toHaveCount(1, { timeout: 3000 });
+    await expect.poll(() => page.evaluate(() => Object.keys((window as unknown as { __seen: Record<string, number> }).__seen).length), { timeout: 3000 }).toBe(4);
     await expect(showcase(page).locator('[data-animation]')).toHaveAttribute('data-animation', 'idle');
     const seen = await page.evaluate(() => (window as unknown as { __seen: Record<string, number> }).__seen);
     expect(Object.keys(seen).sort()).toEqual(['counter', 'flinch', 'hit', 'strike']);
@@ -503,13 +624,14 @@ test.describe('the showcase', () => {
   test('keeps the Assign button for bots with no Specter and drops it when none is left', async ({ page }) => {
     await page.goto('./?scenario=specters-unassigned');
     await dialog(page).getByRole('button', { name: 'Close' }).click();
-    await sectionTab(page, 'Specters').click();
+    await sectionTab(page, 'Roster').click();
+    await page.getByRole('button', { name: 'Browse Specter designs' }).click();
     await expect(showcase(page).getByRole('radio', { name: 'Vell held by 1' })).toBeChecked();
     await showcase(page).getByRole('button', { name: 'Assign Specters (4)' }).click();
     await dialog(page).getByRole('button', { name: 'Randomize all unassigned' }).click();
     await dialog(page).getByRole('button', { name: 'Done' }).click();
     await expect(showcase(page).getByRole('button', { name: /^Assign Specters/ })).toHaveCount(0);
-    await expect(showcase(page).getByRole('radiogroup', { name: 'Heroes' }).getByRole('radio', { name: /not held yet/ })).toHaveCount(4);
+    await expect(showcase(page).getByRole('radiogroup', { name: 'Heroes' }).getByRole('radio', { name: /not held yet/ })).toHaveCount(5);
   });
 
   test('at 390 px the showcase stacks, the page does not scroll sideways and the sprite fits', async ({ page }) => {

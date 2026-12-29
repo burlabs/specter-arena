@@ -22,8 +22,9 @@ from backend.specter_arena.collector.supervisor import (
     Collector,
     State,
     SystemClock,
+    _trusted,
 )
-from backend.specter_arena.collector.vocabulary import IGNORED_TYPES
+from backend.specter_arena.collector.vocabulary import IGNORED_TYPES, LIMITS
 from backend.specter_arena.store import (
     BindingSeen,
     CoverageMark,
@@ -809,6 +810,48 @@ def test_the_avatar_ref_falls_back_from_file_to_id_and_a_bad_kind_drops_both() -
 def test_a_dict_answer_with_a_list_of_rows_is_accepted() -> None:
     harness = poll_once({"agents": [agent_row(KEY_A.memory_store)]})
     assert harness.fake_store.polls[0].success
+
+
+KNOWN = {KEY_A.memory_store, KEY_B.memory_store, "default"}
+ROW_A = agent_row(KEY_A.memory_store)
+BUILT_IN = agent_row("default", "default")
+
+
+@pytest.mark.parametrize(
+    ("answer", "trusted"),
+    [
+        ([ROW_A, BUILT_IN], True),
+        ({"agents": [ROW_A]}, True),
+        ([ROW_A, {"scope": "project", "name": "p"}], True),
+        ([ROW_A, agent_row("")], True),
+        ([], False),
+        ({"agents": []}, False),
+        ({"agents": None, "other": [ROW_A]}, False),
+        ("nonsense", False),
+        ([BUILT_IN], False),
+        ([agent_row("memory-stranger")], False),
+        ([ROW_A, "cut"], False),
+        ([ROW_A, {"name": "no scope"}], False),
+        ([ROW_A, {"scope": "global", "name": "no store"}], False),
+        ([ROW_A, agent_row("\u2022" * 8)], False),
+        ([ROW_A] * (LIMITS.roster_rows_max + 1), False),
+    ],
+)
+def test_fp70_ac09_only_a_whole_readable_list_with_a_known_bot_is_trusted(
+    answer: object, trusted: bool
+) -> None:
+    assert _trusted(answer, KNOWN, LIMITS) is trusted
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [([ROW_A], (True, True)), ([], (True, False)), (Transient("down"), (False, False))],
+)
+def test_fp70_ac09_a_poll_says_whether_its_list_can_be_trusted(
+    answer: Any, expected: tuple[bool, bool]
+) -> None:
+    [poll] = poll_once(answer).fake_store.polls
+    assert (poll.success, poll.complete) == expected
 
 
 def test_more_than_two_hundred_matched_rows_are_truncated_and_noted() -> None:

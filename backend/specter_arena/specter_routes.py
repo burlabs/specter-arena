@@ -16,7 +16,7 @@ from .proxy_auth import MAX_BODY_BYTES as MAX_BODY_BYTES
 
 NOSNIFF = {"X-Content-Type-Options": "nosniff"}
 UNKNOWN_SCENE_ASSET = "unknown_scene_asset"
-SPECTERS_VIEW = "assignment"  # GET /api/specters[/{id}]?view=assignment is specter(s).v3
+SPECTERS_VIEW = "assignment"  # accepted for compatibility; every Specter GET is specter(s).v4
 INVALID = "?"
 Handler = Callable[[Request], Awaitable[Response]]
 
@@ -82,10 +82,9 @@ def _view(request: Request) -> str | None:
 
 @signed
 async def list_specters(request: Request) -> Response:
-    view = _view(request)
-    if view == INVALID:
+    if _view(request) == INVALID:
         return _error("invalid_view", 400)
-    return await _call(request, "list_specters" if view is None else "list_assignment")
+    return await _call(request, "list_assignment")
 
 
 @signed
@@ -95,11 +94,9 @@ async def list_heroes(request: Request) -> Response:
 
 @signed
 async def get_specter(request: Request) -> Response:
-    view = _view(request)
-    if view == INVALID:
+    if _view(request) == INVALID:
         return _error("invalid_view", 400)
-    method = "get_specter" if view is None else "get_assignment"
-    return await _call(request, method, _p(request, "binding_id"))
+    return await _call(request, "get_assignment", _p(request, "binding_id"))
 
 
 @capped

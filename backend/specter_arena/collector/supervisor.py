@@ -50,12 +50,15 @@ from .vocabulary import LIMITS, Limits, classify_type
 
 AGENTS_PATH = "/api/agents"
 ROSTER_UNAVAILABLE = "roster-unavailable"
+# The memory store of the one agent Crew lists when it cannot read its config.
+BUILT_IN_STORE = "default"
 STORE_LESS_NOTE = "unsupported-store-less-bot"
 MAX_NAME_CHARS = 128
 MAX_WRITER_PASSES = 50
 INVALID_FRAME_TYPE = "invalid"
 
 _TYPE_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
+_STORE_NAME = re.compile(r"[A-Za-z0-9._-]{0,128}")
 _AVATAR_KIND = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 _AVATAR_REF = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
@@ -226,6 +229,32 @@ def _agent_rows(answer: object) -> list[dict[str, object]] | None:
             if isinstance(value, list) and value and all(isinstance(r, dict) for r in value):
                 return [row for row in value if isinstance(row, dict)]
     return None
+
+
+def _trusted(answer: object, known: set[str], limits: Limits) -> bool:
+    """Whether a list can be trusted to name every bot, so that a bot it leaves out is gone (FP-70).
+
+    Crew sends no "deleted" signal, and answers 200 with only its built-in agent, on the store
+    `default`, when it cannot read its config. So the list must be whole, every global row readable
+    (a masked value is bullets), and at least one other bot we know must be on it.
+    """
+    rows = answer.get("agents") if isinstance(answer, dict) else answer
+    if not isinstance(rows, list) or len(rows) > limits.roster_rows_max:
+        return False
+    found: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("scope"), str):
+            return False
+        if row["scope"] != "global":
+            continue
+        store = row.get("memory_store")
+        if not isinstance(row.get("name"), str) or not isinstance(store, str):
+            return False
+        if _STORE_NAME.fullmatch(store) is None:
+            return False
+        found.add(store)
+    seen = found & known
+    return bool(seen - {BUILT_IN_STORE}) and len(seen) <= limits.roster_poll_rows_max
 
 
 def _text(value: object, limit: int = MAX_NAME_CHARS) -> str | None:
@@ -1090,7 +1119,9 @@ class Collector:
         if rows is None:
             self._control.append(RosterPoll(False, now, (), ROSTER_UNAVAILABLE))
         else:
-            self._control.append(RosterPoll(True, now, rows))
+            known = {bound.memory_store for bound in self._bound.values()}
+            complete = _trusted(answer, known, self._limits)
+            self._control.append(RosterPoll(True, now, rows, complete=complete))
             self._reopen_if_all_absent(rows, now)
         await self._drain()
 

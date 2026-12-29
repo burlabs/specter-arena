@@ -179,4 +179,22 @@ describe('BotDetail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
     expect(refresh).toHaveBeenCalled();
   });
+
+  it('opens on the hero profile when the bot has a Specter, then current work, with the secondary sections below', () => {
+    const summary = summaryOf({ bindingId: atlas?.bindingId, totalXp: 40, level: 2, levelFloorXp: 30, nextLevelXp: 100 });
+    render(<BotDetail item={atlas as NonNullable<typeof atlas>} collector={roster.collector} rosterRevision={roster.rosterRevision} attempts={ready} xp={{ status: 'ready', summary }} specter={heroOf({ bindingId: atlas?.bindingId ?? '' })} specters={SPECTERS} onLoadOlder={vi.fn()} onRetry={vi.fn()} />);
+    const headings = screen.getAllByRole('heading').map((heading) => `${heading.tagName}:${heading.textContent}`);
+    expect(headings.slice(0, 3)).toEqual(['H2:Atlas', 'H3:Vell', 'H3:Current work']);
+    const profile = screen.getByRole('region', { name: 'Vell' });
+    expect(profile.textContent).toContain('Level 2 · 40 XP');
+    expect(within(profile).getByRole('list', { name: 'Abilities' })).toBeTruthy();
+    expect(screen.queryAllByText('Tasks credited')).toHaveLength(0);
+    expect(tab('Attempts').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('shows no hero profile for a bot with no Specter, and keeps its level and XP cards', () => {
+    view();
+    expect(screen.queryByRole('list', { name: 'Abilities' })).toBeNull();
+    expect(screen.getByText('Tasks credited')).toBeTruthy();
+  });
 });

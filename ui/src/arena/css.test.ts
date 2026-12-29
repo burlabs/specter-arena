@@ -80,17 +80,17 @@ describe('arena.css', () => {
     expect(css.slice(at)).toContain('transition: none !important');
   });
 
-  it('defines an idle keyframe and an animation rule for each of the 11 heroes, and no keyframe without a rule', () => {
-    expect(HERO_IDS).toHaveLength(11);
+  it('defines an idle keyframe and an animation rule for each of the 12 heroes, and no keyframe without a rule', () => {
+    expect(HERO_IDS).toHaveLength(12);
     for (const id of HERO_IDS) {
       expect(keyframes, id).toContain(`sa-arena-${id}-idle`);
       expect(selectors, id).toContain(`.specter-arena-root .sa-hero--${id}.sa-is-animated .sa-hero__img`);
       expect(css, id).toContain(`animation-name: sa-arena-${id}-idle;`);
     }
-    expect(keyframes.filter((name) => name.endsWith('-idle'))).toHaveLength(11);
+    expect(keyframes.filter((name) => name.endsWith('-idle'))).toHaveLength(12);
   });
 
-  it('defines an attack and a cast keyframe and animation rule for each of the 11 heroes', () => {
+  it('defines an attack and a cast keyframe and animation rule for each of the 12 heroes', () => {
     for (const id of HERO_IDS) {
       for (const move of ['attack', 'cast']) {
         expect(keyframes, `${id} ${move}`).toContain(`sa-arena-${id}-${move}`);
@@ -175,5 +175,39 @@ describe('arena.css', () => {
     expect(rule).not.toMatch(/(^|[\s;{])opacity:/);
     const keyframes = css.slice(css.indexOf('@keyframes sa-arena-summon-hold'), css.indexOf('@keyframes sa-arena-summon-reveal'));
     expect(keyframes.replace(/\s+/g, ' ')).toContain('from, to { opacity: 0; }');
+  });
+
+  it('animates Vi only on the img: cast and attack keyframes are identity at 0% and 100%, and no Vi rule animates .sa-hero or the token', () => {
+    for (const move of ['attack', 'cast']) {
+      const start = css.indexOf(`@keyframes sa-arena-vi-${move}`);
+      const body = css.slice(start, css.indexOf('@keyframes', start + 1));
+      expect(body.replace(/\s+/g, ' '), move).toMatch(/\{ ?0%, 100% \{ transform: translate3d\(0, 0, 0\) rotate\(0deg\) scale\(1\); \}/);
+    }
+    const animating = [...css.matchAll(/([^{}]+)\{[^{}]*animation(?:-name)?:[^;]*sa-arena-vi-[^;]*;/g)].map((match) => match[1]!.trim());
+    expect(animating.length).toBeGreaterThan(0);
+    for (const selector of animating) expect(selector, selector).toMatch(/\.sa-hero__img$|\.sa-fx-vi-|^\.specter-arena-root \.sa-hero--vi/);
+    expect(animating.filter((selector) => /\.sa-hero--vi(\.[a-z-]+)*$|\.sa-token/.test(selector))).toEqual([]);
+    expect(css).toContain('.specter-arena-root .sa-hero--vi.sa-is-cast.sa-is-animated .sa-hero__img');
+  });
+
+  it('gives only Vi a still ground shadow: the img drop-shadow is off, the ::after is centred on the foot point, never animated while casting, and revealed with the sprite', () => {
+    expect(css).toMatch(/\.sa-hero--vi \.sa-hero__img \{\s*filter: none;\s*\}/);
+    const rule = css.match(/\.sa-hero--vi::after \{[^}]*\}/)?.[0] ?? '';
+    for (const part of ['z-index: -1', 'left: 49.9%', 'top: 90.8%', 'transform: translate(-50%, -50%)', 'pointer-events: none']) expect(rule, part).toContain(part);
+    expect(rule).not.toMatch(/animation/);
+    expect(selectors.filter((selector) => selector.includes('::after') && selector.includes('.sa-hero--'))).toEqual(['.specter-arena-root .sa-hero--vi::after', '.specter-arena-root .sa-hero--vi.sa-is-summoning.sa-is-animated::after']);
+    expect(css).toMatch(/\.sa-hero--vi\.sa-is-summoning\.sa-is-animated::after \{\s*animation: sa-arena-summon-reveal /);
+  });
+
+  it('scopes the Vi effect layers and keeps every Vi animation under an animated or effect selector', () => {
+    const fx = selectors.filter((selector) => selector.includes('sa-fx-vi-'));
+    expect(fx.length).toBeGreaterThan(10);
+    expect(keyframes).toEqual(expect.arrayContaining(['sa-arena-vi-quill-trail', 'sa-arena-vi-quill-fly', 'sa-arena-vi-quill-burst', 'sa-arena-vi-quill-fleck', 'sa-arena-vi-updraft', 'sa-arena-vi-wake', 'sa-arena-vi-feather-rise']));
+  });
+});
+
+describe('minion direction', () => {
+  it('never mirrors a minion: it faces right, as the Specters do', () => {
+    expect(css).not.toMatch(/\.sa-minion[^{]*\{[^}]*scaleX\(-1\)/);
   });
 });

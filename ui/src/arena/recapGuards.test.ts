@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const dir = fileURLToPath(new URL('.', import.meta.url));
-const ENGINE = ['recapPeriods.ts', 'recapParse.ts', 'recapTimeline.ts', 'recapFrames.ts', 'recapCues.ts'];
+const ENGINE = ['recapPeriods.ts', 'recapParse.ts', 'recapTimeline.ts', 'recapFrames.ts', 'recapCues.ts', 'awayCounts.ts'];
 const textOf = (file: string): string => readFileSync(`${dir}${file}`, 'utf8');
 
 describe('the recap engine takes its time as an argument (NFR-3)', () => {

@@ -5,8 +5,8 @@ import { build } from 'vite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HOST_EXTERNALS } from '../host-modules.ts';
 
-// FP-31 PR-B: the cap is 380,000, set from 368,394 characters after the Ultimate engine and the rotation, with about 3% headroom. (FP-22 PR-B: the cap was 367,000, set from 293,115 characters x 1.25 rounded up to the next 1,000, after the Work tab, its review flow and the manual-acceptance UI were deleted (it was 419,000 from FP-21 PR-A, set from 334,897 characters x 1.25 and kept after the travelling strike made the bundle 339,572; 243,430 characters before that; 235,558 after FP-16 PR-B; 223,534 after FP-16 PR-A; 243,224 at the FP-16 base cdd46a89.)
-const BUNDLE_BUDGET_CHARS = 380_000;
+// The cap is 480,000, set once for FP-65, FP-66 and FP-67 together from 471,306 characters measured at the FP-67 tip of the stack (FP-65 alone measured 442,755; main measured 424,128) with about 1.8% headroom; it replaces 470,627, which FP-65 had set from 432,000 plus its own 18,627 characters plus 20,000 for FP-66 and FP-67. The previous cap was 432,000, set from 424,044 characters after FP-64 PR 4 (Vi's Quill Dart, Slipstream and ground shadow; main measured 418,522) with about 2% headroom. The previous cap was 420,000, set from 412,009 characters after FP-41 PR 1 (the hero-first Roster profile, the shared practice stage and controls, the Arena memory) with about 2% headroom. The previous cap was 412,000, set from 399,479 characters after FP-37 F2 (the map fills its column, the overview overlays a free corner) with about 3% headroom. The previous cap was 399,000, set from 387,417 characters after FP-37 PR 1 (the Arena-first shell: status chip, toolbar, footer, tray). The previous cap was 380,000, set from 368,394 characters after the FP-31 Ultimate engine.
+const BUNDLE_BUDGET_CHARS = 480_000;
 
 const CONFIG = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
@@ -32,7 +32,7 @@ beforeAll(async () => {
 }, 60_000);
 
 const importedSpecifiers = () =>
-  [...bundle.matchAll(/(?:^|[\s;])import\s*(?:[^'"]*?\sfrom\s*)?["']([^"']+)["']/g)].map((match) => match[1]);
+  [...bundle.matchAll(/(?:^|[\s;])import\s*(?:[^'"]*?[\s}]from\s*)?["']([^"']+)["']/g)].map((match) => match[1]);
 
 describe('library build', () => {
   it('writes exactly ui/dist/index.mjs', () => {
@@ -59,6 +59,11 @@ describe('library build', () => {
     expect(bundle.length).toBeLessThan(BUNDLE_BUDGET_CHARS);
   });
 
+  it('ships no build notes or file-name comments', () => {
+    expect(bundle).not.toContain('// ui/src/');
+    expect(bundle).not.toContain('@__PURE__');
+  });
+
   it('inlines no raster art', () => {
     // The bundle holds the bare data-URL prefix (the asset caches build a URL at run time); a payload or a PNG header would be art.
     expect(bundle).not.toMatch(/data:image\/[a-z.+-]+;base64,[A-Za-z0-9+/=]{64}/);
@@ -78,9 +83,18 @@ describe('library build', () => {
   it('carries no fixture or diagnostic marker', () => {
     expect(bundle).not.toContain('SPECTER-FIXTURE-ONLY');
     expect(bundle).not.toContain('SPECTER-DIAGNOSTIC-ONLY');
+    expect(bundle).not.toContain('SPECTER-SPIKE-ONLY');
     expect(bundle).not.toContain('work-bodies');
     expect(bundle).not.toContain('data-bodies');
     expect(bundle).not.toContain('arena-scenarios');
     expect(bundle).not.toContain('__specterFixtureCalls');
+  });
+
+  it('carries no Three.js: the spike is behind the build mode and the default build never reaches it', () => {
+    expect(bundle).not.toContain('WebGLRenderer');
+    expect(bundle).not.toContain('GLTFLoader');
+    expect(bundle).not.toContain('OrthographicCamera');
+    expect(bundle).not.toMatch(/\bthree\b.{0,20}\bREVISION\b|specter-arena:three-spike/);
+    expect(importedSpecifiers().filter((specifier) => /three/i.test(specifier))).toEqual([]);
   });
 });

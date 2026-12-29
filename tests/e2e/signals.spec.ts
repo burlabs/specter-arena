@@ -75,11 +75,13 @@ test('SG-4 the arena says Waiting on you for a waiting bot and shows its reason 
   await expect(page.getByRole('group', { name: 'Arena map' })).toBeVisible();
   // crew-signals has no Specters, so the bots are listed in the rail under "No Specter yet" and no token is drawn (FP-23).
   await expect(page.locator('[data-scene-node="specter"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show Specter rail' }).click();
   const row = page.getByRole('complementary', { name: 'Specters' }).getByRole('button', { name: /^Approval/ });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Waiting on you');
   await row.click();
   const inspector = page.getByRole('complementary', { name: 'Encounter inspector' });
+  await inspector.locator('summary').filter({ hasText: /^About this Specter$/ }).click();
   await expect(inspector).toContainText("Crew's row flag says a tool approval is waiting for you");
   await expect(inspector).not.toContainText('Context in use');
   expect(await axe(page)).toEqual([]);

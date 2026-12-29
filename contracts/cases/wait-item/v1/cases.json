@@ -1,0 +1,70 @@
+[
+  {
+    "file": "valid/open-helper-approval.json",
+    "valid": true
+  },
+  {
+    "file": "valid/ended-own-question.json",
+    "valid": true
+  },
+  {
+    "file": "invalid/version-absent.json",
+    "valid": false,
+    "instancePath": ""
+  },
+  {
+    "file": "invalid/version-two.json",
+    "valid": false,
+    "instancePath": "/contractVersion"
+  },
+  {
+    "file": "invalid/extra-property.json",
+    "valid": false,
+    "instancePath": ""
+  },
+  {
+    "file": "invalid/chat-key-absent.json",
+    "valid": false,
+    "instancePath": ""
+  },
+  {
+    "file": "invalid/chat-key-with-slash.json",
+    "valid": false,
+    "instancePath": "/chatKey"
+  },
+  {
+    "file": "invalid/chat-key-too-long.json",
+    "valid": false,
+    "instancePath": "/chatKey"
+  },
+  {
+    "file": "invalid/reason-unknown.json",
+    "valid": false,
+    "instancePath": "/reasonCode"
+  },
+  {
+    "file": "invalid/source-unknown.json",
+    "valid": false,
+    "instancePath": "/source"
+  },
+  {
+    "file": "invalid/wait-id-bad.json",
+    "valid": false,
+    "instancePath": "/waitId"
+  },
+  {
+    "file": "invalid/binding-id-bad.json",
+    "valid": false,
+    "instancePath": "/bindingId"
+  },
+  {
+    "file": "invalid/started-negative.json",
+    "valid": false,
+    "instancePath": "/startedMs"
+  },
+  {
+    "file": "invalid/gap-overlap-not-boolean.json",
+    "valid": false,
+    "instancePath": "/gapOverlap"
+  }
+]

@@ -2,14 +2,14 @@ import { useEffect, useRef } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { RosterCollectorV1, RosterItemV1, TaskItemV1, XpSummaryV1 } from '../contracts/types';
 import { Button } from '../observatory/ui';
-import { CollapsedLabel } from './CollapsedLabel';
 import { SpecterInspector } from './SpecterInspector';
 import { TaskInspector } from './TaskInspector';
 import type { ArenaSpecter } from './specterShape';
-import { ARENA, HUD, INSPECTOR } from './copy';
+import { ARENA, INSPECTOR } from './copy';
 import type { SceneModel } from './sceneModel';
 import { selectionId } from './selection';
 import type { ArenaSelection } from './selection';
+import type { WarbandsView } from './warbands';
 
 interface Props {
   selection: ArenaSelection | null;
@@ -20,9 +20,12 @@ interface Props {
   specters: ReadonlyMap<string, ArenaSpecter>;
   xp: ReadonlyMap<string, XpSummaryV1>;
   items: ReadonlyMap<string, TaskItemV1>;
+  /** Helper chats (FP-69); absent in a recap. */
+  warbands?: WarbandsView | null;
+  /** Whether there is a selection to show; the aside stays mounted so focus can return through it. */
   open: boolean;
-  onToggle: () => void;
   onSelect: (selection: ArenaSelection) => void;
+  onShowInRoster?: (bindingId: string) => void;
   onClose: () => void;
 }
 
@@ -31,7 +34,7 @@ const keyOf = (selection: ArenaSelection | null): string => (selection === null 
 /**
  * The one place the arena shows evidence. It only reads. Opening it moves focus to its heading; Escape or Close puts focus back where the user was.
  */
-export function ArenaInspector({ selection, list, bots, collector, rosterRevision, specters, xp, items, open, onToggle, onSelect, onClose }: Props) {
+export function ArenaInspector({ selection, list, bots, collector, rosterRevision, specters, xp, items, warbands, open, onSelect, onShowInRoster, onClose }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
@@ -63,7 +66,7 @@ export function ArenaInspector({ selection, list, bots, collector, rosterRevisio
     body = <p>{ARENA.selectionEmpty}</p>;
   } else if (selection.kind === 'work') {
     body = (
-      <TaskInspector key={selection.workId} taskId={selection.workId} headingRef={headingRef} list={list} bots={bots} known={items.get(selection.workId)} onClose={onClose} />
+      <TaskInspector key={selection.workId} taskId={selection.workId} headingRef={headingRef} list={list} bots={bots} known={items.get(selection.workId)} onSelect={onSelect} onClose={onClose} />
     );
   } else {
     const specter = list.specters.find((candidate) => candidate.bindingId === selection.bindingId);
@@ -91,7 +94,9 @@ export function ArenaInspector({ selection, list, bots, collector, rosterRevisio
           collector={collector}
           rosterRevision={rosterRevision}
           items={items}
+          warbands={warbands}
           onSelect={onSelect}
+          onShowInRoster={onShowInRoster}
           onClose={onClose}
         />
       );
@@ -99,9 +104,6 @@ export function ArenaInspector({ selection, list, bots, collector, rosterRevisio
 
   return (
     <aside className={`sa-arena-inspector${open ? '' : ' sa-is-collapsed'}`} aria-label={INSPECTOR.region} onKeyDown={onKeyDown}>
-      <Button variant="ghost" aria-expanded={open} aria-controls="sa-arena-inspector-body" aria-label={open ? undefined : HUD.inspectorShow} onClick={onToggle}>
-        {open ? HUD.inspectorHide : <CollapsedLabel glyph="‹" text={HUD.inspectorShow} />}
-      </Button>
       <div id="sa-arena-inspector-body" className="sa-arena-inspector__panel" hidden={!open}>
         {body}
       </div>

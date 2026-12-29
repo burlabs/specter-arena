@@ -12,6 +12,13 @@
       "liveClick": "untested"
     },
     {
+      "id": "open-schedule",
+      "path": "/schedule",
+      "state": "allowed",
+      "evidence": "router table of assets/App-B9URHfh3.js offsets 2205160 to 2206428 lists /schedule (docs/compatibility/handoff-routes.md); used by the night patrols (FP-67), not by the inspector",
+      "liveClick": "untested"
+    },
+    {
       "id": "open-sessions",
       "path": "/sessions",
       "state": "allowed",
@@ -20,9 +27,12 @@
     },
     {
       "id": "open-bot-chat",
-      "path": "/chat?sid=<slotKey>",
-      "state": "unsupported",
-      "evidence": "contracts/schemas/roster-item.v1.schema.json: a binding id is never a Crew id or slot key"
+      "path": "/chat?sid=<chatKey>",
+      "state": "allowed",
+      "hostVersion": "0.17.0.6",
+      "evidence": "Crew 0.17.0.6 source, kiro_crew/dashboard/automations_inventory.py:538 builds /chat?sid= plus the encoded slot key after dropping one leading dashboard:; the key reaches the page in contracts/schemas/wait-item.v1.schema.json chatKey only (FP-65 D-1, owner decision open)",
+      "carriedBy": "wait-item.v1",
+      "liveClick": "untested; FP-65-AC16 owner runbook docs/compatibility/fp-65-needs-you-runbook.md"
     },
     {
       "id": "open-bot-by-name",

@@ -21,6 +21,7 @@ export const HERO_COMBAT: Readonly<Record<HeroId, HeroCombatTiming>> = {
   lume: { attack: 600, cast: 1_100, attackImpact: 340, castImpact: 700 },
   moss: { attack: 600, cast: 1_150, attackImpact: 340, castImpact: 720 },
   bur: { attack: 680, cast: 1_200, attackImpact: 390, castImpact: 760 },
+  vi: { attack: 560, cast: 1_000, attackImpact: 300, castImpact: 640 },
 };
 
 /** A hero id a newer backend adds has no timing row, so it never attacks. */
@@ -39,6 +40,7 @@ export const STRIKE_RGB: Readonly<Record<HeroId, string>> = {
   lume: 'rgb(200, 255, 240)',
   moss: 'rgb(146, 223, 184)',
   bur: 'rgb(200, 235, 255)',
+  vi: 'rgb(160, 130, 230)',
 };
 
 export const strikeColorOf = (heroId: string): string => (Object.hasOwn(STRIKE_RGB, heroId) ? STRIKE_RGB[heroId as HeroId] : 'rgb(255, 208, 128)');

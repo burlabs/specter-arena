@@ -64,7 +64,7 @@ describe('arena source guards', () => {
 
   it('navigates only through the host hook and never with a raw location write', () => {
     expect(sources.filter(({ text }) => /window\.location|location\.(?:assign|href|replace)|\bwindow\.open\b/.test(text)).map(({ file }) => file)).toEqual([]);
-    expect(sources.filter(({ text }) => /useHostNavigate/.test(text)).map(({ file }) => file)).toEqual(['HandoffRow.tsx']);
+    expect(sources.filter(({ text }) => /useHostNavigate/.test(text)).map(({ file }) => file)).toEqual(['HandoffRow.tsx', 'NeedsYouPanel.tsx']);
   });
 
   it('never passes the work-decision path or any write path to a request', () => {

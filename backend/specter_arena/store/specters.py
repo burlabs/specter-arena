@@ -25,8 +25,8 @@ AssetOrigin = Literal["bundled", "uploaded"]
 AssignedBy = Literal["auto", "picked", "random"]
 Pick = Callable[[Sequence[str]], str]
 
-# The roster order of `backend/specter_arena/specters/heroes.json` and of the CHECK and backfill
-# in migration 0007. `test_store_heroes.py` pins all three to each other.
+# The roster order of `backend/specter_arena/specters/heroes.json` and of the CHECK in migration
+# 0011 (first eleven) and 0013 (all twelve). `test_store_heroes.py` pins them to each other.
 HERO_IDS: tuple[str, ...] = (
     "vell",
     "stitch",
@@ -39,11 +39,12 @@ HERO_IDS: tuple[str, ...] = (
     "lume",
     "moss",
     "bur",
+    "vi",
 )
 ROSTER_SIZE = len(HERO_IDS)
 MAX_LISTED_HEROES = 500
 MAX_LISTED_ASSETS = 200
-# Uploaded assets only; the bundled gallery is not counted. 11 bundled + 100 uploaded stays under
+# Uploaded assets only; the bundled gallery is not counted. 12 bundled + 100 uploaded stays under
 # `MAX_LISTED_ASSETS`, so no stored asset drops out of the gallery list (KL-14).
 MAX_UPLOADED_ASSETS = 100
 MAX_ASSET_BYTES = 1_048_576
@@ -220,6 +221,7 @@ def list_assignment(store: Store) -> tuple[tuple[HeroRecord, ...], tuple[str, ..
         bare = conn.execute(
             "SELECT b.binding_id FROM bot_binding b WHERE NOT EXISTS"
             " (SELECT 1 FROM hero_assignment h WHERE h.binding_id = b.binding_id)"
+            " AND b.binding_id NOT IN (SELECT binding_id FROM untracked_bot)"
             " ORDER BY b.first_seen_ms, b.binding_seq LIMIT ?",
             (MAX_LISTED_HEROES,),
         ).fetchall()

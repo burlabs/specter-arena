@@ -6,6 +6,13 @@ import type { SceneModel } from './sceneModel';
 
 export const CUE_DURATION_MS = 1_800;
 
+/** `float` plays the cue, `static` shows it without motion, `off` shows none. */
+export type CueMode = 'float' | 'static' | 'off';
+
+/** Hidden tab and paused collector show nothing; reduced motion and a user pause keep the cue but stop its motion. */
+export const cueModeOf = ({ animate, hidden, collectorPaused }: { animate: boolean; hidden: boolean; collectorPaused: boolean }): CueMode =>
+  hidden || collectorPaused ? 'off' : animate ? 'float' : 'static';
+
 interface Seen {
   model: SceneModel;
   receivedAtMs: number;
@@ -28,10 +35,10 @@ export interface MilestoneRise {
 /**
  * Session memory only. Each new work poll is compared with the one before it; a defeat is celebrated once, and only
  * when the user watched it happen. First load, a hidden tab, a long gap and a scene-clock reset all re-baseline
- * silently, and with motion off a defeat shows its static label instead. Nothing here is stored or sent.
+ * silently, and with motion off a defeat shows its static label instead and its XP cue is drawn without float. Nothing here is stored or sent.
  * A milestone count that rose between the same two polls is reported once in `rises`, under the same gating.
  */
-export function useArenaScene(scene: SceneModel | null, receivedAtMs: number | null, animate: boolean): ArenaCelebrations {
+export function useArenaScene(scene: SceneModel | null, receivedAtMs: number | null, mode: CueMode, owners: ReadonlyMap<string, string>): ArenaCelebrations {
   const previous = useRef<Seen | null>(null);
   const hiddenSincePrevious = useRef(false);
   const [cues, setCues] = useState<readonly PresentationCue[]>([]);
@@ -56,23 +63,21 @@ export function useArenaScene(scene: SceneModel | null, receivedAtMs: number | n
     const context = { visibleSincePrev, gapMs: receivedAtMs - before.receivedAtMs, pollMs: POLL_MS };
     const ids = nextCelebrations(before.model, scene, context);
     const risen = nextMilestoneRises(before.model, scene, context);
-    if (animate && risen.length > 0) setRises(risen.map((workId) => ({ id: `${workId}@${receivedAtMs}`, workId })));
-    if (!animate || ids.length === 0) return;
+    if (mode === 'float' && risen.length > 0) setRises(risen.map((workId) => ({ id: `${workId}@${receivedAtMs}`, workId })));
+    if (mode === 'off' || ids.length === 0) return;
     const fresh = ids.flatMap((workId): PresentationCue[] => {
       const enemy = scene.enemies.find((candidate) => candidate.workId === workId);
-      return enemy === undefined ? [] : [{ id: `${workId}@${receivedAtMs}`, workId, title: enemy.title, committedXp: enemy.committedXp, durationMs: CUE_DURATION_MS }];
+      return enemy === undefined ? [] : [{ id: `${workId}@${receivedAtMs}`, workId, bindingId: owners.get(workId) ?? null, committedXp: enemy.committedXp, durationMs: CUE_DURATION_MS }];
     });
     setCues((current) => [...current, ...fresh]);
-  }, [scene, receivedAtMs, animate]);
+  }, [scene, receivedAtMs, mode, owners]);
 
   useEffect(() => {
-    if (!animate) {
-      setCues((current) => (current.length === 0 ? current : []));
-      setRises((current) => (current.length === 0 ? current : []));
-    }
-  }, [animate]);
+    if (mode === 'off') setCues((current) => (current.length === 0 ? current : []));
+    if (mode !== 'float') setRises((current) => (current.length === 0 ? current : []));
+  }, [mode]);
 
   const complete = useCallback((id: string) => setCues((current) => current.filter((cue) => cue.id !== id)), []);
-  const celebrating = useMemo(() => new Set(cues.map((cue) => cue.workId)), [cues]);
+  const celebrating = useMemo(() => new Set(mode === 'float' ? cues.map((cue) => cue.workId) : []), [cues, mode]);
   return { cues, celebrating, complete, rises };
 }

@@ -145,7 +145,7 @@ describe('RosterList with Specters', () => {
     expect(assigns[1]?.tabIndex).toBe(-1);
   });
 
-  it('marks each row button with its binding id for the Specters tab to focus', () => {
+  it('marks each row button with its binding id for the page to focus', () => {
     setup();
     expect(selectButtons().map((button) => button.getAttribute('data-binding-id'))).toEqual(items.map((item) => item.bindingId));
   });
