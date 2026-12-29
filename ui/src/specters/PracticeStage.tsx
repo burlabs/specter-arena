@@ -29,7 +29,6 @@ export function PracticeStage({ showcase, heroId, name }: Props) {
             animation={hit !== undefined ? 'hit' : counter !== undefined ? 'attack' : 'idle'}
             animate={motion}
             spriteReady={showcase.patchlingReady}
-            facing="left"
             requestId={hit?.exchangeId ?? counter?.exchangeId ?? 0}
             recoil={1}
             strong={hit?.strong ?? false}

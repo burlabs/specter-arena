@@ -205,3 +205,9 @@ describe('arena.css', () => {
     expect(keyframes).toEqual(expect.arrayContaining(['sa-arena-vi-quill-trail', 'sa-arena-vi-quill-fly', 'sa-arena-vi-quill-burst', 'sa-arena-vi-quill-fleck', 'sa-arena-vi-updraft', 'sa-arena-vi-wake', 'sa-arena-vi-feather-rise']));
   });
 });
+
+describe('minion direction', () => {
+  it('never mirrors a minion: it faces right, as the Specters do', () => {
+    expect(css).not.toMatch(/\.sa-minion[^{]*\{[^}]*scaleX\(-1\)/);
+  });
+});
