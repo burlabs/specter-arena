@@ -47,10 +47,10 @@ HERO_KEYS = [key for hero in load_heroes() for key in (hero.sprite_key, hero.thu
 KEYS = [*BASE_KEYS, *HERO_KEYS]
 SIZES = {  # width, height, byte length of the pinned export files
     "arena-map": (1672, 941, 2_096_047),
-    "minion-patchling-sprite": (512, 512, 166_244),
-    "minion-patchbrute-sprite": (512, 512, 237_354),
-    "minion-patchling-portrait": (256, 256, 72_210),
-    "minion-patchbrute-portrait": (256, 256, 87_269),
+    "minion-patchling-sprite": (1536, 512, 490_814),
+    "minion-patchbrute-sprite": (512, 512, 185_891),
+    "minion-patchling-portrait": (256, 256, 51_880),
+    "minion-patchbrute-portrait": (256, 256, 64_174),
     "hero-vell-sprite": (512, 512, 123_954),
     "hero-vell-thumbnail": (96, 96, 9_364),
     "hero-stitch-sprite": (512, 512, 121_677),

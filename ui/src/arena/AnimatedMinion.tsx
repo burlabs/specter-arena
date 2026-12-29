@@ -20,7 +20,6 @@ export interface AnimatedMinionProps {
   /** False while the sprite is loading or failed; the drawing fallback shows instead. */
   spriteReady: boolean;
   defeated?: boolean;
-  facing?: 'left' | 'right';
   requestId?: number;
   /** Which way a `hit` pushes the minion on screen: 1 to the right, -1 to the left, away from whoever hit it. */
   recoil?: -1 | 1;
@@ -59,10 +58,11 @@ function DefeatEffect({ minionType }: { minionType: MinionType }) {
 }
 
 /**
+ * A minion always faces right, as every Specter does: they are one team, so it is never mirrored.
  * Decorative only: the animation says nothing about progress, health or acceptance. A one-shot (hit, attack, defeat)
  * reports completion once, by timer when animated and at once when static.
  */
-export function AnimatedMinion({ minionType, animation, animate, spriteReady, defeated = false, facing = 'left', requestId = 0, recoil = 1, strong = false, power = 'attack', hitStartMs, lunge = 1, onAnimationComplete }: AnimatedMinionProps) {
+export function AnimatedMinion({ minionType, animation, animate, spriteReady, defeated = false, requestId = 0, recoil = 1, strong = false, power = 'attack', hitStartMs, lunge = 1, onAnimationComplete }: AnimatedMinionProps) {
   const completion = useRef(onAnimationComplete);
   completion.current = onAnimationComplete;
   const oneShot = animation === 'hit' || animation === 'attack' || animation === 'defeat';
@@ -92,7 +92,7 @@ export function AnimatedMinion({ minionType, animation, animate, spriteReady, de
   const style =
     animation === 'hit' ? ({ '--sa-recoil': recoil, '--sa-recoil-mag': recoilMagnitude(strong, power), '--sa-hit-late': `${-lateMs}ms` } as CSSProperties) : animation === 'attack' ? ({ '--sa-lunge': lunge } as CSSProperties) : undefined;
   return (
-    <span key={`${animation}:${requestId}`} className={classes.join(' ')} style={style} data-minion={minionType} data-facing={facing} aria-hidden="true">
+    <span key={`${animation}:${requestId}`} className={classes.join(' ')} style={style} data-minion={minionType} aria-hidden="true">
       {spriteReady ? <span className="sa-minion__art" /> : minionType === 'patchbrute' ? <EnemyObjectiveSvg title="" decorative className="sa-minion__fallback" /> : <EnemyTaskSvg title="" decorative className="sa-minion__fallback" />}
       {animation === 'hit' && <HitEffect minionType={minionType} power={power} />}
       {animation === 'defeat' && <DefeatEffect minionType={minionType} />}
