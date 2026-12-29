@@ -21,10 +21,9 @@ describe('AnimatedMinion', () => {
     const { container, rerender } = render(<AnimatedMinion minionType="patchling" animation="engaged" animate spriteReady />);
     expect(container.firstElementChild?.className).toContain('sa-is-animated');
     expect(container.firstElementChild?.className).toContain('sa-is-engaged');
-    rerender(<AnimatedMinion minionType="patchling" animation="idle" animate={false} spriteReady defeated facing="right" />);
+    rerender(<AnimatedMinion minionType="patchling" animation="idle" animate={false} spriteReady defeated />);
     expect(container.firstElementChild?.className).toContain('sa-is-static');
     expect(container.firstElementChild?.className).toContain('sa-is-defeated');
-    expect(container.firstElementChild?.getAttribute('data-facing')).toBe('right');
   });
 
   it('strikes back toward the hero with a lunge direction and reports once after its duration', () => {

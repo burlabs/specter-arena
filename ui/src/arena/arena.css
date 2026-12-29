@@ -545,10 +545,6 @@
   transform-origin: 56% 90%;
 }
 
-.specter-arena-root .sa-minion[data-facing="left"] {
-  transform: scaleX(-1);
-}
-
 .specter-arena-root .sa-minion__art,
 .specter-arena-root .sa-minion__fallback {
   display: block;
@@ -562,8 +558,19 @@
   background-size: contain;
 }
 
+/* The Abyss Wave: one sheet, three cells (caster, melee, siege). The cell follows the run-time size only, as the scale does; it says nothing about progress. */
 .specter-arena-root .sa-minion--patchling .sa-minion__art {
   background-image: var(--sa-sprite-patchling);
+  background-position: 50% 100%;
+  background-size: 300% 100%;
+}
+
+.specter-arena-root .sa-token[data-size-class="small"] .sa-minion--patchling .sa-minion__art {
+  background-position-x: 0%;
+}
+
+.specter-arena-root .sa-token[data-size-class="large"] .sa-minion--patchling .sa-minion__art {
+  background-position-x: 100%;
 }
 
 .specter-arena-root .sa-minion--patchbrute .sa-minion__art {
@@ -573,10 +580,6 @@
 .specter-arena-root .sa-minion.sa-is-defeated {
   filter: grayscale(0.7);
   transform: rotate(-8deg);
-}
-
-.specter-arena-root .sa-minion.sa-is-defeated[data-facing="left"] {
-  transform: scaleX(-1) rotate(-8deg);
 }
 
 .specter-arena-root .sa-minion.sa-is-animated.sa-is-idle {

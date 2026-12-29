@@ -19,7 +19,7 @@ An approved sprite PNG on a camera-facing plane. It is a billboard stand-in, not
 
 ## Facing
 
-A minion mirrors inside `visual` (scale x = -1 about the anchor) to face the Bot it is engaged with on screen; with no opponent it faces left, as in 2D. Specter art is never mirrored.
+A minion mirrors inside `visual` (scale x = -1 about the anchor) to face the Bot it is engaged with on screen; with no opponent it faces left. The 2D Arena no longer mirrors minions: there they always face right, as the Specters do. Specter art is never mirrored.
 
 ## Depth and foliage policy
 
