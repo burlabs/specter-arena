@@ -301,7 +301,7 @@ test('A-9 a task that ends cleanly is credited by itself: no click, no write, on
   await expect(token).toContainText('Running');
   expect(await page.locator('.sa-xp-cue').count()).toBe(0);
   await closeWatchedTask(page);
-  await page.clock.runFor(16_000);
+  await untilCue(page);
   await expect(page.locator('.sa-xp-cue')).toHaveCount(1);
   const cueText = (await page.locator('.sa-xp-cue').textContent()) ?? '';
   expect(cueText).not.toContain('Outcome accepted');
@@ -364,7 +364,7 @@ test('A-10b with reduced motion a credited task shows a static +N XP label above
   await openArena(page, 'arena');
   const id = await watchedId(page);
   await closeWatchedTask(page);
-  await page.clock.runFor(16_000);
+  await untilCue(page);
   const defeated = page.locator(`[data-token="${id}"]`);
   await expect(defeated).toContainText('Defeated');
   await expect(defeated).toContainText(/\+\d+ XP/);

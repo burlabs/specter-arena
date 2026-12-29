@@ -73,12 +73,14 @@ test('B2 flag on: a non-blank frame, the texture and model load, selection works
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
   const { x, y, width, height } = box ?? { x: 0, y: 0, width: 0, height: 0 };
+  // From the middle outwards: the figures stand near it, and each press costs a software-rendered frame or two on a CI runner.
+  const points = Array.from({ length: 15 * 23 }, (_, index) => ({ column: (index % 23) + 1, row: Math.floor(index / 23) + 1 }));
+  points.sort((a, b) => Math.hypot(a.column - 12, a.row - 8) - Math.hypot(b.column - 12, b.row - 8));
   let picked = false;
-  for (let row = 1; row < 16 && !picked; row += 1) {
-    for (let column = 1; column < 24 && !picked; column += 1) {
-      await page.mouse.click(x + (width * column) / 24, y + (height * row) / 16);
-      picked = !/selectednone/.test(await readoutText(page));
-    }
+  for (const { column, row } of points) {
+    await page.mouse.click(x + (width * column) / 24, y + (height * row) / 16);
+    picked = !/selectednone/.test(await readoutText(page));
+    if (picked) break;
   }
   expect(picked, "a pointer press on the canvas selected an entity of the Arena's frame").toBe(true);
 
