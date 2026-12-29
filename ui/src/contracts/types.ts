@@ -643,6 +643,28 @@ export interface WaitsV1 {
   unknownCount: number;
 }
 
+export type WarbandStateV1 = 'waiting' | 'working' | 'unknown' | 'resting';
+
+/**
+ * `warband-member.v1` (FP-69): one helper chat a Bot started. `memberId` is its attempt id or a hash of that form. `resting` is a pause, never a
+ * result. `sinceMs` is null for `working` and `unknown`: the store keeps no start of the current run. No chat key or text.
+ */
+export interface WarbandMemberV1 {
+  contractVersion: 1;
+  memberId: string;
+  bindingId: string;
+  state: WarbandStateV1;
+  sinceMs: number | null;
+}
+
+/** `warbands.v1`: `GET /api/warbands`, members by Bot, earliest start first, 200 at most. */
+export interface WarbandsV1 {
+  contractVersion: 1;
+  asOfMs: number;
+  items: WarbandMemberV1[];
+  truncated: boolean;
+}
+
 /** `tasks.v1`: `GET /api/tasks`, one keyset page of at most 25 tasks, `updatedAtMs` newest first. */
 export interface TasksV1 {
   contractVersion: 1;
@@ -689,6 +711,8 @@ export const RECAP_COVERAGE_KEYS: Record<keyof RecapCoverageV1, true> = { firstR
 export const RECAP_SPAN_KEYS: Record<keyof RecapSpanV1, true> = { fromMs: true, toMs: true, state: true, reason: true };
 export const WAIT_ITEM_KEYS: Record<keyof WaitItemV1, true> = { contractVersion: true, waitId: true, bindingId: true, source: true, reasonCode: true, startedMs: true, endedMs: true, gapOverlap: true, chatKey: true };
 export const WAITS_KEYS: Record<keyof WaitsV1, true> = { contractVersion: true, asOfMs: true, items: true, truncated: true, unknownCount: true };
+export const WARBAND_MEMBER_KEYS: Record<keyof WarbandMemberV1, true> = { contractVersion: true, memberId: true, bindingId: true, state: true, sinceMs: true };
+export const WARBANDS_KEYS: Record<keyof WarbandsV1, true> = { contractVersion: true, asOfMs: true, items: true, truncated: true };
 export const TASKS_KEYS: Record<keyof TasksV1, true> = { contractVersion: true, items: true, nextCursor: true, asOfMs: true };
 export const XP_ENTRY_KEYS: Record<keyof XpEntryV1, true> = { entryId: true, workId: true, workTitle: true, kind: true, amount: true, policyVersion: true, decisionId: true, createdAtMs: true };
 export const XP_HISTORY_KEYS: Record<keyof XpHistoryV1, true> = { contractVersion: true, bindingId: true, summary: true, items: true, nextCursor: true, asOfMs: true };

@@ -301,3 +301,7 @@ The Vi artwork was created by Eric Jeffers using ChatGPT (OpenAI) image generati
 | `backend/specter_arena/specters/scene/hero-vi-sprite.png` | `hero-vi-sprite.png` from approved Vi source | 512 x 512 RGBA | 143611 | `a78771731bf5c44fb308aba655089a772952e86fd5fdcfbd2b33133fc92444db` | hero sprite (vi) |
 | `backend/specter_arena/specters/art/vi.png` | `vi-portrait.png` from approved Vi source | 256 x 256 RGBA | 70489 | `3a6229407c9be9b531ad33adff030b9bccbe7bbdd54c658f203007f7efcd26fc` | gallery portrait (vi) |
 | `backend/specter_arena/specters/scene/hero-vi-thumbnail.png` | `hero-vi-thumbnail.png` from approved Vi source | 96 x 96 RGBA | 13033 | `a8a508e7f53fdff740535265e318c69b15148ccf745bf4d5b317c1996b3c23fa` | hero thumbnail (vi) |
+
+## FP-69 helper spirits
+
+The spirit in `ui/src/arena/WarbandSpirits.tsx` is an original inline SVG drawn for this project: one path for the outline and the eyes. It copies no other artwork and adds no image file.

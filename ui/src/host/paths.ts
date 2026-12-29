@@ -72,6 +72,8 @@ export const WAITS_PATH = appApiPath('/waits');
 /** `waits.v1`: the open waits, or with both ends the waits that overlap a period. GET only. */
 export const waitsPath = (period: { fromMs: number; toMs: number } | null = null): string =>
   period === null ? WAITS_PATH : withQuery(WAITS_PATH, { fromMs: period.fromMs, toMs: period.toMs });
+/** `warbands.v1`: the helper chats of every Bot. GET only. */
+export const warbandsPath = (): string => appApiPath('/warbands');
 export const xpHistoryPath = (bindingId: string, limit = 50, cursor: string | null = null): string =>
   withQuery(appApiPath(`/roster/${enc(bindingId)}/xp`), { limit, cursor });
 

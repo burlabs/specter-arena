@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CSSProperties, KeyboardEvent, ReactNode, PointerEvent as ReactPointerEvent } from 'react';
+import type { WarbandMemberV1, WarbandsV1 } from '../contracts/types';
 import { tokenInitials } from '../specters/model';
 import { AnimatedMinion } from './AnimatedMinion';
 import { AnimatedSpecter } from './AnimatedSpecter';
@@ -16,6 +17,8 @@ import { UltimateLayer, ultimateShotsOf } from './UltimateLayer';
 import { MarkerAssistanceSvg, MarkerBlockedSvg, MarkerCoverageUnknownSvg, MarkerEvidenceSvg, MarkerOutcomeAcceptedSvg } from './SceneSvgs';
 import { ARENA, HUD, WAITS } from './copy';
 import { StatusEmblem } from './StatusEmblem';
+import { WarbandSpirits } from './WarbandSpirits';
+import { helpersOf, totalsOf } from './warbands';
 import { NO_SCENE_WAITS, emblemOf } from './waits';
 import type { BoundMark, SceneWaits } from './waits';
 import { NO_LEVEL_UPS } from './levelUps';
@@ -71,6 +74,8 @@ interface Props {
   placement?: Placement;
   /** Open waits (FP-65): bound Specters, bound wisps, freed chains, minimap rings. Absent in a recap. */
   waits?: SceneWaits;
+  /** Helper chats (FP-69), drawn as spirits. Absent in a recap. */
+  warbands?: WarbandsV1 | null;
   /** The night patrol marks (FP-67), drawn inside the stage before the tokens, so a Specter or minion on the same spot stays on top and clickable. Absent in a recap. */
   patrolMarks?: ReactNode;
 }
@@ -99,10 +104,11 @@ function botTokenName(specter: DrawnSpecter): string {
   return specter.openAttemptIds.length > 1 ? `${specter.displayName} ${ARENA.attemptsBadge(specter.openAttemptIds.length)}` : specter.displayName;
 }
 
-function specterLabel(specter: DrawnSpecter, conditionLabel: string, bound: BoundMark | undefined, wisps: readonly BoundMark[]): string {
+function specterLabel(specter: DrawnSpecter, conditionLabel: string, bound: BoundMark | undefined, wisps: readonly BoundMark[], helpers: readonly WarbandMemberV1[]): string {
   const parts = [botTokenName(specter), conditionLabel, specter.xpReading === 'ready' ? `Level ${specter.level}` : null];
   if (bound !== undefined) parts.push(WAITS.bound(WAITS.reason[bound.reason], bound.elapsed));
   for (const wisp of wisps) parts.push(WAITS.bound(WAITS.helperReason[wisp.reason], wisp.elapsed));
+  parts.push(totalsOf(helpers));
   if (specter.openAttemptIds.length > 0) parts.push(ARENA.linked(specter.openAttemptIds.length));
   return parts.filter((part): part is string => part !== null).join(', ');
 }
@@ -132,6 +138,7 @@ interface SpecterTokenProps {
   bound?: BoundMark;
   wisps?: readonly BoundMark[];
   freed?: boolean;
+  helpers: readonly WarbandMemberV1[];
 }
 
 /** Two spectral chains crossing a rune circle. Drawn, never raster; decorative, the token's name says the wait. */
@@ -146,7 +153,7 @@ function Chains({ className }: { className: string }) {
   );
 }
 
-function SpecterToken({ specter, position, selected, roving, animate, levelUp, animation, angle, flip, summon, onSummonEnd, onSelect, register, bound, wisps = [], freed = false }: SpecterTokenProps) {
+function SpecterToken({ specter, position, selected, roving, animate, levelUp, animation, angle, flip, summon, onSummonEnd, onSelect, register, bound, wisps = [], freed = false, helpers }: SpecterTokenProps) {
   const stance = specterStance(specter);
   const conditionLabel =
     specter.condition === 'waiting' ? CONDITION_LABEL.waiting : stance === 'coverage-unknown' ? ARENA.unknownCondition : stance === 'engaging' ? ARENA.engaging : ARENA.atRest;
@@ -168,7 +175,7 @@ function SpecterToken({ specter, position, selected, roving, animate, levelUp, a
       data-scene-node="specter"
       data-token={specter.bindingId}
       aria-pressed={selected}
-      aria-label={specterLabel(specter, conditionLabel, bound, wisps)}
+      aria-label={specterLabel(specter, conditionLabel, bound, wisps, helpers)}
       tabIndex={roving ? 0 : -1}
       onClick={onSelect}
     >
@@ -202,6 +209,7 @@ function SpecterToken({ specter, position, selected, roving, animate, levelUp, a
           <StatusEmblem status={emblemOf(wisp.reason)} size={16} decorative />
         </span>
       ))}
+      <WarbandSpirits members={helpers} />
     </button>
   );
 }
@@ -282,7 +290,7 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * The map, the tokens and the camera. Everything here is presentation: camera, pause and animation live in
  * React state and CSS only, and nothing in this file calls the backend except the three read-only art fetches.
  */
-export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null, placement: placementFrom, waits = NO_SCENE_WAITS, patrolMarks = null }: Props) {
+export function BattlefieldScene({ model: fullModel, selection, onSelect, motion, cues, celebrating, onCueComplete, levelUps = NO_LEVEL_UPS, exchanges = EMPTY_SNAPSHOT, collectorPaused = false, summons, hudHost = null, placement: placementFrom, waits = NO_SCENE_WAITS, warbands, patrolMarks = null }: Props) {
   const model = useMemo(() => drawnModelOf(fullModel), [fullModel]);
   const mapArt = useSceneAsset('arena-map');
   const patchling = useSceneAsset('minion-patchling-sprite');
@@ -527,6 +535,7 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
                 bound={waits.own.get(specter.bindingId)}
                 wisps={waits.wisps.get(specter.bindingId)}
                 freed={waits.freed.has(specter.bindingId)}
+                helpers={helpersOf(warbands, specter.bindingId)}
               />
             ))}
             {model.enemies.map((enemy) => (

@@ -314,6 +314,7 @@ def test_fp65_ac12_no_xp_achievement_or_level_code_reads_waits() -> None:
     }
     assert readers <= {
         "store/waits.py",
+        "store/warbands.py",
         "store/projection.py",
         "store/lifecycle.py",
         "store/store.py",

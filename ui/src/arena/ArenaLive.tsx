@@ -46,6 +46,7 @@ import { NeedsYouBar } from './NeedsYouBar';
 import { NeedsYouPanel } from './NeedsYouPanel';
 import { usePhone } from './usePhone';
 import { useWaits } from './useWaits';
+import { useWarbands } from './useWarbands';
 import { sceneWaitsOf } from './waits';
 import type { ArenaWorkFailure, ArenaWorkSnapshot } from './useArenaWork';
 
@@ -115,6 +116,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
   const mode = useSourceMode();
   const { state, refresh } = useArenaWork();
   const waits = useWaits();
+  const warbands = useWarbands();
   const motion = useArenaMotion();
   const schedule = useSchedule();
   const patrols = schedule.state.status === 'ready' ? rateAll(schedule.state.patrols, schedule.ageMs) : [];
@@ -277,7 +279,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
           {waits !== null && <NeedsYouPanel waits={waits} nameOf={waitName} nowMs={nowMs} limit={phone ? PHONE_WAITS : undefined} panelRef={needsYou} />}
           <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
             {!phone && rail}
-            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} placement={placement} waits={sceneWaits} patrolMarks={<PatrolMarks items={layoutOf(patrols, Date.now()).marked} />} />
+            <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} placement={placement} waits={sceneWaits} warbands={warbands} patrolMarks={<PatrolMarks items={layoutOf(patrols, Date.now()).marked} />} />
             {phone && rail}
             <ArenaInspector
               selection={selection}
@@ -288,6 +290,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
               specters={specters}
               xp={xp}
               items={items}
+              warbands={warbands}
               open={selection !== null}
               onSelect={select}
               onShowInRoster={onShowInRoster}

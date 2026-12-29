@@ -11,12 +11,14 @@ from ..store import errors as store_errors
 from ..store import recap as db_recap
 from ..store import tasks as db_tasks
 from ..store import waits as db_waits
+from ..store import warbands as db_warbands
 from ..store import work as db_work
 from ..store import xp as db_xp
 from ..store import xp_policy as policy
 from .recap_wire import recap_wire
 from .task_wire import task_item_wire, tasks_wire, xp_summaries_v3_wire
 from .waits_wire import waits_wire
+from .warbands_wire import warbands_wire
 from .wire import (
     work_item_wire,
     work_items_v2_wire,
@@ -341,6 +343,10 @@ class WorkService:
         if end <= start:
             raise WorkError("bad_period", 400)
         return waits_wire(await self._call(db_waits.waits_between, start, end, as_of_ms))
+
+    async def warbands(self) -> dict[str, Any]:
+        """`warbands.v1`, read-only: the helper chats of every Bot and the state of each."""
+        return warbands_wire(await self._call(db_warbands.warbands, self._clock()))
 
     async def get_task(self, task_id: str) -> dict[str, Any]:
         """One `task-item.v1`; an id the store does not hold is `unknown_task` (404)."""

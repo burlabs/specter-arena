@@ -34,3 +34,13 @@ Files FP-65 (Needs-you rescue) created, by owning component.
 | `ui/fixtures/wait-bodies.ts` | crew-integration |
 | `tests/e2e/waits.spec.ts` | delivery |
 | `docs/compatibility/fp-65-needs-you-runbook.md` | delivery |
+
+## FP-69 files
+
+Files FP-69 (Warbands) created, by owning component.
+
+| Files | Component |
+|---|---|
+| `backend/specter_arena/store/warbands.py`, `backend/specter_arena/work/warbands_wire.py`, `contracts/schemas/warband-member.v1.schema.json`, `contracts/schemas/warbands.v1.schema.json` | work-ledger |
+| `ui/src/arena/warbands.ts`, `ui/src/arena/useWarbands.ts`, `ui/src/arena/WarbandSpirits.tsx`, `ui/src/arena/WarbandSection.tsx` | experience |
+| `ui/fixtures/warband-bodies.ts`, `tests/e2e/warbands.spec.ts` | delivery |
