@@ -126,13 +126,17 @@ function SpecterToken({ specter, position, selected, roving, animate, levelUp, a
   const conditionLabel =
     specter.condition === 'waiting' ? CONDITION_LABEL.waiting : stance === 'coverage-unknown' ? ARENA.unknownCondition : stance === 'engaging' ? ARENA.engaging : ARENA.atRest;
   const summoning = animate && summon !== null;
-  const summonDelay = useSummonDelay(summoning ? summon : null);
+  const button = useRef<HTMLButtonElement | null>(null);
+  const summonDelay = useSummonDelay(summoning ? summon : null, button);
   const style = { left: `${position.x * 100}%`, top: `${position.y * 100}%` } as CSSProperties;
   if (summonDelay !== null) Object.assign(style, { '--sa-summon-delay': `${summonDelay}ms` });
   return (
     <button
       type="button"
-      ref={register}
+      ref={(element) => {
+        button.current = element;
+        register(element);
+      }}
       className={`sa-token sa-token--specter sa-is-${stance}${selected ? ' sa-is-selected' : ''}${summoning ? ' sa-is-summoning' : ''}${levelUp ? ' sa-is-levelup' : ''}`}
       style={style}
       data-sprite="specter"

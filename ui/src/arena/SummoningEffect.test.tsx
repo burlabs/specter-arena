@@ -33,6 +33,20 @@ describe('SummoningEffect', () => {
     expect(container.querySelector<HTMLElement>('.sa-hero__summon')?.style.getPropertyValue('--sa-summon-delay')).toBe('-500ms');
   });
 
+  it('counts its delay from the end of the work that drew it, so on a slow machine a later Specter is not pulled forward', async () => {
+    vi.useFakeTimers({ now: 10_000, toFake: ['Date'] });
+    const delayOf = (element: HTMLElement) => Number.parseInt(element.querySelector<HTMLElement>('.sa-hero__summon')?.style.getPropertyValue('--sa-summon-delay') ?? '', 10);
+    const first = render(<SummoningEffect slot={{ bindingId: 'bnd_a', startMs: 10_000, endMs: 11_280 }} onEnd={vi.fn()} />);
+    vi.setSystemTime(10_050);
+    await Promise.resolve();
+    const paintedAtFirst = Date.now();
+    vi.setSystemTime(10_200);
+    const second = render(<SummoningEffect slot={{ bindingId: 'bnd_b', startMs: 11_300, endMs: 12_580 }} onEnd={vi.fn()} />);
+    await Promise.resolve();
+    expect(paintedAtFirst + delayOf(first.container)).toBe(10_000);
+    expect(Date.now() + delayOf(second.container)).toBe(11_300);
+  });
+
   it('keeps its delay when it re-renders later', () => {
     vi.useFakeTimers({ now: 10_000 });
     const slot = { bindingId: 'bnd_a', startMs: 10_600, endMs: 11_880 };
