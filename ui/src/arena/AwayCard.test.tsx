@@ -5,6 +5,7 @@ import type { RosterItemV1 } from '../contracts/types';
 import { LAST_VISIT_KEY } from '../observatory/lastVisit';
 import { AwayCard } from './AwayCard';
 import { ArenaView } from './ArenaView';
+import { stubPhone } from './testPhone';
 import { clearSceneArtCache } from './sceneAssetCache';
 import { specterOf } from './testData';
 import { recapPath, waitsPath } from '../host';
@@ -40,6 +41,7 @@ afterEach(() => {
   setTaskScenario(null);
   setWaitScenario(null);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -367,5 +369,55 @@ describe('absent parts and failures (FP-66-AC13, AC14)', () => {
     fireEvent.click(within(card()!).getByRole('button', { name: 'Play it back' }));
     await flush();
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe('on a phone (FP-68)', () => {
+  const before = (a: Element | null, b: Element | null) => a !== null && b !== null && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  const at = (selector: string) => document.querySelector(selector);
+
+  it('AC01 puts Needs you, the map, the tray and then the card, reads the recap once, and moves back on a desktop window', async () => {
+    seed(3 * 60 * MIN);
+    setWaitScenario('twelve');
+    const turn = stubPhone(true);
+    const get = vi.spyOn(useAppApi(), 'get');
+    mount();
+    await flush();
+    const order = ['.sa-arena-toolbar', '.sa-needs-you', '.sa-arena-hud', '.sa-arena-viewport', '.sa-arena-tray', '.sa-away', '.sa-arena-foot'];
+    order.slice(1).forEach((part, i) => expect(before(at(order[i]!), at(part)), part).toBe(true));
+    expect(document.querySelectorAll('[data-wait]')).toHaveLength(3);
+    expect(recapCalls(get)).toHaveLength(1);
+    turn(false);
+    await flush();
+    expect(before(at('.sa-away'), at('.sa-arena-toolbar'))).toBe(true);
+    expect(before(at('.sa-arena-rail'), at('.sa-arena-scene'))).toBe(true);
+    expect(at('.sa-arena-toolbar .sa-arena-hud')).not.toBeNull();
+    expect(document.querySelectorAll('[data-wait]')).toHaveLength(12);
+  });
+
+  it('AC12 keeps the counts, the gap line and the buttons, with the table behind a closed By Specter toggle', async () => {
+    seed(3 * 60 * MIN);
+    stubPhone(true);
+    mount();
+    await flush();
+    const region = within(card()!);
+    expect(region.getByRole('list', { name: 'Counts since your last visit' })).toBeTruthy();
+    expect(region.getByText(/not collected$/)).toBeTruthy();
+    expect(region.getByRole('button', { name: 'Play it back' })).toBeTruthy();
+    expect(region.queryByRole('table')).toBeNull();
+    const toggle = region.getByText('By Specter').closest('details')!;
+    expect(toggle.open).toBe(false);
+    toggle.open = true;
+    fireEvent(toggle, new Event('toggle'));
+    expect(region.getByRole('table')).toBeTruthy();
+  });
+
+  it('keeps the card while the task list cannot be read', async () => {
+    seed(3 * 60 * MIN);
+    stubPhone(true);
+    setTaskScenario('tasks-offline');
+    mount();
+    await flush();
+    expect(card()).not.toBeNull();
   });
 });

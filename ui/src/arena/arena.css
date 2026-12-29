@@ -212,6 +212,11 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--ink);
+  touch-action: pan-y;
+}
+
+/* FP-68: at 1x one finger scrolls the page; above it the finger moves the map. */
+.specter-arena-root .sa-arena-viewport.sa-is-zoomed {
   touch-action: none;
 }
 
@@ -4137,6 +4142,195 @@
   .specter-arena-root .sa-away__table tr { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; }
   .specter-arena-root .sa-away__table td { display: flex; justify-content: space-between; }
   .specter-arena-root .sa-away__table td::before { content: attr(data-label); color: var(--muted); }
+}
+
+/* FP-68 Phone view: the only phone block. The query is `PHONE` in usePhone.ts. Rules further down win a tie, so some selectors here name a parent too. */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  /* The repeated class outranks every smaller height below, such as the 34 px header buttons. The map's own controls are left out. */
+  .specter-arena-root .sa-page.sa-page.sa-page.sa-page button:not(.sa-arena-frame *),
+  .specter-arena-root .sa-page.sa-page.sa-page.sa-page summary {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .specter-arena-root .sa-arena-rail.sa-is-collapsed,
+  .specter-arena-root .sa-away__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .specter-arena-root .sa-token--specter .sa-bound__tag {
+    padding: 1px 3px;
+  }
+
+  .specter-arena-root .sa-arena-stage .sa-patrol-mark,
+  .specter-arena-root .sa-token--specter .sa-bound__tag::after {
+    display: none;
+  }
+
+  .specter-arena-root .sa-away__counts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .specter-arena-root .sa-away__counts li {
+    align-content: start;
+    padding: 6px 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .specter-arena-root .sa-arena-toolbar {
+    position: relative;
+    gap: 4px 12px;
+  }
+
+  /* The emblem guide sits in the page header (FP-65); its panel spans the header so it stays on screen. */
+  .specter-arena-root .sa-page .sa-header {
+    position: relative;
+  }
+
+  .specter-arena-root .sa-page .sa-emblem-guide {
+    position: static;
+  }
+
+  .specter-arena-root .sa-page .sa-emblem-guide__panel {
+    left: 0;
+    width: auto;
+  }
+
+  /* The map keeps a quarter of the page (F2-1): two-line labels hold the map controls in one row. */
+  .specter-arena-root .sa-arena-scene .sa-arena-hud {
+    gap: 4px;
+  }
+
+  .specter-arena-root .sa-arena-scene .sa-arena-hud .sa-button {
+    width: min-content;
+    min-width: 44px;
+    padding: 0 6px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .specter-arena-root .sa-arena-scene .sa-arena-zoom {
+    min-width: 44px;
+  }
+
+  .specter-arena-root .sa-header .sa-header__top {
+    gap: 6px 12px;
+  }
+
+  .specter-arena-root .sa-arena-foot .sa-patrol-board__summary {
+    font-size: 12px;
+  }
+
+  /* Below 375 px the same rows need smaller words and gaps. Every control is still 44 px both ways. */
+  @media (max-width: 374px) {
+    /* The row reaches into the page padding: with wider fonts (Linux CI) "animation" would push Pause onto a second row (PH-14). */
+    .specter-arena-root .sa-arena-scene .sa-arena-hud {
+      gap: 1px;
+      margin-inline: -10px;
+    }
+
+    .specter-arena-root .sa-arena-scene .sa-arena-hud .sa-button {
+      padding: 0 1px;
+      font-size: 12px;
+    }
+
+    .specter-arena-root .sa-arena-scene .sa-arena-zoom {
+      min-width: 32px;
+      font-size: 12px;
+    }
+
+    .specter-arena-root .sa-header .sa-header__actions {
+      gap: 6px;
+    }
+
+    /*
+     * One header row fewer, so the map keeps its share at 320 px (PH-14): the mode bar gets a row of its own, and the emblem
+     * guide shares the next row with the Updated time and Refresh. The time wraps inside its own box instead of pushing a row.
+     */
+    .specter-arena-root .sa-header__top:has(.sa-header__modes) > .sa-header__modes,
+    .specter-arena-root .sa-header__top:has(.sa-header__modes) > .sa-header__actions {
+      display: contents;
+    }
+
+    .specter-arena-root .sa-header__top > .sa-header__modes > .sa-arena-modes {
+      flex-basis: 100%;
+    }
+
+    .specter-arena-root .sa-header__top:has(.sa-header__modes) > .sa-header__actions > span {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    .specter-arena-root .sa-header .sa-arena-modes__group {
+      gap: 4px;
+    }
+
+    .specter-arena-root .sa-header .sa-arena-modes .sa-button {
+      min-width: 44px;
+      padding: 0 5px;
+      font-size: 12px;
+    }
+
+    .specter-arena-root .sa-page .sa-arena-toolbar {
+      gap: 4px;
+    }
+
+    .specter-arena-root .sa-page .sa-arena-toolbar .sa-button {
+      min-width: 44px;
+      padding: 0 4px;
+    }
+
+    .specter-arena-root .sa-page .sa-emblem-guide {
+      flex: 0 1 88px;
+    }
+
+    .specter-arena-root .sa-page .sa-emblem-guide > .sa-button {
+      width: 100%;
+      padding: 0 1px;
+      font-size: 12px;
+      line-height: 1.1;
+      white-space: normal;
+    }
+
+    .specter-arena-root .sa-arena-foot .sa-patrol-board__bar > .sa-button {
+      width: min-content;
+      line-height: 1.2;
+      white-space: normal;
+    }
+
+    .specter-arena-root .sa-arena-foot .sa-patrol-board__summary {
+      line-height: 1.2;
+    }
+  }
+
+  .specter-arena-root .sa-needs-you > .sa-button {
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .specter-arena-root .sa-arena .sa-needs-bar {
+    position: fixed;
+    right: 12px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: 12px;
+    z-index: 15;
+    border-color: var(--violet);
+    background: var(--ink);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 60%);
+  }
+
+  .specter-arena-root .sa-arena .sa-needs-bar.sa-is-hot {
+    border-color: var(--text);
+  }
+
+  .specter-arena-root .sa-arena:has(.sa-needs-bar) {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .specter-arena-root .sa-arena:has(.sa-needs-bar) :focus-visible {
+    scroll-margin-bottom: 72px;
+  }
 }
 
 /* FP-31: Signature Ultimates. A five-sheet sprite projectile drawn from the exchange snapshot, above the strike layer and below nothing it should cover. Frames are picked by CSS steps(); nothing here is a script clock. */

@@ -1,5 +1,7 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import type { Ref } from 'react';
 import { chatPath, useHostNavigate } from '../host';
+import { Button } from '../observatory/ui';
 import { WAITS } from './copy';
 import { StatusEmblem } from './StatusEmblem';
 import type { WaitsView } from './useWaits';
@@ -11,6 +13,10 @@ interface Props {
   nameOf: (bindingId: string) => string;
   /** The browser clock at render, used only for the time since the answer arrived. */
   nowMs: number;
+  /** How many waits to list before "Show all N" (FP-68). Freed rows do not count. Absent lists every wait. */
+  limit?: number;
+  /** The panel itself, for the phone bar. */
+  panelRef?: Ref<HTMLElement>;
 }
 
 const reasonOf = (wait: WaitsView['items'][number]): string => (wait.source === 'helper' ? WAITS.helperReason : WAITS.reason)[wait.reasonCode];
@@ -31,20 +37,21 @@ export function NeedsYouPanel(props: Props) {
  * "Needs you": one button per open wait, longest first, each opening that exact chat in Crew. The app never approves
  * or answers anything (FP-65 D-2). Absent while nothing waits. Only waits first seen in the newest read are announced.
  */
-function NeedsYouList({ waits, nameOf, nowMs }: Props) {
+function NeedsYouList({ waits, nameOf, nowMs, limit = Infinity, panelRef }: Props) {
   const navigate = useHostNavigate();
   const hintId = useId();
+  const [all, setAll] = useState(false);
   if (waits.items.length === 0 && waits.freed.length === 0) return null;
   const since = nowMs - waits.receivedAtMs;
   const firstHot = waits.items.find((wait) => elapsedMs(wait, waits.asOfMs, since) >= HOT_MS)?.waitId ?? null;
   return (
-    <section className="sa-needs-you" aria-label={WAITS.panelHeading}>
+    <section ref={panelRef} className="sa-needs-you" aria-label={WAITS.panelHeading}>
       <h3 className="sa-needs-you__head">
         {WAITS.panelHeading}
         {waits.items.length > 0 && <span className="sa-needs-you__count">{waits.items.length}</span>}
       </h3>
       <ul className="sa-needs-you__list">
-        {waits.items.map((wait) => {
+        {waits.items.slice(0, all ? undefined : limit).map((wait) => {
           const name = nameOf(wait.bindingId);
           const reason = reasonOf(wait);
           const elapsed = elapsedWords(elapsedMs(wait, waits.asOfMs, since));
@@ -75,6 +82,11 @@ function NeedsYouList({ waits, nameOf, nowMs }: Props) {
           </li>
         ))}
       </ul>
+      {waits.items.length > limit && (
+        <Button aria-expanded={all} onClick={() => setAll((value) => !value)}>
+          {all ? WAITS.showFewer : WAITS.showAll(waits.items.length)}
+        </Button>
+      )}
       {waits.stale && <p className="sa-help">{WAITS.stale}</p>}
       {waits.unknownCount > 0 && <p className="sa-help">{WAITS.unknown(waits.unknownCount)}</p>}
       <p id={hintId} className="sa-visually-hidden">

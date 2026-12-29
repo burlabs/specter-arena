@@ -26,7 +26,8 @@ import type { ExchangeSnapshot, Power } from './exchangePlanner';
 import { effectAngle } from './heroCombat';
 import { ULTIMATE_FRAME_SCALE } from './ultimateTiming';
 import type { MarkerKind } from './effectMap';
-import { MAX_ZOOM, MIN_ZOOM, clamp, createSceneTransform, visibleNormalizedRect } from './geometry';
+import { MAX_ZOOM, MIN_ZOOM, clamp, createSceneTransform, pinchView, visibleNormalizedRect } from './geometry';
+import type { Pan, SceneTransform } from './geometry';
 import { ARENA_INTRINSIC } from './mapLayout';
 import { MINIMAP_CLOSED_BOX, chooseCorner, minimapBox } from './overlayCorner';
 import { useTokenObstacles } from './useTokenObstacles';
@@ -293,6 +294,9 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [minimapOpen, setMinimapOpen] = useState(true);
   const drag = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
+  /** The fingers and the mouse button down on the map, and the pinch two of them make (FP-68). */
+  const pointers = useRef(new Map<number, Pan>());
+  const pinch = useRef<{ transform: SceneTransform; distance: number; midpoint: Pan } | null>(null);
 
   const intrinsicWidth = mapArt.status === 'ready' ? mapArt.art.width : ARENA_INTRINSIC.width;
   const intrinsicHeight = mapArt.status === 'ready' ? mapArt.art.height : ARENA_INTRINSIC.height;
@@ -342,16 +346,44 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
     tokens.current.get(target)?.focus();
   };
 
+  /** The distance between the two fingers and their midpoint, in the viewport's own coordinates. */
+  const fingers = (): { distance: number; midpoint: Pan } | null => {
+    const [a, b] = [...pointers.current.values()];
+    const box = viewportRef.current?.getBoundingClientRect();
+    if (a === undefined || b === undefined || box === undefined) return null;
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y), midpoint: { x: (a.x + b.x) / 2 - box.left, y: (a.y + b.y) / 2 - box.top } };
+  };
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest('[data-scene-node]') !== null) return;
-    drag.current = { x: event.clientX, y: event.clientY, pan: transform.pan };
+    const touch = event.pointerType === 'touch';
+    if (!touch && (event.target as HTMLElement).closest('[data-scene-node]') !== null) return;
+    // A first finger means no other is down: forget one whose end was lost with a token that left the map.
+    if (event.isPrimary) pointers.current.clear();
+    if (pointers.current.size === 2) return;
+    const at = { x: event.clientX, y: event.clientY };
+    pointers.current.set(event.pointerId, at);
+    const two = fingers();
+    pinch.current = two && { transform, ...two };
+    // At 1x one finger scrolls the page. Above it a finger may start on a token too: a touch that moves is never a click.
+    drag.current = two !== null || (touch && transform.zoom <= MIN_ZOOM) ? null : { ...at, pan: transform.pan };
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const two = fingers();
+    if (pinch.current !== null && two !== null) {
+      const view = pinchView(pinch.current, two.distance, two.midpoint);
+      setZoom(view.zoom);
+      setPan(view.pan);
+      return;
+    }
     const start = drag.current;
     if (start === null) return;
     setPan({ x: start.pan.x + event.clientX - start.x, y: start.pan.y + event.clientY - start.y });
   };
-  const endDrag = () => {
+  /** One of two fingers lifting ends the pinch; the other does not start a drag. */
+  const endPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.delete(event.pointerId)) return;
+    pinch.current = null;
     drag.current = null;
   };
 
@@ -451,15 +483,15 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
       <div className="sa-arena-frame">
         <div
           ref={viewportRef}
-          className="sa-arena-viewport"
+          className={`sa-arena-viewport${transform.zoom > MIN_ZOOM ? ' sa-is-zoomed' : ''}`}
           role="group"
           aria-label={ARENA.mapLabel}
           onKeyDown={onKeyDown}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onPointerLeave={endDrag}
+          onPointerUp={endPointer}
+          onPointerCancel={endPointer}
+          onPointerLeave={endPointer}
         >
           <div className={`sa-arena-stage${summons?.pending === true ? ' sa-is-summon-pending' : ''}`} style={stageStyle}>
             <span className={`sa-arena-map${mapUrl !== null ? ' sa-has-art' : ''}`} data-map={mapArt.status} aria-hidden="true" />

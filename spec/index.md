@@ -39,5 +39,6 @@ Work is owned by five logical components. Details are in `docs/architecture/comp
 | FP-73 AGENTS.md for bots | kept outside the repository | Built on branch `docs/fp-73-agents-md`: a shorter `AGENTS.md`, a one-line `CLAUDE.md`, and a test that its commands and paths exist. No product code. |
 | FP-65 Needs-you rescue | kept outside the repository | Built on branch `fp/65-needs-you-rescue`: store waits (migration 0014), signed `GET /api/waits`, Arena captured Specter and wisp, Needs you panel, chat handoff; owner live check open (FP-65-AC16) |
 | FP-67 Night patrols | kept outside the repository | In progress (branch `fp/67-night-patrols`): exact grant `=/api/crons` and `minKiroCrewVersion` 0.13.0, GET-only schedule client, status rules, patrol board and map marks, e2e. The owner probe (T2) and the D-1 yes are open. |
+| FP-68 Phone view | kept outside the repository | Built on branch `fp/68-phone-view`: `usePhone`, phone order, short lists, touch scroll and pinch, 44 px targets, Needs you bar, touch e2e. No permission, contract or dependency change. The owner's real-phone check (FP-68-AC18) is open. |
 
 Feature sessions add folders under `.kiro/specs/` and link them here.

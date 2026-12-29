@@ -328,6 +328,55 @@ describe('camera and controls', () => {
     expect(left()).toBe(before);
   });
 
+  describe('touch (FP-68-AC04 to AC06)', () => {
+    const touch = (id: number, clientX: number, clientY: number) => ({ pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX, clientY });
+    const setup = () => {
+      const { container } = show();
+      const viewport = screen.getByRole('group', { name: 'Arena map' });
+      return { viewport, token: screen.getByRole('button', { name: /^Brindle,/ }), left: () => container.querySelector<HTMLElement>('.sa-arena-stage')!.style.left, zoom: () => screen.getByLabelText('Zoom').textContent };
+    };
+
+    it('leaves one finger at 1x to the page, and moves the map with it above 1x, from a token too', () => {
+      const { viewport, token, left } = setup();
+      const still = left();
+      expect(viewport.className).not.toContain('sa-is-zoomed');
+      fireEvent.pointerDown(viewport, touch(1, 100, 100));
+      fireEvent.pointerMove(viewport, touch(1, 60, 100));
+      fireEvent.pointerCancel(viewport, touch(1, 60, 100));
+      expect(left()).toBe(still);
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+      expect(viewport.className).toContain('sa-is-zoomed');
+      const zoomed = Number.parseFloat(left());
+      fireEvent.pointerDown(token, touch(1, 100, 100));
+      fireEvent.pointerMove(token, touch(1, 60, 100));
+      expect(Number.parseFloat(left())).toBeCloseTo(zoomed - 40);
+    });
+
+    it('zooms with two fingers even when one is on a token, ignores a third, and does not drag with the one that stays', () => {
+      const { viewport, token, left, zoom } = setup();
+      fireEvent.pointerDown(viewport, touch(1, 100, 100));
+      fireEvent.pointerDown(token, touch(2, 200, 100));
+      fireEvent.pointerDown(viewport, touch(3, 300, 300));
+      fireEvent.pointerMove(viewport, touch(3, 0, 0));
+      expect(zoom()).toBe('1.00×');
+      fireEvent.pointerMove(token, touch(2, 300, 100));
+      expect(zoom()).toBe('2.00×');
+      fireEvent.pointerUp(token, touch(2, 300, 100));
+      const settled = left();
+      fireEvent.pointerMove(viewport, touch(1, 10, 100));
+      expect(left()).toBe(settled);
+      expect(zoom()).toBe('2.00×');
+    });
+
+    it('forgets a finger whose end never arrived when a new first finger lands', () => {
+      const { viewport, zoom } = setup();
+      fireEvent.pointerDown(viewport, touch(2, 200, 100));
+      fireEvent.pointerDown(viewport, touch(1, 100, 100));
+      fireEvent.pointerMove(viewport, touch(1, 0, 100));
+      expect(zoom()).toBe('1.00×');
+    });
+  });
+
   it('toggles the animation pause through the motion gate only', () => {
     const toggle = vi.fn();
     const { rerender, container } = show({ toggle });

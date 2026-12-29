@@ -50,6 +50,21 @@ export function displayToNormalized(point: Pan, transform: SceneTransform): Norm
   };
 }
 
+/** Below this a pinch counts as fully zoomed out, so a map that reads 1.00x never keeps the page from scrolling. */
+const PINCH_SNAP = 1.02;
+
+/**
+ * The camera of a two-finger pinch (FP-68): the zoom follows the distance between the fingers, and the map point that
+ * was under their midpoint stays under it, as far as the map's edges allow.
+ */
+export function pinchView(start: { transform: SceneTransform; distance: number; midpoint: Pan }, distance: number, midpoint: Pan): SceneTransform {
+  const { viewport, intrinsic, zoom: from } = start.transform;
+  const wanted = start.distance > 0 ? (from * distance) / start.distance : from;
+  const zoom = wanted < PINCH_SNAP ? MIN_ZOOM : wanted;
+  const centred = normalizedToDisplay(displayToNormalized(start.midpoint, start.transform), createSceneTransform(viewport, intrinsic, zoom));
+  return createSceneTransform(viewport, intrinsic, zoom, { x: midpoint.x - centred.x, y: midpoint.y - centred.y });
+}
+
 /** The part of the map the viewport shows, in 0..1 map coordinates. */
 export function visibleNormalizedRect(transform: SceneTransform): { x: number; y: number; width: number; height: number } {
   const topLeft = displayToNormalized({ x: 0, y: 0 }, transform);
