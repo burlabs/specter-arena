@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import type { RosterCollectorV1, RosterItemV1, RosterNoteV1, XpSummaryV1 } from '../contracts/types';
 import { useSourceMode } from '../host';
 import { Time } from '../observatory/Time';
@@ -42,7 +42,9 @@ import { PatrolMarks } from '../patrols/PatrolMarks';
 import { layoutOf, rateAll } from '../patrols/order';
 import { useSchedule } from '../patrols/useSchedule';
 import { useArenaWork } from './useArenaWork';
+import { NeedsYouBar } from './NeedsYouBar';
 import { NeedsYouPanel } from './NeedsYouPanel';
+import { usePhone } from './usePhone';
 import { useWaits } from './useWaits';
 import { sceneWaitsOf } from './waits';
 import type { ArenaWorkFailure, ArenaWorkSnapshot } from './useArenaWork';
@@ -70,6 +72,8 @@ export interface ArenaProps {
   operational?: ArenaOperational;
   /** Selection and panel state held by the page, so it survives leaving the Arena. Without it the Arena keeps its own and loses it on unmount. */
   memory?: ArenaMemory;
+  /** The away card on a phone (FP-68), drawn after the map. It has one place in every state, so it never remounts while the Arena loads. */
+  awaySlot?: ReactNode;
 }
 
 export interface ArenaOperational {
@@ -82,6 +86,9 @@ export interface ArenaOperational {
 /** The inputs of `OperationalNotes` the Arena footer needs besides the collector. */
 export const operationalOf = (operational: ArenaOperational | undefined, itemCount: number): ArenaOperational =>
   operational ?? { notes: [], rosterTruncated: false, itemCount, persistFailed: false };
+
+/** On a phone the panel lists this many waits before "Show all N". */
+const PHONE_WAITS = 3;
 
 const isTextInput = (target: EventTarget): boolean => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName));
 
@@ -104,7 +111,7 @@ export const FAILURE_COPY: Readonly<Record<ArenaWorkFailure, { title: string; bo
  * The live Arena: a read-only projection of the roster, the Specters, the XP ledger and the task list. It starts
  * its own work poll while mounted, so leaving the tab stops the poll and returning is a fresh baseline.
  */
-export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', xpTruncated = false, unassigned, onAssign, onShowInRoster, operational, memory }: ArenaProps) {
+export function ArenaLive({ bots, complete, collector, rosterRevision, specters, specterStatus = 'ready', xp, xpStatus = 'ready', xpTruncated = false, unassigned, onAssign, onShowInRoster, operational, memory, awaySlot = null }: ArenaProps) {
   const mode = useSourceMode();
   const { state, refresh } = useArenaWork();
   const waits = useWaits();
@@ -115,6 +122,8 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
   const { selection, setSelection, railOpen, setRailOpen, listOpen, setListOpen } = memory ?? ownMemory;
   const [hudHost, setHudHost] = useState<HTMLElement | null>(null);
   const listId = useId();
+  const phone = usePhone();
+  const needsYou = useRef<HTMLElement>(null);
   const select = (next: ArenaSelection) => setSelection(next);
   const snapshot: ArenaWorkSnapshot | null = state.snapshot;
 
@@ -215,7 +224,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
       }
       items={status}
       list={models === null ? undefined : { open: listOpen, onToggle: () => setListOpen((value) => !value), controls: listId }}
-      hudHostRef={setHudHost}
+      hudHostRef={phone ? undefined : setHudHost}
     />
   );
   const details = (
@@ -251,6 +260,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
     body = <EmptyState title={ARENA.emptyRosterTitle} body={ARENA.emptyRosterBody} />;
   } else if (models !== null) {
     const stale = state.failure === null ? null : FAILURE_COPY[state.failure];
+    const rail = <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />;
     body = (
       <>
         {stale !== null && snapshot !== null && (
@@ -264,10 +274,11 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
           </div>
         )}
         <div className="sa-arena-body" onKeyDown={closeOnEscape(selection !== null, () => setSelection(null))}>
-          {waits !== null && <NeedsYouPanel waits={waits} nameOf={waitName} nowMs={nowMs} />}
+          {waits !== null && <NeedsYouPanel waits={waits} nameOf={waitName} nowMs={nowMs} limit={phone ? PHONE_WAITS : undefined} panelRef={needsYou} />}
           <div className={`sa-arena-layout${railOpen ? '' : ' sa-is-rail-collapsed'}${selection === null ? ' sa-is-inspector-collapsed' : ''}`}>
-            <ArenaRail model={models.scene} bots={bots} specters={specters} xp={xp} selection={selection} onSelect={select} open={railOpen} onToggle={() => setRailOpen((value) => !value)} specterStatus={specterStatus} unassigned={unassigned} onAssign={onAssign} />
+            {!phone && rail}
             <BattlefieldScene model={models.scene} selection={selection} onSelect={select} motion={motion} cues={cues} celebrating={celebrations.celebrating} onCueComplete={completeCue} levelUps={levelUps} exchanges={exchanges} collectorPaused={collectorPaused} summons={summoning} hudHost={hudHost} placement={placement} waits={sceneWaits} patrolMarks={<PatrolMarks items={layoutOf(patrols, Date.now()).marked} />} />
+            {phone && rail}
             <ArenaInspector
               selection={selection}
               list={models.list}
@@ -284,6 +295,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
             />
           </div>
           <div id={listId}>{listOpen && <ArenaListView model={models.list} bots={bots} items={items} drawn={drawn} selection={selection} onSelect={select} />}</div>
+          {phone && waits !== null && waits.items.length > 0 && <NeedsYouBar count={waits.items.length} hot={sceneWaits.hot.size > 0} target={needsYou} />}
         </div>
       </>
     );
@@ -294,6 +306,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
       <h2 className="sa-visually-hidden">{ARENA.region}</h2>
       {toolbar}
       {body}
+      {awaySlot}
       {/* FP-67: the closed patrol board shares the footer's row, so the map keeps its share of the Arena (F2-1). */}
       <div className="sa-arena-foot">
         {models !== null && <PatrolBoard state={schedule.state} rated={patrols} nowMs={Date.now()} />}

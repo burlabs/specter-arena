@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ZOOM, clamp, createSceneTransform, displayToNormalized, normalizedToDisplay, visibleNormalizedRect } from './geometry';
+import { MAX_ZOOM, clamp, createSceneTransform, displayToNormalized, normalizedToDisplay, pinchView, visibleNormalizedRect } from './geometry';
 import { ARENA_INTRINSIC } from './mapLayout';
 
 const viewport = { width: 800, height: 450 };
@@ -47,5 +47,33 @@ describe('scene transform', () => {
 
   it('clamps', () => {
     expect([clamp(5, 0, 3), clamp(-1, 0, 3), clamp(2, 0, 3)]).toEqual([3, 0, 2]);
+  });
+});
+
+describe('pinchView (FP-68-AC06)', () => {
+  const viewport = { width: 350, height: 197 };
+  const start = (zoom: number, pan = { x: 0, y: 0 }) => ({ transform: createSceneTransform(viewport, ARENA_INTRINSIC, zoom, pan), distance: 80, midpoint: { x: 200, y: 90 } });
+  const after = (view: { zoom: number; pan: { x: number; y: number } }) => createSceneTransform(viewport, ARENA_INTRINSIC, view.zoom, view.pan);
+
+  it('zooms by the change of distance and keeps the map point under a moving midpoint', () => {
+    const from = start(1.5, { x: 20, y: -10 });
+    const view = pinchView(from, 100, { x: 210, y: 95 });
+    expect(view.zoom).toBeCloseTo(1.875);
+    const point = displayToNormalized(from.midpoint, from.transform);
+    const now = normalizedToDisplay(point, after(view));
+    expect(now.x).toBeCloseTo(210);
+    expect(now.y).toBeCloseTo(95);
+  });
+
+  it('stops at both zoom limits, and counts almost 1x as 1x with no pan', () => {
+    expect(pinchView(start(1), 900, { x: 200, y: 90 }).zoom).toBe(MAX_ZOOM);
+    expect(pinchView(start(2), 1, { x: 200, y: 90 }).zoom).toBe(1);
+    const almost = pinchView(start(1), 81, { x: 200, y: 90 });
+    expect(almost.zoom).toBe(1);
+    expect(Math.abs(almost.pan.x) + Math.abs(almost.pan.y)).toBeLessThan(1);
+  });
+
+  it('keeps the zoom when both fingers started on one point', () => {
+    expect(pinchView({ ...start(1.5), distance: 0 }, 60, { x: 200, y: 90 }).zoom).toBe(1.5);
   });
 });

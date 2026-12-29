@@ -57,7 +57,8 @@ test('P-2 the map draws at most 12 patrols, the board says how many are not draw
   await expect(board(page).getByText('Old failure one')).toBeVisible();
 });
 
-for (const [width, height] of [[390, 844], [768, 1024], [1280, 900], [1440, 900]] as const) {
+// Not at phone widths: there the map draws no marks (FP-68-AC13).
+for (const [width, height] of [[768, 1024], [1280, 900], [1440, 900]] as const) {
   test(`P-12 nothing covers the middle of any mark at ${width} px (FP-67-AC13, AC18)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openArena(page);
@@ -172,10 +173,9 @@ test('P-11 the board starts closed with the trouble counts and the check-ins not
 test.describe('390 px', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('P-10 name plates are hidden on a phone, tiles are two across, and nothing overflows sideways', async ({ page }) => {
+  test('P-10 the map draws no marks on a phone (FP-68-AC13), tiles are two across, and nothing overflows sideways', async ({ page }) => {
     await openArena(page);
-    await expect(marks(page).first()).toBeVisible();
-    await expect(page.locator('.sa-patrol-mark__plate').first()).toBeHidden();
+    await expect(page.locator('.sa-patrol-mark').first()).toBeHidden();
     await openBoard(page);
     const tiles = board(page).locator('.sa-patrol-board__tiles').first().locator('> li');
     await tiles.first().scrollIntoViewIfNeeded();

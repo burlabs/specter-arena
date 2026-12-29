@@ -6,6 +6,7 @@ import { Button } from '../observatory/ui';
 import type { AwayPeriod } from '../observatory/lastVisit';
 import { SpecterPortrait } from '../specters/SpecterPortrait';
 import { MAX_CSS_VAR_URL_CHARS } from './BattlefieldScene';
+import { Disclosure } from './Disclosure';
 import { awayCountsOf } from './awayCounts';
 import { AWAY } from './awayCopy';
 import { spanWords } from './recapCopy';
@@ -30,6 +31,8 @@ export interface AwayCardProps {
   waited?: PastWaits | null;
   /** The "Patrols now" line (FP-67). It draws nothing when there is no schedule to read. */
   patrols?: ReactNode;
+  /** On a phone (FP-68) the per-Specter table waits behind a closed "By Specter" toggle. */
+  compact?: boolean;
 }
 
 /** A winged crest drawn inline: the outline says what the count is, the glyph says which. No raster art. */
@@ -56,7 +59,7 @@ const cssUrl = (url: string): string | null => (url.length > MAX_CSS_VAR_URL_CHA
  * What happened while the owner was away, from the one recap the app already reads. It states how runs ended and says
  * nothing about whether the work was good. Absent parts (waiting figures, patrols) are left out, never shown as zero.
  */
-export function AwayCard({ period, bots, specters, onPlay, onDismiss, needYouNow, waited = null, patrols = null }: AwayCardProps) {
+export function AwayCard({ period, bots, specters, onPlay, onDismiss, needYouNow, waited = null, patrols = null, compact = false }: AwayCardProps) {
   const { state, refresh } = useRecap('away', period);
   const map = useSceneAsset('arena-map');
   const names = useMemo(() => new Map(bots.map((bot) => [bot.bindingId, bot.displayName ?? bot.bindingId])), [bots]);
@@ -130,6 +133,39 @@ export function AwayCard({ period, bots, specters, onPlay, onDismiss, needYouNow
 
   const minutes = Math.round(counts.notCollectedMs / 60_000);
   const perBot = waited === null || waited.truncated ? null : waited.byBot;
+  const table =
+    counts.busiest.length === 0 ? null : (
+      <table className="sa-away__table">
+        <thead>
+          <tr>
+            <th scope="col">{AWAY.busiest}</th>
+            <th scope="col">{AWAY.bot}</th>
+            <th scope="col">{AWAY.ended}</th>
+            <th scope="col">{AWAY.cleanly}</th>
+            <th scope="col">{AWAY.otherwise}</th>
+            {perBot !== null && <th scope="col">{AWAY.waitedColumn}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {counts.busiest.map((row) => {
+            const specter = specters.get(row.bindingId);
+            return (
+              <tr key={row.bindingId}>
+                <th scope="row">
+                  {specter !== undefined && <SpecterPortrait specter={asPortraitRecord(specter)} size="sm" decorative />}
+                  <span>{specter?.displayName ?? AWAY.noSpecter}</span>
+                </th>
+                <td data-label={AWAY.bot}>{row.botName}</td>
+                <td data-label={AWAY.ended}>{row.ended}</td>
+                <td data-label={AWAY.cleanly}>{row.cleanly}</td>
+                <td data-label={AWAY.otherwise}>{row.otherwise}</td>
+                {perBot !== null && <td data-label={AWAY.waitedColumn}>{perBot.get(row.bindingId) ?? 0}</td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    );
   return shell(
     <>
       {banner}
@@ -162,38 +198,7 @@ export function AwayCard({ period, bots, specters, onPlay, onDismiss, needYouNow
             <span>{AWAY.going}</span>
           </li>
         </ul>
-        {counts.busiest.length > 0 && (
-          <table className="sa-away__table">
-            <thead>
-              <tr>
-                <th scope="col">{AWAY.busiest}</th>
-                <th scope="col">{AWAY.bot}</th>
-                <th scope="col">{AWAY.ended}</th>
-                <th scope="col">{AWAY.cleanly}</th>
-                <th scope="col">{AWAY.otherwise}</th>
-                {perBot !== null && <th scope="col">{AWAY.waitedColumn}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {counts.busiest.map((row) => {
-                const specter = specters.get(row.bindingId);
-                return (
-                  <tr key={row.bindingId}>
-                    <th scope="row">
-                      {specter !== undefined && <SpecterPortrait specter={asPortraitRecord(specter)} size="sm" decorative />}
-                      <span>{specter?.displayName ?? AWAY.noSpecter}</span>
-                    </th>
-                    <td data-label={AWAY.bot}>{row.botName}</td>
-                    <td data-label={AWAY.ended}>{row.ended}</td>
-                    <td data-label={AWAY.cleanly}>{row.cleanly}</td>
-                    <td data-label={AWAY.otherwise}>{row.otherwise}</td>
-                    {perBot !== null && <td data-label={AWAY.waitedColumn}>{perBot.get(row.bindingId) ?? 0}</td>}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
+        {table !== null && (compact ? <Disclosure title={AWAY.bySpecter}>{table}</Disclosure> : table)}
       </div>
       <div className="sa-away__foot">
         {patrols}

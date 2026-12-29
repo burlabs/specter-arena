@@ -191,6 +191,8 @@ export const WAITS = {
   reason: { 'approval-pending': 'Needs approval', 'question-pending': 'Has a question' },
   helperReason: { 'approval-pending': 'Helper needs approval', 'question-pending': 'Helper has a question' },
   freed: 'No longer waiting',
+  showAll: (count: number): string => `Show all ${count}`,
+  showFewer: 'Show fewer',
   stale: 'Waits could not be refreshed, so this list may be out of date.',
   unknown: (count: number): string => `${count} ${count === 1 ? 'chat has' : 'chats have'} no recent reading.`,
   rowHint: 'Opens the chat in Crew.',
