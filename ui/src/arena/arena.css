@@ -4163,6 +4163,7 @@
   }
 
   .specter-arena-root .sa-arena-stage .sa-patrol-mark,
+  .specter-arena-root .sa-warband,
   .specter-arena-root .sa-token--specter .sa-bound__tag::after {
     display: none;
   }
@@ -5120,6 +5121,34 @@
   position: absolute;
   top: 6px;
   left: 6px;
+}
+
+/* FP-69: the helper spirits, on an arc at the Specter's feet. */
+.specter-arena-root .sa-warband {
+  position: absolute;
+  top: 72%;
+  left: 50%;
+  width: var(--sa-hero-size, 44px);
+  font-size: 12px;
+  fill: var(--ink);
+  stroke: var(--muted);
+  stroke-width: 4;
+  pointer-events: none;
+}
+
+.specter-arena-root .sa-warband::after {
+  position: absolute;
+  top: 45%;
+  left: 145%;
+  content: attr(data-more);
+}
+
+.specter-arena-root [data-spirit='working'] {
+  stroke: var(--cyan);
+}
+
+.specter-arena-root [data-spirit='unknown'] {
+  stroke-dasharray: 5 7;
 }
 
 .specter-arena-root .sa-bound--wisp {

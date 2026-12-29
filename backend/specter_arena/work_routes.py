@@ -133,6 +133,11 @@ async def get_waits(request: Request) -> Response:
 
 
 @signed
+async def get_warbands(request: Request) -> Response:
+    return await _call(request, "warbands")
+
+
+@signed
 async def get_xp(request: Request) -> Response:
     query = request.query_params
     if "view" not in query:
@@ -170,6 +175,7 @@ def work_routes() -> list[BaseRoute]:
         Route("/api/tasks/{task_id}", get_task, methods=["GET"]),
         Route("/api/recap", get_recap, methods=["GET"]),
         Route("/api/waits", get_waits, methods=["GET"]),
+        Route("/api/warbands", get_warbands, methods=["GET"]),
         Route("/api/xp", get_xp, methods=["GET"]),
         Route("/api/roster/{binding_id}/xp", get_xp_history, methods=["GET"]),
     ]

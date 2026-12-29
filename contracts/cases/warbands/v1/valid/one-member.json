@@ -1,0 +1,14 @@
+{
+  "contractVersion": 1,
+  "asOfMs": 1798329600000,
+  "items": [
+    {
+      "contractVersion": 1,
+      "memberId": "att_0123456789abcdef01234567",
+      "bindingId": "bnd_0123456789abcdef01234567",
+      "state": "working",
+      "sinceMs": null
+    }
+  ],
+  "truncated": false
+}

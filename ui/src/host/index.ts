@@ -32,6 +32,7 @@ export {
   taskPath,
   tasksPath,
   waitsPath,
+  warbandsPath,
   xpHistoryPath,
   xpPagedPath,
 } from './paths';

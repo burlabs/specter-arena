@@ -10,6 +10,7 @@ import { setScheduleScenario } from './schedule-bodies.ts';
 import { resetSpecterFixtures } from './specter-bodies.ts';
 import { resetTaskFixtures } from './task-bodies.ts';
 import { setWaitScenario } from './wait-bodies.ts';
+import { setWarbandScenario } from './warband-bodies.ts';
 
 // jsdom has HTMLDialogElement but neither showModal nor close: stand-ins that only toggle `open`.
 if (typeof HTMLDialogElement !== 'undefined' && typeof HTMLDialogElement.prototype.showModal !== 'function') {
@@ -40,6 +41,7 @@ afterEach(() => {
   resetDataFixtures();
   resetSceneAssetFixtures();
   setWaitScenario(null);
+  setWarbandScenario(null);
   setScheduleScenario(null);
   resetFixtureCalls();
   fixtureNavigations.length = 0;

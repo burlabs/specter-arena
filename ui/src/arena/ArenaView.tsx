@@ -10,6 +10,7 @@ import { ArenaRecapView } from './ArenaRecapView';
 import { EmblemGuide } from './EmblemGuide';
 import { usePhone } from './usePhone';
 import { usePastWaits } from './usePastWaits';
+import { useWarbands } from './useWarbands';
 import { useWaits } from './useWaits';
 import { PatrolsNow } from '../patrols/PatrolsNow';
 import { RecapModeBar } from './RecapModeBar';
@@ -31,6 +32,7 @@ function AwayCardWithWaits(props: Omit<AwayCardProps, 'needYouNow' | 'waited' | 
 export function ArenaView({ modesHost = null, ...props }: ArenaProps & { modesHost?: HTMLElement | null }) {
   const [mode, setMode] = useState<ArenaMode>('live');
   const phone = usePhone();
+  const warbands = useWarbands();
   // Read once, before any effect: the clock below writes the new time only after this has read the old one. Held here
   // and not in ArenaLive, which unmounts whenever a recap opens, so the card would come back after Play it back.
   const [away, setAway] = useState(() => {
@@ -59,7 +61,7 @@ export function ArenaView({ modesHost = null, ...props }: ArenaProps & { modesHo
   const modeBar = (
     <>
       <RecapModeBar value={mode} onChange={setMode} unsupported={unsupported} />
-      <EmblemGuide />
+      <EmblemGuide warbands={warbands !== null} />
     </>
   );
   const awayCard = away !== null && !dismissed ? <AwayCardWithWaits key={away.fromMs} period={away} bots={props.bots} specters={props.specters} onPlay={play} onDismiss={dismiss} compact={phone} /> : null;
