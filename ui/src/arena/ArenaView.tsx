@@ -8,6 +8,7 @@ import type { AwayPeriod } from '../observatory/lastVisit';
 import type { ArenaProps } from './ArenaLive';
 import { ArenaRecapView } from './ArenaRecapView';
 import { EmblemGuide } from './EmblemGuide';
+import { usePhone } from './usePhone';
 import { usePastWaits } from './usePastWaits';
 import { useWaits } from './useWaits';
 import { PatrolsNow } from '../patrols/PatrolsNow';
@@ -29,6 +30,7 @@ function AwayCardWithWaits(props: Omit<AwayCardProps, 'needYouNow' | 'waited' | 
  */
 export function ArenaView({ modesHost = null, ...props }: ArenaProps & { modesHost?: HTMLElement | null }) {
   const [mode, setMode] = useState<ArenaMode>('live');
+  const phone = usePhone();
   // Read once, before any effect: the clock below writes the new time only after this has read the old one. Held here
   // and not in ArenaLive, which unmounts whenever a recap opens, so the card would come back after Play it back.
   const [away, setAway] = useState(() => {
@@ -60,11 +62,12 @@ export function ArenaView({ modesHost = null, ...props }: ArenaProps & { modesHo
       <EmblemGuide />
     </>
   );
+  const awayCard = away !== null && !dismissed ? <AwayCardWithWaits key={away.fromMs} period={away} bots={props.bots} specters={props.specters} onPlay={play} onDismiss={dismiss} compact={phone} /> : null;
   return (
     <>
       {modesHost === null ? modeBar : createPortal(modeBar, modesHost)}
-      {mode === 'live' && away !== null && !dismissed && <AwayCardWithWaits key={away.fromMs} period={away} bots={props.bots} specters={props.specters} onPlay={play} onDismiss={dismiss} />}
-      {mode === 'live' ? <ArenaLive {...props} /> : <ArenaRecapView {...props} kind={mode} period={mode === 'away' ? (played ?? undefined) : undefined} onExit={exit} onUnsupported={noRecaps} />}
+      {mode === 'live' && !phone && awayCard}
+      {mode === 'live' ? <ArenaLive {...props} awaySlot={phone ? awayCard : null} /> : <ArenaRecapView {...props} kind={mode} period={mode === 'away' ? (played ?? undefined) : undefined} onExit={exit} onUnsupported={noRecaps} />}
     </>
   );
 }

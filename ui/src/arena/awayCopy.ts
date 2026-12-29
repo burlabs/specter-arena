@@ -13,6 +13,7 @@ export const AWAY = {
   otherwise: 'Otherwise',
   split: (cleanly: number, otherwise: number): string => `${cleanly} cleanly, ${otherwise} otherwise`,
   busiest: 'Busiest Specters',
+  bySpecter: 'By Specter',
   bot: 'Bot',
   noSpecter: 'No Specter yet',
   gap: (minutes: number): string => (minutes < 1 ? 'Less than a minute was not collected' : `${minutes} ${minutes === 1 ? 'minute was' : 'minutes were'} not collected`),

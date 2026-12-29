@@ -43,6 +43,8 @@ test.describe('390 px', () => {
   test('FP66-S2 the card fits a phone: the parts stack, the table rows become blocks, and nothing scrolls sideways', async ({ page }) => {
     await openArena(page, 3 * 60 * MIN);
     await expect(card(page)).toBeVisible();
+    await card(page).getByText('By Specter').click(); // FP-68: on a phone the table waits behind this toggle.
+    await expect(card(page).getByRole('table')).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     const box = (await card(page).boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(390);

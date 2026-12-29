@@ -85,6 +85,22 @@ describe('NeedsYouPanel', () => {
     expect(screen.getByRole('status').textContent).toBe('Dune: Needs approval');
   });
 
+  it('with a limit lists the longest waits first and the rest behind Show all, and never counts a freed row (FP-68-AC03)', () => {
+    const items = [wait(9), wait(7), wait(3), wait(2)];
+    const rows = () => [...document.querySelectorAll('[data-wait]')].map((row) => row.getAttribute('data-wait'));
+    const { rerender } = render(<NeedsYouPanel waits={view({ items, freed: [wait(5)] })} nameOf={nameOf} nowMs={0} limit={3} />);
+    expect(rows()).toEqual(items.slice(0, 3).map((item) => item.waitId));
+    expect(screen.getByText('No longer waiting')).toBeTruthy();
+    const more = screen.getByRole('button', { name: 'Show all 4' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(more);
+    expect(rows()).toEqual(items.map((item) => item.waitId));
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer', expanded: true }));
+    expect(rows()).toHaveLength(3);
+    rerender(<NeedsYouPanel waits={view({ items: items.slice(0, 3), freed: [wait(5)] })} nameOf={nameOf} nowMs={0} limit={3} />);
+    expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull();
+  });
+
   it('says when the list is stale and how many chats have no recent reading', () => {
     render(<NeedsYouPanel waits={view({ items: [wait(7)], stale: true, unknownCount: 2 })} nameOf={nameOf} nowMs={0} />);
     expect(screen.getByText('Waits could not be refreshed, so this list may be out of date.')).toBeTruthy();

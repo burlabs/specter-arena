@@ -80,3 +80,6 @@ Central registry of spec-id prefixes. A prefix is reserved here before any requi
 | `FP67-CI` | FP-67 crew-integration requirements | crew-integration | 1-99 | open |
 | `FP67-REQ` | FP-67 experience requirements | experience | 1-99 | open |
 | `FP67-DEL` | FP-67 delivery requirements | delivery | 1-99 | open |
+| `FP-68-AC` | FP-68 acceptance criteria | delivery | 1-99 | open |
+| `FP68-REQ` | FP-68 experience requirements | experience | 1-99 | open |
+| `FP68-DEL` | FP-68 delivery requirements | delivery | 1-99 | open |

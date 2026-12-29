@@ -651,6 +651,7 @@
 
 @media (max-width: 520px) {
   .specter-arena-root {
+    min-width: 0;
     padding: 12px;
   }
 
