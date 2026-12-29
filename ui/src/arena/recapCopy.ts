@@ -46,7 +46,7 @@ export const RECAP = {
   truncated: (shown: number, total: number): string => `First ${shown} tasks of ${total}`,
   notDrawn: (count: number): string => `+${count} more not drawn`,
   skipped: (ms: number): string => `Skipped ${spanWords(ms)}`,
-  period: (kind: RecapKind): string => (kind === 'today' ? 'Today' : kind === 'yesterday' ? 'Yesterday' : 'This week'),
+  period: (kind: RecapKind): string => (kind === 'today' ? 'Today' : kind === 'yesterday' ? 'Yesterday' : kind === 'away' ? 'While you were away' : 'This week'),
   tasksSeen: 'Tasks seen',
   tasksBreakdown: (credited: number, notCredited: number, open: number): string => `${credited} credited, ${notCredited} not credited, ${open} still running`,
   xpCredited: 'XP credited in this period',

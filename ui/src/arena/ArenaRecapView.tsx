@@ -38,6 +38,8 @@ import { useScenePlacement } from './useScenePlacement';
 
 interface Props extends ArenaProps {
   kind: RecapKind;
+  /** The exact period for `away`. */
+  period?: { fromMs: number; toMs: number };
   onExit: () => void;
   /** The backend has no recap route (404): the mode bar turns the recap choices off. */
   onUnsupported: () => void;
@@ -55,8 +57,8 @@ const emptyWords = (recap: RecapV1, kind: RecapKind, mondayWeek: boolean, state:
 
 /** The Arena tab in recap mode: one recorded period replayed through the arena the owner already knows. Reads and shows; writes nothing. */
 export function ArenaRecapView(props: Props) {
-  const { kind, onExit, onUnsupported } = props;
-  const { state, refresh } = useRecap(kind);
+  const { kind, period, onExit, onUnsupported } = props;
+  const { state, refresh } = useRecap(kind, period);
   const failure = state.failure;
   useEffect(() => {
     if (failure === 'unsupported') onUnsupported();
