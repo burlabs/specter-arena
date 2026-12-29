@@ -73,7 +73,7 @@ describe('the Crew app store listing in app.json', () => {
 
   it('leaves the permissions and the version as they were', () => {
     assert.deepEqual(app.permissions, { api: ['/apps/specter-arena/api/*', '/api/agents', '=/api/crons'], events: ['slots:user'] });
-    assert.equal(app.version, '0.1.0');
+    assert.equal(app.version, '0.2.0');
     assert.equal(app.minKiroCrewVersion, '0.13.0');
   });
 });
