@@ -221,6 +221,7 @@ def list_assignment(store: Store) -> tuple[tuple[HeroRecord, ...], tuple[str, ..
         bare = conn.execute(
             "SELECT b.binding_id FROM bot_binding b WHERE NOT EXISTS"
             " (SELECT 1 FROM hero_assignment h WHERE h.binding_id = b.binding_id)"
+            " AND b.binding_id NOT IN (SELECT binding_id FROM untracked_bot)"
             " ORDER BY b.first_seen_ms, b.binding_seq LIMIT ?",
             (MAX_LISTED_HEROES,),
         ).fetchall()

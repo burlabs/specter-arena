@@ -2,10 +2,10 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 
 /**
- * The status emblems (FP-65; FP-67 adds its statuses here). Original drawings: each status has its own outline and its
+ * The status emblems (FP-65; FP-67 and FP-70 add theirs here). Original drawings: each status has its own outline and its
  * own glyph, so none depends on colour alone. Below 56 px the plain emblem is drawn; from 56 px the winged crest.
  */
-export type EmblemStatus = 'approval' | 'question' | 'unknown' | 'on-watch' | 'running' | 'resting' | 'held' | 'down' | 'lost' | 'done';
+export type EmblemStatus = 'approval' | 'question' | 'unknown' | 'on-watch' | 'running' | 'resting' | 'held' | 'down' | 'lost' | 'done' | 'untracked' | 'gone';
 
 const GLYPH = { fill: 'none', stroke: '#fff', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -113,6 +113,20 @@ export const EMBLEMS: Readonly<Record<EmblemStatus, Drawing>> = {
     colour: '#d9b45b',
     outline: 'M32 4 37 7 43 6 46 11 52 13 52 19 56 24 54 30 56 36 52 40 52 46 46 48 43 54 37 53 32 60 27 53 21 54 18 48 12 46 12 40 8 36 10 30 8 24 12 19 12 13 18 11 21 6 27 7Z',
     glyph: <path d="M19 33 28 42 46 22" {...GLYPH} />,
+  },
+  untracked: {
+    name: 'Untracked',
+    meaning: 'A bot you hid',
+    colour: '#6fa3c7',
+    outline: 'M32 10 47 13 62 32 47 51 32 54 17 51 2 32 17 13Z',
+    glyph: <path d="M15 29Q32 43 49 29M21 36 17 42M32 38V45M43 36 47 42" {...GLYPH} />,
+  },
+  gone: {
+    name: 'Gone from Crew',
+    meaning: 'A bot Crew no longer lists',
+    colour: '#b58a6a',
+    outline: 'M12 60V24Q12 4 32 4 52 4 52 24V60L42 54 35 60 28 54 20 60Z',
+    glyph: <path d="M35 11 25 25 38 33 28 48" {...GLYPH} />,
   },
 };
 

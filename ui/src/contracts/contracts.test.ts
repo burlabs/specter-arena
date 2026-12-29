@@ -62,6 +62,8 @@ import {
   WAITS_KEYS,
   WARBANDS_KEYS,
   WARBAND_MEMBER_KEYS,
+  TRACKING_ITEM_KEYS,
+  TRACKING_KEYS,
   RECAP_SPAN_KEYS,
   TASK_ITEM_KEYS,
   TASKS_KEYS,
@@ -102,6 +104,7 @@ import type {
   WaitsV1,
   WarbandMemberV1,
   WarbandsV1,
+  TrackingV1,
 } from './types.ts';
 
 // The wire schemas and their shared cases live outside ui/src and backend/specter_arena, so
@@ -233,6 +236,8 @@ const TYPED: readonly TypedSchema[] = [
   { schema: 'waits', path: [], keys: WAITS_KEYS },
   { schema: 'warband-member', path: [], keys: WARBAND_MEMBER_KEYS },
   { schema: 'warbands', path: [], keys: WARBANDS_KEYS },
+  { schema: 'tracking', path: [], keys: TRACKING_KEYS },
+  { schema: 'tracking', path: ['properties', 'items', 'items'], keys: TRACKING_ITEM_KEYS },
   { schema: 'xp-history', path: [], keys: XP_HISTORY_KEYS },
   { schema: 'xp-history', path: ['properties', 'items', 'items'], keys: XP_ENTRY_KEYS },
   { schema: 'data-lifecycle', path: [], keys: DATA_LIFECYCLE_KEYS },
@@ -510,6 +515,8 @@ describe('hand-written types', () => {
     const warbands: WarbandsV1 = { contractVersion: 1, asOfMs: 1760000400000, items: [member, { ...member, memberId: 'att_0123456789abcdef01234568', state: 'working', sinceMs: null }], truncated: false };
     expect(ajv.getSchema('urn:specter-arena:contract:warband-member:v1')?.(member)).toBe(true);
     expect(ajv.getSchema('urn:specter-arena:contract:warbands:v1')?.(warbands)).toBe(true);
+    const tracking: TrackingV1 = { contractVersion: 1, asOfMs: 1760000400000, truncated: false, items: [{ bindingId: 'bnd_0123456789abcdef01234567', displayName: null, tracked: false, sinceMs: 1760000000000, goneFromCrew: true }] };
+    expect(ajv.getSchema('urn:specter-arena:contract:tracking:v1')?.(tracking)).toBe(true);
     for (const [name, value] of accepted) {
       expect(ajv.getSchema(`urn:specter-arena:contract:${name}:v1`)?.(value)).toBe(true);
     }

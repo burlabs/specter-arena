@@ -20,8 +20,12 @@ const ATTEMPT_ID = /^att_[0-9a-f]{24}$/;
 const BINDING_ID = /^bnd_[0-9a-f]{24}$/;
 const POLICY = /^[a-z][a-z0-9-]{0,31}$/;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isMs = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+export const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isMs = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+export const hasExactKeys = (value: Record<string, unknown>, keys: Record<string, true>): boolean => {
+  const names = Object.keys(keys);
+  return Object.keys(value).length === names.length && names.every((name) => name in value);
+};
 const isTextIn = (value: unknown, allowed: readonly string[]): boolean => typeof value === 'string' && allowed.includes(value);
 const isMatch = (value: unknown, pattern: RegExp): boolean => typeof value === 'string' && pattern.test(value);
 const isMsOrNull = (value: unknown): boolean => value === null || isMs(value);

@@ -4,6 +4,8 @@
 
 All code and docs in this repository were written for Specters of the Abyss starting from an empty repository (the initial commit holds only `LICENSE`), with three exceptions: the files listed under "Generated code: Figma Make export" below began as Figma Make output and were adapted here; the raster images listed under "Art: created by Eric Jeffers using ChatGPT (OpenAI) image generation" were supplied by Eric Jeffers; and the vector scene art described under "Figma Make-authored vector code, ported as TSX" was authored in the Figma Make project and is ported as code.
 
+The `untracked` and `gone` emblems (FP-70, `ui/src/arena/StatusEmblem.tsx`) are original vector drawings made for this project; no outside art was used.
+
 ## Reference only: Dragonboat
 
 `burlabs/dragonboat-cms` at `8c63c62a6b109602d9618649fb66df4b896b08b0` is a separate Kiro Crew app by the same organization. It was read as a pattern reference while planning this repository. Nothing was copied from it: no source, configuration, assets, or docs.

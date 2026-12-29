@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.specter_arena.store import BindingSeen, latest_version, open_store, start_run
+from backend.specter_arena.store import BindingSeen, open_store, start_run
 from backend.specter_arena.store.location import db_path
 from backend.specter_arena.store.migrate import check_sequence, load_migrations, migrate
 
@@ -14,7 +14,7 @@ from .task_fakes import worker_row
 from .work_fakes import RUN, T0, dm_key_of, send
 
 PACKAGED = load_migrations()
-ALL = check_sequence(PACKAGED)
+ALL = check_sequence(PACKAGED[:14])
 MIGRATION_0014 = PACKAGED[13]
 
 
@@ -45,7 +45,6 @@ def seed_binding(conn: sqlite3.Connection) -> str:
 
 
 def test_the_migration_is_the_fourteenth_and_is_named_wait_episode() -> None:
-    assert latest_version() == 14
     assert MIGRATION_0014.name == "wait_episode"
     assert MIGRATION_0014.version == 14
 

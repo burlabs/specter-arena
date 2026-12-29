@@ -49,11 +49,6 @@
   color: var(--cyan);
 }
 
-/* FP-65: the Arena page fills the available width; the map takes the extra room. */
-.specter-arena-root .sa-page:has(.sa-arena) {
-  max-width: none;
-}
-
 .specter-arena-root .sa-arena-layout {
   --sa-rail-width: 200px;
   --sa-inspector-width: 300px;

@@ -118,7 +118,8 @@ def test_the_specter_store_module_imports_no_clock_network_or_event_loop() -> No
 
 def test_the_specter_store_module_writes_only_its_own_tables() -> None:
     own = {"asset", "hero_assignment", "avatar_revision"}
-    reads_only = {"bot_binding"}  # `choose_hero` checks the binding exists; it never writes it
+    # `choose_hero` checks the binding exists; the unassigned list leaves untracked bots out.
+    reads_only = {"bot_binding", "untracked_bot"}
     tree = ast.parse((STORE_DIR / "specters.py").read_text(encoding="utf-8"))
     sql = " ".join(
         node.value

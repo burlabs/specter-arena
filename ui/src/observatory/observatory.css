@@ -117,8 +117,6 @@
 .specter-arena-root .sa-page {
   display: grid;
   gap: 16px;
-  max-width: 1180px;
-  margin: 0 auto;
 }
 
 .specter-arena-root .sa-header {
@@ -701,5 +699,9 @@
 .specter-arena-root .sa-roster-views {
   display: flex;
   justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.specter-arena-root .sa-tracking :has(button) {
   margin-bottom: 12px;
 }

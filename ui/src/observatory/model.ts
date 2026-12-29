@@ -57,7 +57,7 @@ export const readingOf = (item: RosterItemV1): RosterTokenReadingV2 | null => ('
 
 export const UNNAMED = 'Unnamed bot';
 
-export const nameOf = (item: RosterItemV1): string =>
+export const nameOf = (item: Pick<RosterItemV1, 'displayName'>): string =>
   item.displayName !== null && item.displayName.trim() !== '' ? item.displayName : UNNAMED;
 
 /** Initials come from the display name, never from bindingId; "?" when there is no name. */

@@ -634,6 +634,25 @@ export interface WaitItemV1 {
   chatKey: string;
 }
 
+/** One bot that is untracked, or that Crew no longer lists (FP-70). `displayName` is untrusted text. */
+export interface TrackingItemV1 {
+  bindingId: string;
+  displayName: string | null;
+  tracked: boolean;
+  /** When it was untracked, or for a tracked bot when Crew first left it out. A tracked bot is always gone. */
+  sinceMs: number;
+  goneFromCrew: boolean;
+}
+
+/** `tracking.v1`: `GET /api/tracking`, and the answer to an untrack or a track again. */
+export interface TrackingV1 {
+  contractVersion: 1;
+  asOfMs: number;
+  items: TrackingItemV1[];
+  /** True when more than 500 bots are untracked or gone: the list is cut. */
+  truncated: boolean;
+}
+
 /** `waits.v1`: `GET /api/waits`, open waits (or waits overlapping `fromMs`..`toMs`), earliest first, 200 at most. */
 export interface WaitsV1 {
   contractVersion: 1;
@@ -710,6 +729,8 @@ export const RECAP_KEYS: Record<keyof RecapV1, true> = { contractVersion: true, 
 export const RECAP_COVERAGE_KEYS: Record<keyof RecapCoverageV1, true> = { firstRunMs: true, purgeHorizonMs: true, spans: true };
 export const RECAP_SPAN_KEYS: Record<keyof RecapSpanV1, true> = { fromMs: true, toMs: true, state: true, reason: true };
 export const WAIT_ITEM_KEYS: Record<keyof WaitItemV1, true> = { contractVersion: true, waitId: true, bindingId: true, source: true, reasonCode: true, startedMs: true, endedMs: true, gapOverlap: true, chatKey: true };
+export const TRACKING_KEYS: Record<keyof TrackingV1, true> = { contractVersion: true, asOfMs: true, items: true, truncated: true };
+export const TRACKING_ITEM_KEYS: Record<keyof TrackingItemV1, true> = { bindingId: true, displayName: true, tracked: true, sinceMs: true, goneFromCrew: true };
 export const WAITS_KEYS: Record<keyof WaitsV1, true> = { contractVersion: true, asOfMs: true, items: true, truncated: true, unknownCount: true };
 export const WARBAND_MEMBER_KEYS: Record<keyof WarbandMemberV1, true> = { contractVersion: true, memberId: true, bindingId: true, state: true, sinceMs: true };
 export const WARBANDS_KEYS: Record<keyof WarbandsV1, true> = { contractVersion: true, asOfMs: true, items: true, truncated: true };

@@ -373,6 +373,9 @@ function safeDecode(segment: string): string {
 
 const ATTEMPTS_PATH = new RegExp(`^${API_PREFIX}/([^/]+)/attempts$`);
 
+/** Bots the tracking fixture has untracked (FP-70): left out of the roster, as the backend does. */
+export const hiddenBots = new Set<string>();
+
 /** Null for any path that is not the roster or an attempts path, so the caller can fall through. */
 export function monitoringResponse(pathname: string, search = ''): Promise<Response> | null {
   const attemptsMatch = ATTEMPTS_PATH.exec(pathname);
@@ -381,7 +384,8 @@ export function monitoringResponse(pathname: string, search = ''): Promise<Respo
   const failure = failureResponse(name);
   if (failure !== null) return failure;
   if (attemptsMatch === null) {
-    const body = new URLSearchParams(search).get('view') === 'signals' ? rosterV2Body(name) : rosterBody(name);
+    const full = new URLSearchParams(search).get('view') === 'signals' ? rosterV2Body(name) : rosterBody(name);
+    const body = { ...full, items: full.items.filter((bot) => !hiddenBots.has(bot.bindingId)) };
     rosterReads += 1;
     return Promise.resolve(json(name === 'arena-stale-roster' && rosterReads > 1 ? { ...body, items: body.items.slice(0, -1) } : body));
   }
