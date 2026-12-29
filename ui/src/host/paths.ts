@@ -74,6 +74,9 @@ export const waitsPath = (period: { fromMs: number; toMs: number } | null = null
   period === null ? WAITS_PATH : withQuery(WAITS_PATH, { fromMs: period.fromMs, toMs: period.toMs });
 /** `warbands.v1`: the helper chats of every Bot. GET only. */
 export const warbandsPath = (): string => appApiPath('/warbands');
+export const TRACKING_PATH = appApiPath('/tracking');
+/** `POST` tracks the bot again, or hides it and stops observing it; both answer `tracking.v1`. */
+export const trackingChangePath = (bindingId: string, tracked: boolean): string => appApiPath(`/roster/${enc(bindingId)}/${tracked ? '' : 'un'}track`);
 export const xpHistoryPath = (bindingId: string, limit = 50, cursor: string | null = null): string =>
   withQuery(appApiPath(`/roster/${enc(bindingId)}/xp`), { limit, cursor });
 

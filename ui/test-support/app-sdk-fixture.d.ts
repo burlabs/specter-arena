@@ -14,6 +14,8 @@ declare module '@kirocrew/app-sdk' {
   export function setWaitScenario(name: WaitScenarioName | null, asOfMs?: number | null): void;
   export type WarbandScenarioName = import('../fixtures/warband-bodies.ts').WarbandScenarioName;
   export function setWarbandScenario(name: WarbandScenarioName | null, asOfMs?: number | null): void;
+  export type TrackingScenarioName = import('../fixtures/tracking-bodies.ts').TrackingScenarioName;
+  export function setTrackingScenario(name: TrackingScenarioName | null): void;
   export function setScheduleScenario(name: import('../fixtures/schedule-bodies').ScheduleScenarioName | null): void;
   export function setSceneAssetsFailing(value: boolean): void;
   export type ArenaScenarioName = import('../fixtures/arena-scenarios.ts').ArenaScenarioName;

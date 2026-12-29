@@ -31,7 +31,8 @@ Span = tuple[str, str, int, int]
 # ends after the period starts, or starts inside the period (a task of zero length on the
 # boundary belongs to the period that starts there).
 _TASKS_WHERE = """
-WHERE t.started_ms < :to
+WHERE t.binding_id NOT IN (SELECT binding_id FROM untracked_bot)
+  AND t.started_ms < :to
   AND (t.ended_ms IS NULL OR t.ended_ms > :from OR t.started_ms >= :from)
 """
 _TASKS_SQL = _SELECT + _TASKS_WHERE + "ORDER BY t.started_ms, t.task_id LIMIT :n"

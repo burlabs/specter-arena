@@ -38,16 +38,35 @@ class WarbandsResult:
 
 
 # An open wait is read whatever `running` says: a question card outlives the turn that asked it
-# (`owed_answer_reason`), and FP-65 draws that helper as waiting.
+# (`owed_answer_reason`), and FP-65 draws that helper as waiting. An untracked Bot has no warband.
+# After "Track again" (FP-70) a chat can have an older attempt beside its new one: only the newest
+# is a member, and a run that Untrack cut is one only while its chat waits. The second half lists
+# the waiting chats with no attempt at all: after "Track again" an idle row stores none
+# (`resumed_worker`), but its open question is real. Their id is the hash in the wait's id.
 _MEMBERS = """
-SELECT a.attempt_id, a.binding_id, a.running, a.ended_ms, k.last_seen_ms, w.started_ms
+SELECT a.attempt_id, a.binding_id, a.running, a.ended_ms, k.last_seen_ms, w.started_ms,
+  a.started_seq
 FROM attempt a
 LEFT JOIN slot_seen k ON k.binding_id = a.binding_id AND k.slot_key = a.slot_key
 LEFT JOIN wait_episode w ON w.binding_id = a.binding_id AND w.slot_key = a.slot_key
   AND w.ended_ms IS NULL
 WHERE a.kind = 'worker'
+  AND (a.end_signal IS NOT 'untracked' OR w.started_ms IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM attempt n WHERE n.binding_id = a.binding_id
+                  AND n.slot_key = a.slot_key AND n.kind = 'worker'
+                  AND n.started_seq > a.started_seq)
+  AND a.binding_id NOT IN (SELECT binding_id FROM untracked_bot)
   AND (a.running = 1 OR a.ended_ms >= :rest_from OR w.started_ms IS NOT NULL)
-ORDER BY a.binding_id, a.started_seq, a.attempt_id
+UNION ALL
+SELECT 'att_' || substr(w.wait_id, 5), w.binding_id, 0, NULL, k.last_seen_ms, w.started_ms,
+  w.started_seq
+FROM wait_episode w
+LEFT JOIN slot_seen k ON k.binding_id = w.binding_id AND k.slot_key = w.slot_key
+WHERE w.ended_ms IS NULL AND w.source = 'helper'
+  AND w.binding_id NOT IN (SELECT binding_id FROM untracked_bot)
+  AND NOT EXISTS (SELECT 1 FROM attempt a WHERE a.binding_id = w.binding_id
+                  AND a.slot_key = w.slot_key AND a.kind = 'worker')
+ORDER BY 2, 7, 1
 """
 
 
@@ -77,7 +96,7 @@ def warbands(store: Store, as_of_ms: int) -> WarbandsResult:
     truncated = False
     with translate_errors(), store.read() as conn:
         cut = staleness_cut(feed_coverage(conn, as_of_ms))
-        for member_id, binding_id, running, ended, seen, wait in conn.execute(
+        for member_id, binding_id, running, ended, seen, wait, _ in conn.execute(
             _MEMBERS, {"rest_from": rest_from}
         ):
             found = _state(bool(running), ended, seen, wait, cut, rest_from)

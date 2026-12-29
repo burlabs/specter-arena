@@ -89,9 +89,9 @@ The release manifest grants exactly one event, `slots:user`, and two api entries
 
 ### Bot identity (D-P10)
 
-1. A binding is `member_id` plus `memory_store`, taken from the DM slot key, scoped to one installation. Two generations never share a key, so a delete-and-recreate under the same name is a second binding and is never merged.
+1. A binding is `member_id` plus `memory_store`, taken from the DM slot key, scoped to one installation. Crew gives a new bot a new memory store, so a delete-and-recreate under the same name is a second binding, starts at 0 XP and is never merged. Only a bot started from the kept memory of a deleted one has its key; it is the same binding and goes on with its hero, XP and untracked state (FP-70).
 2. `/api/agents` rows join to bindings by exact `memory_store`, never by name. Only `scope == "global"` rows count. The `agent` field of a slot row is a diagnostic and is not used to join.
-3. A rename is a new display revision of the same binding. A bot that leaves `/api/agents` becomes absent and keeps its history; a bot that reappears under the same key reuses its binding.
+3. A rename is a new display revision of the same binding. A bot that leaves `/api/agents` becomes absent and keeps its history; a bot that reappears under the same key reuses its binding. Crew never says that a bot was deleted, and can answer 200 with a list that is not whole. So "Gone from Crew" (FP-70) needs two trusted lists 10 minutes apart that leave the bot out, it is cleared by any list that has it, and it only offers Untrack. An untracked bot stays in every list read, but none of its rows or events is stored.
 4. A bot with no private memory store (a `member-<id>` key without `.memory-`) is not bound. The roster reports how many were seen as the note `unsupported-store-less-bot`.
 5. A worker session belongs to a bot only when its `created_by` equals that bot's slot key exactly. Nothing is attributed by name, prefix or a longer chain.
 

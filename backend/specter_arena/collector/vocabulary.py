@@ -58,6 +58,7 @@ STORE_REJECT_REASONS = frozenset(
     {
         "wrong-installation",
         "unknown-binding",
+        "untracked",
         "binding-mismatch",
         "store-less-bot",
         "bad-dm-key",

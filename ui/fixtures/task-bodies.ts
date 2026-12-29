@@ -2,7 +2,7 @@
 import type { TaskItemV1, TasksV1, XpEntryV1, XpSummariesV3, XpSummaryV1, XpSummaryV2 } from '../src/contracts/types.ts';
 import { XP_SUMMARIES_VIEW, appApiPath } from '../src/host/paths.ts';
 import { canonicalArenaScenario, perfTasks } from './arena-scenarios.ts';
-import { FIXTURE_NOW_MS, activeScenario, attemptsBody, rosterBody } from './monitoring-bodies.ts';
+import { FIXTURE_NOW_MS, activeScenario, attemptsBody, hiddenBots, rosterBody } from './monitoring-bodies.ts';
 
 export const TASK_SCENARIO_NAMES = ['tasks-none', 'tasks', 'tasks-many', 'tasks-failure', 'tasks-offline', 'tasks-expired', 'tasks-unsupported', 'arena-perf-tasks', 'arena-stale-tasks'] as const;
 export type TaskScenarioName = (typeof TASK_SCENARIO_NAMES)[number];
@@ -305,7 +305,7 @@ function listTasks(scenario: TaskScenarioName, search: string): Response {
   const binding = params.get('bindingId');
   const leaveOutShortTurns = params.get('shortTurns') === 'exclude';
   const isShortTurn = (task: TaskItemV1): boolean => task.kind === 'bot-turn' && task.endedAtMs !== null && task.runMs < MINUTE_MS;
-  const all = tasksOf(scenario).filter((task) => (state === null || task.state === state) && (binding === null || task.bindingId === binding) && !(leaveOutShortTurns && isShortTurn(task)));
+  const all = tasksOf(scenario).filter((task) => !hiddenBots.has(task.bindingId) && (state === null || task.state === state) && (binding === null || task.bindingId === binding) && !(leaveOutShortTurns && isShortTurn(task)));
   const page = pageOf(all, search, LIST_PAGE);
   if (page === null) return apiError(400, 'invalid_cursor');
   const body: TasksV1 = { contractVersion: 1, items: page.items, nextCursor: page.nextCursor, asOfMs: FIXTURE_NOW_MS };

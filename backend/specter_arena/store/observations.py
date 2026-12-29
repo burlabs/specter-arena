@@ -4,6 +4,7 @@ import sqlite3
 
 from .projection import fold_inserted, touch_duplicate
 from .records import ObservationIn, Outcome, QuarantineIn
+from .tracking_change import TrackingChange, newest_change
 from .validate import canonical_payload, quarantine_frame_type
 
 
@@ -15,11 +16,17 @@ def _binding_id(conn: sqlite3.Connection, installation_id: str, dm_key: str) -> 
     return None if row is None else str(row[0])
 
 
-def _is_duplicate(conn: sqlite3.Connection, binding_id: str, item: ObservationIn) -> bool:
+def _is_duplicate(
+    conn: sqlite3.Connection,
+    binding_id: str,
+    item: ObservationIn,
+    change: TrackingChange | None,
+) -> bool:
     """An event repeats when its dedup key was stored; a row repeats only its newest digest.
 
     Comparing against the newest row digest (not every digest) keeps a state that recurs, such
-    as approval pending, cleared, pending again, from being dropped as a duplicate.
+    as approval pending, cleared, pending again, from being dropped as a duplicate. A row from
+    before the bot was untracked does not count: the untrack ended what that row had opened.
     """
     if item.kind == "event":
         if item.dedup_key is None:
@@ -30,12 +37,14 @@ def _is_duplicate(conn: sqlite3.Connection, binding_id: str, item: ObservationIn
         ).fetchone()
         return found is not None
     newest = conn.execute(
-        "SELECT fact_digest FROM observation"
+        "SELECT fact_digest, seq FROM observation"
         " WHERE binding_id = ? AND slot_key = ? AND kind = 'row-change'"
         " ORDER BY seq DESC LIMIT 1",
         (binding_id, item.slot_key),
     ).fetchone()
-    return newest is not None and newest[0] == item.fact_digest
+    if newest is None or newest[0] != item.fact_digest:
+        return False
+    return change is None or newest[1] > change.after_seq
 
 
 def insert_observation(
@@ -47,7 +56,12 @@ def insert_observation(
         return "rejected", "unknown-binding", None
     if item.binding_id is not None and item.binding_id != binding_id:
         return "rejected", "binding-mismatch", None
-    if _is_duplicate(conn, binding_id, item):
+    change = newest_change(conn, binding_id)
+    # An untracked bot is not observed (FP-70). A row received before the newest change is refused
+    # too, so one still queued at an untrack is not stored after a quick "Track again".
+    if change is not None and (change.untracked or item.received_at_ms < change.since_ms):
+        return "rejected", "untracked", None
+    if _is_duplicate(conn, binding_id, item, change):
         touch_duplicate(conn, binding_id, item)
         return "deduplicated", None, None
     cursor = conn.execute(

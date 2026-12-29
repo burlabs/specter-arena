@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:specter-arena:contract:tracking:v1",
+  "title": "Tracking v1",
+  "description": "Body of GET /api/tracking and of POST /api/roster/{bindingId}/untrack and /track (FP-70). Lists only the bots that are untracked or that a trusted Crew bot list has left out for at least ten minutes; an ordinary bot is not listed. Oldest binding first, 500 at most; truncated is true when more exist. Each item is one of three states: untracked (tracked false, goneFromCrew false): the user untracked it, it is hidden and not observed, and its XP and history are kept; untracked and gone (tracked false, goneFromCrew true): Crew also no longer lists it; gone (tracked true, goneFromCrew true): the bot is still tracked but Crew no longer lists it, and nothing is untracked because of that. tracked true with goneFromCrew false is never listed and is invalid. sinceMs is when the bot was untracked, or for a tracked bot when Crew first left it out. displayName is the bot's name as the roster shows it, cut to 128 characters, or null; it is untrusted text. asOfMs is the store clock of the read. No Crew identifier is carried.",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "asOfMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "bindingId": {
+            "$ref": "urn:specter-arena:contract:bot-binding:v1#/definitions/bindingId"
+          },
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "tracked": {
+            "type": "boolean"
+          },
+          "sinceMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "goneFromCrew": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bindingId",
+          "displayName",
+          "tracked",
+          "sinceMs",
+          "goneFromCrew"
+        ],
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "tracked": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "tracked"
+          ]
+        },
+        "then": {
+          "properties": {
+            "goneFromCrew": {
+              "type": "boolean",
+              "const": true
+            }
+          }
+        }
+      },
+      "maxItems": 500
+    },
+    "truncated": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "contractVersion",
+    "asOfMs",
+    "items",
+    "truncated"
+  ],
+  "additionalProperties": false
+}

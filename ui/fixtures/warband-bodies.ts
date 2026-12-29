@@ -1,6 +1,7 @@
 // SPECTER-FIXTURE-ONLY: the FIXTURE `GET /api/warbands` (FP-69) for the preview harness and unit tests; never imported by ui/src.
 import type { WarbandMemberV1, WarbandStateV1, WarbandsV1 } from '../src/contracts/types.ts';
 import { appApiPath } from '../src/host/paths.ts';
+import { hiddenBots } from './monitoring-bodies.ts';
 
 const WARBANDS_PATH = appApiPath('/warbands');
 const MIN = 60_000;
@@ -58,5 +59,6 @@ export function warbandResponse(pathname: string, method: 'GET' | 'POST'): Promi
   const name = activeWarbandScenario();
   if (name === 'unsupported') return Promise.resolve(json({ contractVersion: 1, error: 'not_found' }, 404));
   if (name === 'failing') return Promise.resolve(json({ contractVersion: 1, error: 'store_not_ready' }, 503));
-  return Promise.resolve(json(warbandsBody(name, clockOverride ?? Date.now())));
+  const body = warbandsBody(name, clockOverride ?? Date.now());
+  return Promise.resolve(json({ ...body, items: body.items.filter((member) => !hiddenBots.has(member.bindingId)) }));
 }

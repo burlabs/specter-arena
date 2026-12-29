@@ -1,6 +1,7 @@
 // SPECTER-FIXTURE-ONLY: the FIXTURE `GET /api/waits` (FP-65) for the preview harness and unit tests; never imported by ui/src.
 import type { WaitItemV1, WaitsV1 } from '../src/contracts/types.ts';
 import { appApiPath } from '../src/host/paths.ts';
+import { hiddenBots } from './monitoring-bodies.ts';
 
 const WAITS_PATH = appApiPath('/waits');
 const MIN = 60_000;
@@ -70,5 +71,6 @@ export function waitResponse(pathname: string, method: 'GET' | 'POST', search = 
   if (name === 'failing') return Promise.resolve(json({ contractVersion: 1, error: 'store_not_ready' }, 503));
   const body = waitsBody(name, clockOverride ?? Date.now());
   const toMs = new URLSearchParams(search).get('toMs');
-  return Promise.resolve(json(name === 'past' && toMs !== null ? { ...body, items: pastWaits(Number(toMs)) } : body));
+  const items = name === 'past' && toMs !== null ? pastWaits(Number(toMs)) : body.items;
+  return Promise.resolve(json({ ...body, items: items.filter((wait) => !hiddenBots.has(wait.bindingId)) }));
 }

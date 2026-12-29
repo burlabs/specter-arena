@@ -239,7 +239,7 @@ export function ArenaLive({ bots, complete, collector, rosterRevision, specters,
       {models !== null && models.scene.overflow.truncated && <p className="sa-help">{ARENA.truncated}</p>}
       {models !== null && (
         <>
-          <ArenaStats botsObserved={bots.length} coverageUnknown={models.scene.coverage.unknownBots} committedXp={[...xp.values()].reduce((sum, summary) => sum + summary.totalXp, 0)} xpReading={xpStatus} />
+          <ArenaStats botsObserved={bots.length} coverageUnknown={models.scene.coverage.unknownBots} committedXp={bots.reduce((sum, bot) => sum + (xp.get(bot.bindingId)?.totalXp ?? 0), 0)} xpReading={xpStatus} />
           <BotsOnField bots={bots} specters={specters} />
         </>
       )}

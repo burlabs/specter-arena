@@ -6,6 +6,7 @@ import type {
   DataRunV1,
   RetentionDaysV1,
 } from '../contracts/types';
+import { isObject } from '../tasks/model';
 
 export class DataShapeError extends Error {}
 
@@ -13,7 +14,6 @@ export class DataShapeError extends Error {}
 export const RETENTION_CHOICES: readonly RetentionDaysV1[] = [30, 90, 180, 365];
 export const DAY_MS = 86_400_000;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isNullableTime = (value: unknown): value is number | null => value === null || isCount(value);
