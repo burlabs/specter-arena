@@ -213,7 +213,6 @@ interface EnemyTokenProps {
   animate: boolean;
   celebrating: boolean;
   spriteReady: boolean;
-  facing: 'left' | 'right';
   /** Set while the enemy recoils from a hero's hit or a milestone. */
   hit: { exchangeId: number; strong: boolean; power: Power; impactMs: number; recoil: -1 | 1 } | null;
   /** Set while the enemy strikes back at its hero; `lunge` is the screen direction toward the hero. */
@@ -222,7 +221,7 @@ interface EnemyTokenProps {
   register: (element: HTMLButtonElement | null) => void;
 }
 
-function EnemyToken({ enemy, position, selected, roving, animate, celebrating, spriteReady, facing, hit, counter, onSelect, register }: EnemyTokenProps) {
+function EnemyToken({ enemy, position, selected, roving, animate, celebrating, spriteReady, hit, counter, onSelect, register }: EnemyTokenProps) {
   const effect = enemyEffect(enemy);
   const style = { left: `${position.x * 100}%`, top: `${position.y * 100}%`, '--sa-minion-scale': MINION_SCALE[enemy.sizeClass] } as CSSProperties;
   return (
@@ -246,7 +245,6 @@ function EnemyToken({ enemy, position, selected, roving, animate, celebrating, s
         animate={animate}
         spriteReady={spriteReady}
         defeated={enemy.defeated}
-        facing={facing}
         requestId={hit?.exchangeId ?? counter?.exchangeId ?? 0}
         recoil={hit?.recoil ?? 1}
         lunge={counter?.lunge ?? 1}
@@ -273,13 +271,6 @@ function EnemyToken({ enemy, position, selected, roving, animate, celebrating, s
       {effect.marker !== null && <MarkerIcon kind={effect.marker} />}
     </button>
   );
-}
-
-function engagementFacing(enemy: SceneEnemy, placement: Placement): 'left' | 'right' {
-  const here = placement.enemies.get(enemy.workId);
-  const first = enemy.engagedBy[0];
-  const there = first === undefined ? undefined : placement.specters.get(first);
-  return here !== undefined && there !== undefined && there.x > here.x ? 'right' : 'left';
 }
 
 /** Chromium drops a custom property above 2 MiB, so a longer URL is never put in one and the map plate shows instead. */
@@ -516,7 +507,6 @@ export function BattlefieldScene({ model: fullModel, selection, onSelect, motion
                 animate={motion.animate && (!enemy.defeated || celebrating.has(enemy.workId))}
                 celebrating={celebrating.has(enemy.workId)}
                 spriteReady={(enemy.size === 'encounter' ? patchbrute : patchling).status === 'ready'}
-                facing={engagementFacing(enemy, placement)}
                 hit={enemyHit(enemy)}
                 counter={enemyCounter(enemy)}
                 onSelect={() => onSelect({ kind: 'work', workId: enemy.workId })}
