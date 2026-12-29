@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import secrets
 import sqlite3
+from collections.abc import Iterable
 
 from .dmkey import build_dm_key
 from .errors import StoreUsageError
@@ -100,6 +101,16 @@ def _record_presence(conn: sqlite3.Connection, binding_id: str, state: str, sinc
     return True
 
 
+def _note_missing(conn: sqlite3.Connection, missing: Iterable[str], polled_at_ms: int) -> None:
+    """Record the bots one trusted list left out: missing since the first such list. A clock that
+    stepped back never moves a time back."""
+    conn.executemany(
+        "INSERT INTO bot_missing (binding_id, first_ms, last_ms) VALUES (?, ?, ?)"
+        " ON CONFLICT (binding_id) DO UPDATE SET last_ms = max(last_ms, excluded.last_ms)",
+        [(binding_id, polled_at_ms, polled_at_ms) for binding_id in missing],
+    )
+
+
 def apply_roster_poll(
     conn: sqlite3.Connection, installation_id: str, poll: RosterPoll
 ) -> tuple[bool, int]:
@@ -118,14 +129,22 @@ def apply_roster_poll(
     ).fetchall()
     changed = False
     matched: set[str] = set()
+    listed: list[str] = []
+    missing: list[str] = []
     for binding_id, memory_store in bindings:
         row = rows.get(memory_store)
         if row is None:
             changed |= _record_presence(conn, binding_id, "absent", poll.polled_at_ms)
+            missing.append(binding_id)
             continue
         matched.add(memory_store)
+        listed.append(binding_id)
         changed |= _record_revision(conn, binding_id, row, poll.polled_at_ms)
         changed |= _record_presence(conn, binding_id, "present", poll.polled_at_ms)
+    # Any list that names a bot shows it is there; only a trusted one shows that it is not (FP-70).
+    conn.executemany("DELETE FROM bot_missing WHERE binding_id = ?", [(b,) for b in listed])
+    if poll.complete:
+        _note_missing(conn, missing, poll.polled_at_ms)
     return changed, len(rows) - len(matched)
 
 

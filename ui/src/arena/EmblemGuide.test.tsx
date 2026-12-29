@@ -20,7 +20,7 @@ describe('EmblemGuide (FP-65-AC19)', () => {
     expect(screen.getByText('A tool call is waiting for you')).toBeTruthy();
     expect(screen.getByText('Has a question')).toBeTruthy();
     expect(screen.getByText('Unknown')).toBeTruthy();
-    expect(document.querySelectorAll('[data-emblem-entry]')).toHaveLength(10);
+    expect(document.querySelectorAll('[data-emblem-entry]')).toHaveLength(12);
     fireEvent.click(button);
     expect(button.getAttribute('aria-expanded')).toBe('false');
   });

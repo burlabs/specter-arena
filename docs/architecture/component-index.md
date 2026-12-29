@@ -44,3 +44,17 @@ Files FP-69 (Warbands) created, by owning component.
 | `backend/specter_arena/store/warbands.py`, `backend/specter_arena/work/warbands_wire.py`, `contracts/schemas/warband-member.v1.schema.json`, `contracts/schemas/warbands.v1.schema.json` | work-ledger |
 | `ui/src/arena/warbands.ts`, `ui/src/arena/useWarbands.ts`, `ui/src/arena/WarbandSpirits.tsx`, `ui/src/arena/WarbandSection.tsx` | experience |
 | `ui/fixtures/warband-bodies.ts`, `tests/e2e/warbands.spec.ts` | delivery |
+
+## FP-70 files
+
+Files FP-70 (Untrack bots) created, by owning component.
+
+| File | Component |
+|---|---|
+| `backend/specter_arena/store/migrations/0015_bot_tracking.sql` | work-ledger |
+| `backend/specter_arena/store/tracking.py`, `backend/specter_arena/store/tracking_change.py` | work-ledger |
+| `backend/specter_arena/tracking_routes.py` | crew-integration |
+| `contracts/schemas/tracking.v1.schema.json` and its cases | crew-integration |
+| `ui/src/tracking/` | experience |
+| `ui/fixtures/tracking-bodies.ts` | crew-integration |
+| `tests/e2e/tracking.spec.ts` | delivery |

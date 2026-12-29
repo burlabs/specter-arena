@@ -15,12 +15,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .errors import StoreUsageError
-from .fold import BotStateRow, FoldObs, fold_event, fold_row
+from .fold import UNTRACKED, BotStateRow, FoldObs, fold_event, fold_row
 from .guard import translate_errors
 from .owed_answer import owed_answer_reason
 from .recap import _intervals
 from .roster import feed_coverage, staleness_cut
 from .store import Store
+from .tracking_change import has_table
 from .validate import is_time_ms
 
 MAX_WAITS = 200
@@ -71,13 +72,14 @@ def reason_of(obs: FoldObs) -> str | None:
     )
 
 
-def _has_waits(conn: sqlite3.Connection) -> bool:
-    return (
+def end_waits(conn: sqlite3.Connection, obs: FoldObs) -> None:
+    """End every open wait of the bot, its helpers' too: the owner untracked it (FP-70)."""
+    if has_table(conn, "wait_episode"):
         conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'wait_episode'"
-        ).fetchone()
-        is not None
-    )
+            "UPDATE wait_episode SET ended_ms = max(started_ms, ?), ended_seq = ?"
+            " WHERE binding_id = ? AND ended_ms IS NULL",
+            (obs.received_at_ms, obs.seq, obs.binding_id),
+        )
 
 
 def wait_step(conn: sqlite3.Connection, obs: FoldObs) -> None:
@@ -86,7 +88,7 @@ def wait_step(conn: sqlite3.Connection, obs: FoldObs) -> None:
 
     A store opened on a migration set older than 0014 (tests that migrate an old store) has no
     `wait_episode`; it folds nothing, and the first fill after its upgrade fills it."""
-    if not _has_waits(conn):
+    if not has_table(conn, "wait_episode"):
         return
     reason = reason_of(obs)
     row = conn.execute(
@@ -162,6 +164,10 @@ def fill_waits(conn: sqlite3.Connection) -> int:
                 wait_step(conn, obs)
                 folded += 1
             continue
+        if obs.event_type == UNTRACKED:
+            end_waits(conn, obs)
+            states.pop(obs.binding_id, None)
+            continue
         previous = states.get(obs.binding_id)
         if obs.kind != "row-change":
             states[obs.binding_id] = fold_event(previous, obs)[0]
@@ -230,6 +236,7 @@ _SELECT = (
     "SELECT w.wait_id, w.binding_id, w.slot_key, w.source, w.reason, w.started_ms, w.ended_ms,"
     " s.last_seen_ms FROM wait_episode w LEFT JOIN slot_seen s"
     " ON s.binding_id = w.binding_id AND s.slot_key = w.slot_key"
+    " WHERE w.binding_id NOT IN (SELECT binding_id FROM untracked_bot)"
 )
 _ORDER = " ORDER BY w.started_ms, w.wait_id"
 
@@ -239,7 +246,7 @@ def open_waits(store: Store, as_of_ms: int) -> WaitsResult:
     if not is_time_ms(as_of_ms):
         raise StoreUsageError("time")
     with translate_errors(), store.read() as conn:
-        return _read(conn, _SELECT + " WHERE w.ended_ms IS NULL" + _ORDER, {}, as_of_ms)
+        return _read(conn, _SELECT + " AND w.ended_ms IS NULL" + _ORDER, {}, as_of_ms)
 
 
 def waits_between(store: Store, from_ms: int, to_ms: int, as_of_ms: int) -> WaitsResult:
@@ -249,6 +256,6 @@ def waits_between(store: Store, from_ms: int, to_ms: int, as_of_ms: int) -> Wait
         raise StoreUsageError("time")
     if not from_ms < to_ms <= as_of_ms:
         raise StoreUsageError("period")
-    where = " WHERE w.started_ms < :to AND (w.ended_ms IS NULL OR w.ended_ms > :from)"
+    where = " AND w.started_ms < :to AND (w.ended_ms IS NULL OR w.ended_ms > :from)"
     with translate_errors(), store.read() as conn:
         return _read(conn, _SELECT + where + _ORDER, {"from": from_ms, "to": to_ms}, as_of_ms)

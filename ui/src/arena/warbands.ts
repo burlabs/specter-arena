@@ -1,7 +1,8 @@
 import { WARBANDS_KEYS, WARBAND_MEMBER_KEYS } from '../contracts/types';
 import type { WarbandMemberV1, WarbandStateV1, WarbandsV1 } from '../contracts/types';
 import { WARBAND } from './copy';
-import { isMs, isShape, parseList } from './waits';
+import { isMs } from '../tasks/model';
+import { isShape, parseList } from './waits';
 
 /**
  * The eyes of a spirit in each state: open, none or closed. The keys are the states, in the order of the totals and of the

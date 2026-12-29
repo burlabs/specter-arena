@@ -26,6 +26,9 @@ import { useDataStyle } from '../lifecycle/useDataStyle';
 import { ArenaView } from '../arena/ArenaView';
 import { useArenaMemory } from '../arena/useArenaMemory';
 import { useArenaStyle } from '../arena/useArenaStyle';
+import { KEPT } from '../tracking/copy';
+import { TrackingPanel } from '../tracking/TrackingPanel';
+import { useTracking } from '../tracking/useTracking';
 import { useWorkStyle } from '../work/useWorkStyle';
 import { useXp, xpViewOf } from '../work/useXp';
 import { Button, EmptyState, ErrorState, Icon, Panel } from './ui';
@@ -71,9 +74,19 @@ export function ObservatoryPage() {
   const xp = useXp();
   const arenaMemory = useArenaMemory();
   const data = state.data;
+  const tracking = useTracking((bindingId, tracked) => {
+    refresh();
+    if (tracked) {
+      setQuery('');
+      setLatchedView('all');
+      setFocusId(bindingId);
+    } else if (bindingId === selectedId) searchRef.current?.focus();
+  });
+  const trackingItems = tracking.items;
   const rosterIds = useMemo(
-    () => (data === null ? null : { ids: new Set(data.items.map((item) => item.bindingId)), complete: data.complete }),
-    [data],
+    // An untracked bot keeps its place in Watched, so nothing is pruned before the tracking list is known.
+    () => (data === null ? null : { ids: new Set([...data.items, ...(trackingItems ?? [])].map((item) => item.bindingId)), complete: data.complete && trackingItems !== null }),
+    [data, trackingItems],
   );
   const { watched, toggle, clear, persistFailed, full } = useWatched(rosterIds);
   const assignFlow = useAssignFlow({ ready: data?.complete === true && specters.status === 'ready', bots: data?.items ?? NO_BOTS, unassigned: specters.unassigned });
@@ -192,6 +205,8 @@ export function ObservatoryPage() {
 
   const list = (() => {
     if (items.length === 0) {
+      // Every bot is untracked: the panel above lists them.
+      if (trackingItems?.length) return null;
       return <EmptyState title="No bots are on the roster yet" body="The collector has not seen any Kiro Crew bots. Create or open a bot in Crew, then refresh." />;
     }
     if (visible.length === 0 && query.trim() !== '' && inView.length > 0) {
@@ -267,6 +282,7 @@ export function ObservatoryPage() {
                 {SHOWCASE.browse}
               </Button>
             </div>
+            <TrackingPanel {...tracking} />
             <RosterKpis items={items} />
             <div className="sa-layout">
               <Panel label="Roster">
@@ -317,6 +333,12 @@ export function ObservatoryPage() {
                   <p role="status">This bot is no longer on the roster.</p>
                 ) : (
                   <p>Select a bot to see its condition and why.</p>
+                )}
+                {selected !== undefined && trackingItems && (
+                  <>
+                    <Button onClick={() => tracking.change(selected.bindingId, false)}>Untrack</Button>
+                    <p className="sa-help">{KEPT}</p>
+                  </>
                 )}
               </Panel>
             </div>

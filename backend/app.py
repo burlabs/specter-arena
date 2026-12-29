@@ -13,6 +13,7 @@ from .specter_arena.data_routes import data_routes
 from .specter_arena.routes import attempts, health, ping, ready, roster
 from .specter_arena.specter_routes import specter_routes
 from .specter_arena.store_runtime import StoreRuntime
+from .specter_arena.tracking_routes import tracking_routes
 from .specter_arena.work_routes import work_routes
 
 PROBE_ON = probe_enabled()
@@ -84,6 +85,7 @@ routes: list[BaseRoute] = [
     *specter_routes(),
     *work_routes(),
     *data_routes(),
+    *tracking_routes(),
 ]
 if PROBE_ON:
     # Lazy: the release import graph must not contain the diagnostic-only probe package.

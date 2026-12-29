@@ -77,6 +77,7 @@ class LifecycleRuns:
 #      the inspector and a re-accept read; an open end runs to the newest).
 #   6. the observation that opened each wait that is open or ended at or after the cutoff, so a
 #      rebuild after the purge gives the same waits (FP65-WL-05).
+#   7. every `untracked` marker, so a rebuild never reopens what an untrack ended (FP70-WL-03).
 _OBSERVATION_CANDIDATES = """
 WITH keepers AS MATERIALIZED (
   SELECT binding_id, slot_key, started_seq, ended_seq, running,
@@ -85,7 +86,7 @@ WITH keepers AS MATERIALIZED (
   WHERE running = 1 OR attempt_id IN (SELECT attempt_id FROM work_attempt)
 )
 SELECT o.seq FROM observation o
-WHERE o.received_at_ms < :cutoff AND o.seq > :after
+WHERE o.received_at_ms < :cutoff AND o.seq > :after AND o.event_type <> 'untracked'
   AND o.seq NOT IN (
     SELECT max(d.seq) FROM observation d JOIN bot_binding b
       ON b.binding_id = d.binding_id AND d.slot_key = b.dm_key

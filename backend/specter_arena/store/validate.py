@@ -108,8 +108,10 @@ def roster_poll_reason(item: RosterPoll) -> str | None:
         return "bad-field"
     if not isinstance(item.rows, tuple) or len(item.rows) > MAX_ROSTER_ROWS:
         return "bad-field"
+    if not isinstance(item.complete, bool):
+        return "bad-field"
     if not item.success:
-        return "bad-field" if item.rows else None
+        return "bad-field" if item.rows or item.complete else None
     for row in item.rows:
         reason = roster_row_reason(row)
         if reason is not None:

@@ -11,6 +11,7 @@ import { recapResponse } from './recap-bodies.ts';
 import { scheduleResponse, setScheduleScenario } from './schedule-bodies.ts';
 import { setSpecterScenario, specterResponse } from './specter-bodies.ts';
 import { setTaskScenario, taskResponse } from './task-bodies.ts';
+import { setTrackingScenario, trackingResponse } from './tracking-bodies.ts';
 import { setWaitScenario, waitResponse } from './wait-bodies.ts';
 import { setWarbandScenario, warbandResponse } from './warband-bodies.ts';
 
@@ -53,6 +54,7 @@ export function createFixtureClient(declared: readonly string[]): FixtureApiClie
     }
     return (
       dataResponse(pathname, method, body) ??
+      trackingResponse(pathname, method) ??
       monitoringResponse(pathname, search) ??
       specterResponse(pathname, method, body, search) ??
       recapResponse(pathname, method, search) ??
@@ -93,7 +95,8 @@ export { attemptsBody, rosterBody, rosterV2Body, setFixtureScenario };
 export type { ScenarioName } from './monitoring-bodies.ts';
 export { setSceneAssetsFailing, setSpecterScenario };
 export type { SpecterScenarioName } from './specter-bodies.ts';
-export { setDataScenario, setScheduleScenario, setTaskScenario, setWaitScenario, setWarbandScenario };
+export { setDataScenario, setScheduleScenario, setTaskScenario, setTrackingScenario, setWaitScenario, setWarbandScenario };
+export type { TrackingScenarioName } from './tracking-bodies.ts';
 export type { WaitScenarioName } from './wait-bodies.ts';
 export type { WarbandScenarioName } from './warband-bodies.ts';
 export type { TaskScenarioName } from './task-bodies.ts';

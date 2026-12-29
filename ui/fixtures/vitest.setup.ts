@@ -9,6 +9,7 @@ import { resetSceneAssetFixtures } from './scene-bodies.ts';
 import { setScheduleScenario } from './schedule-bodies.ts';
 import { resetSpecterFixtures } from './specter-bodies.ts';
 import { resetTaskFixtures } from './task-bodies.ts';
+import { setTrackingScenario } from './tracking-bodies.ts';
 import { setWaitScenario } from './wait-bodies.ts';
 import { setWarbandScenario } from './warband-bodies.ts';
 
@@ -42,6 +43,7 @@ afterEach(() => {
   resetSceneAssetFixtures();
   setWaitScenario(null);
   setWarbandScenario(null);
+  setTrackingScenario(null);
   setScheduleScenario(null);
   resetFixtureCalls();
   fixtureNavigations.length = 0;

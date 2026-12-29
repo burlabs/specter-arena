@@ -132,7 +132,8 @@ SELECT b.binding_seq, b.binding_id,
      WHERE a.binding_id = b.binding_id AND a.kind = 'bot-turn' AND a.running = 1
      ORDER BY a.started_seq DESC LIMIT 1)
 FROM bot_binding b LEFT JOIN bot_state s ON s.binding_id = b.binding_id
-WHERE b.binding_seq > ? ORDER BY b.binding_seq LIMIT ?
+WHERE b.binding_seq > ? AND b.binding_id NOT IN (SELECT binding_id FROM untracked_bot)
+ORDER BY b.binding_seq LIMIT ?
 """
 
 

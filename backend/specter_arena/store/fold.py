@@ -10,6 +10,9 @@ ROW_IDLE = "row-idle"
 CHAT_DONE = "chat_done"
 CHAT_STATUS = "chat_status"
 TOOL_CALL = "tool_call"
+# The marker `tracking.untrack_bot` stores (FP-70). It ends every open attempt of the bot, and it is
+# the end signal of those attempts: never a known terminal, so a fight cut short earns no XP.
+UNTRACKED = "untracked"
 
 # Events that show a bot turn is under way. Crew emits `chat_status` once when a turn passes its
 # dispatch gates; `tool_call` stands in when that event was missed (a start before the collector
@@ -272,13 +275,33 @@ def predates_event_start(
     )
 
 
-def worker_step(existing: AttemptRow | None, obs: FoldObs) -> AttemptRow:
+def resumed_worker(
+    existing: AttemptRow | None, obs: FoldObs, after_seq: int, since_ms: int
+) -> tuple[AttemptRow | None, str] | None:
+    """What a worker row means after the bot's newest "Track again" (FP-70), at `since_ms` with
+    `after_seq` as the last observation before it: the attempt to go on with and a suffix for a
+    new attempt's id, or None when the row changes nothing.
+
+    Attempts from before it are final, because what the helper did in between was not watched. A
+    running row opens a new attempt with its own id, and an idle row is ignored, whether the old
+    attempt is still stored, was purged, or never existed.
+    """
+    if existing is not None and existing.started_seq > after_seq:
+        return existing, ""
+    created = _int(obs.payload, "createdMs")
+    if created is not None and created >= since_ms:
+        return None, ""
+    return (None, f"|{after_seq}") if _flag(obs.payload, "running") is True else None
+
+
+def worker_step(existing: AttemptRow | None, obs: FoldObs, suffix: str = "") -> AttemptRow:
     """A worker attempt mirrors its newest stored row; `running = false` records `row-idle`."""
     running = _flag(obs.payload, "running") is True
     if existing is None:
         created = _int(obs.payload, "createdMs")
+        discriminator = f"{created}{suffix}" if suffix else created
         existing = AttemptRow(
-            attempt_id=attempt_id_for(obs.binding_id, obs.slot_key, WORKER, created),
+            attempt_id=attempt_id_for(obs.binding_id, obs.slot_key, WORKER, discriminator),
             binding_id=obs.binding_id,
             kind=WORKER,
             slot_key=obs.slot_key,

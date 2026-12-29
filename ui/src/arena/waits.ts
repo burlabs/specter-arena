@@ -1,5 +1,6 @@
 import { WAITS_KEYS, WAIT_ITEM_KEYS } from '../contracts/types';
 import type { WaitItemV1, WaitReasonV1, WaitsV1 } from '../contracts/types';
+import { hasExactKeys, isMs, isObject } from '../tasks/model';
 import { ShapeError } from '../work/model';
 
 export const MAX_WAITS = 200;
@@ -12,12 +13,6 @@ const WAIT_ID = /^wai_[0-9a-f]{24}$/;
 const CHAT_KEY = /^[A-Za-z0-9_.:-]{1,256}$/;
 const REASONS: readonly string[] = ['approval-pending', 'question-pending'];
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-export const isMs = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-const hasExactKeys = (value: Record<string, unknown>, keys: Record<string, true>): boolean => {
-  const names = Object.keys(keys);
-  return Object.keys(value).length === names.length && names.every((name) => name in value);
-};
 /** A version 1 body with exactly the contract's keys. */
 export const isShape = (value: unknown, keys: Record<string, true>): value is Record<string, unknown> => isObject(value) && hasExactKeys(value, keys) && value.contractVersion === 1;
 
