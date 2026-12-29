@@ -1,5 +1,7 @@
 # Agent guide for FP-65, FP-66 and FP-67
 
+**History. These features are merged.** Read `AGENTS.md` instead: the places, commands, rules and traps that still hold are there. Some numbers below have changed since.
+
 Read this once, then only the section of your task in that spec's `context.md`. Together they replace exploring the repo.
 
 Line numbers are from commit `fa0e2c6`. If one has moved, search for the symbol named beside it.
